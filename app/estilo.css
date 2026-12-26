@@ -215,3 +215,15 @@ nav button { font-size: 12.5px; min-width: 0; }
 .alerta small { display: block; font-weight: 400; font-size: 15px; }
 .alerta .ic { width: 30px; height: 30px; }
 .alerta b { font-size: 26px; }
+.blocos .ic { width: 50px; height: 50px; padding: 11px; border-radius: 50%; background: #f1ddcb; }
+.blocos button { overflow-wrap: anywhere; }
+.categorias { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; min-width: 0; }
+.categorias button { flex: 0 0 82px; background: var(--carta); border: 2px solid var(--linha); border-radius: 12px; min-height: 76px; padding: 6px 2px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 13px; font-weight: 600; line-height: 1.1; }
+.categorias button.ativo { background: var(--pasto); border-color: var(--pasto); color: #fff; }
+.categorias .ic { width: 28px; height: 28px; }
+main > section { display: grid; gap: 8px; min-width: 0; }
+.cat-derivado { background: #f6ecd2; color: #6e4a12; }
+.mes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; background: var(--carta); border: 0; border-radius: 12px; padding: 14px 16px; text-align: left; box-shadow: 0 1px 0 rgba(61,42,28,.18), 0 4px 14px rgba(61,42,28,.07); }
+.mes span { display: grid; min-width: 0; }
+.mes small { color: var(--apoio); font-size: 14px; }
+.mes b { font: 700 22px Georgia, serif; }

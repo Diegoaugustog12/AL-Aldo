@@ -15,6 +15,7 @@ export const prazo = (d) => { const n = diasAte(d); return n < -1 ? `atrasado ${
 
 // ---------- Ícones desenhados no próprio app ----------
 const DESENHOS = {
+  grafico: '<path d="M4 20V11M10 20V4M16 20v-6M2 20h20"/>',
   casa: '<path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/>',
   loja: '<path d="M4 9l1-5h14l1 5M4 9h16M5 9v11h14V9M9 20v-6h6v6"/>',
   vender: '<path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
@@ -57,6 +58,7 @@ export function filtrar(onde = document) {
     el.hidden = !ok;
     achados.set(k, (achados.get(k) || 0) + ok);
   }
+  for (const el of $$('[data-grupo]', onde)) el.hidden = !el.querySelector('[data-acha]:not([hidden])');
   for (const el of $$('[data-nada]', onde)) el.hidden = achados.get(el.dataset.nada) !== 0;
 }
 export const nada = (chave) => `<p class="apoio" data-nada="${chave}" hidden>Nada encontrado.</p>`;
