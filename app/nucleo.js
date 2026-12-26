@@ -35,7 +35,7 @@ export function calcular(lancamentos) {
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const producoes = [], contado = new Map();
-  let custos = null, config = {};
+  let custos = {}, config = {};
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
   const jaContado = (l, pid) => Boolean(l.dados.dia && contado.has(pid) && contado.get(pid) > l.dados.dia);
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
@@ -126,7 +126,7 @@ export function calcular(lancamentos) {
       case 'conta':
         aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto: d.descricao, vence: d.vence, despesa: true, area: d.area });
         break;
-      case 'custos': custos = d; break;
+      case 'custos': if (d.chave) custos[d.chave] = d; break;
       case 'config': config = { ...config, ...d }; break;
       case 'producao': {
         const uso = d.usoPid && produtos.get(d.usoPid);
@@ -335,12 +335,14 @@ export function sobra(item, hoje = diaLocal()) {
 // Duração média da gestação, só para lembrar. Quem confirma é o veterinário.
 export const GESTACAO = { bovino: 283, porco: 114, cavalo: 340 };
 
-// Quanto custa o litro e o queijo, e se vale mais fazer queijo ou vender o leite. Dinheiro em centavos, quantidades em milésimos.
-export function contaLeite(d) {
-  if (!(d.litros > 0) || !(d.porQueijo > 0)) return null;
-  const gasto = ['racao', 'remedio', 'funcionario', 'impostos', 'outros'].reduce((s, k) => s + (d[k] || 0), 0);
-  const litro = (gasto * 1000) / d.litros, usados = d.porQueijo / 1000;
-  const queijo = litro * usados + (d.insumos || 0);
-  const extra = d.precoQueijo - queijo - (d.precoLeite - litro) * usados;
-  return { custoLitro: Math.round(litro), custoQueijo: Math.round(queijo), extra: Math.round(extra), porHora: d.horas > 0 ? Math.round((extra * 1000) / d.horas) : null };
+// Um caminho (produzir, comprar, fazer) num mês. Dinheiro em centavos, quantidades em milésimos.
+export function contaCaminho(d) {
+  if (!(d.qtd > 0) || !(d.preco > 0)) return null;
+  const n = d.qtd / 1000;
+  const fixos = ['racao', 'remedio', 'funcionario', 'outros'].reduce((s, k) => s + (d[k] || 0), 0);
+  const leite = ((d.porUn || 0) / 1000) * (d.custoLitro || d.precoLitro || 0);
+  const custo = fixos / n + (d.compra || 0) + (d.insumos || 0) + leite;
+  const ganho = (d.preco - custo) * n;
+  return { custo: Math.round(custo), sobra: Math.round(d.preco - custo), ganho: Math.round(ganho), margem: (d.preco - custo) / d.preco,
+    porHora: d.horas > 0 ? Math.round((ganho * 1000) / d.horas) : null, meses: d.invest > 0 && ganho > 0 ? Math.ceil(d.invest / ganho) : null };
 }

@@ -5,6 +5,7 @@ import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grup
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
+import * as valer from './valer.js';
 import * as analise from './analise.js';
 import { intervalo } from './analise.js';
 
@@ -133,7 +134,7 @@ const TELAS = {
         ['compras', 'Compras', 'data-a="ir" data-tela="lista"']])
       + blocos('Vale a pena?', [
         ['grafico', 'Margem', 'data-a="ir" data-tela="margens"'],
-        ['leite', 'Leite e queijo', 'data-a="ir" data-tela="conta"'],
+        ['grafico', 'Produtos', 'data-a="ir" data-tela="valer"'],
         ['caderno', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
   },
 
@@ -367,8 +368,8 @@ function descrever(l) {
 }
 
 // ---------- Desenho ----------
-Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS);
-const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', conta: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS);
+const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'sitio', novaLoja: 'sitio' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
@@ -755,8 +756,8 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
-Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES);
-Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, analise.FORMULARIOS);
+Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES);
+Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;
   if (!c.classList.contains('busca')) return;
@@ -774,6 +775,7 @@ document.addEventListener('change', async (ev) => {
   const c = ev.target;
   if (c.name === 'periodo') { periodo = c.value; desenhar(); }
   if (c.name === 'periodoClientes') { analise.ACOES.periodoClientes(c.value); desenhar(); }
+  if (c.name === 'ordemValer') { valer.escolherOrdem(c.value); desenhar(); }
   if (c.name === 'qualFecho') { prazoFiado.escolherFecho(c.value); desenhar(); }
   if (c.name === 'periodoLucro') { periodoLucro = c.value; desenhar(); }
   if (c.name === 'especie' && $('[data-so=especie]')) $('[data-so=especie]').hidden = c.value !== 'novo';

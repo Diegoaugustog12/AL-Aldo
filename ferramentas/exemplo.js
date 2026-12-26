@@ -21,7 +21,12 @@ globalThis.EXEMPLO = () => {
     l(3, 'preco', { iid: 'i1', fid: 'f1', tam: 25000, preco: 6800 }), l(3, 'preco', { iid: 'i1', fid: 'f2', tam: 20000, preco: 5900 }),
     l(3, 'preco', { iid: 'i2', fid: 'f1', tam: 1000, preco: 4200 }), l(3, 'preco', { iid: 'i2', fid: 'f2', tam: 1000, preco: 3850 }), l(3, 'preco', { iid: 'i3', fid: 'f1', tam: 25000, preco: 9500 }),
   ];
+  const conta = (chave, dados) => l(1, 'custos', { chave, ...dados });
   return [...sitio,
+    conta('o|produzir', { preco: 1500, qtd: 40000, racao: 28000, remedio: 3000, horas: 20000 }),
+    conta('o|comprar', { preco: 1500, qtd: 40000, compra: 1100, horas: 4000 }),
+    conta('q|proprio', { preco: 3500, qtd: 40000, porUn: 5000, custoLitro: 280, insumos: 200, horas: 30000 }),
+    conta('q|comprar', { preco: 3500, qtd: 40000, compra: 2600, horas: 5000 }),
     prod('q', 'Queijo minas', '🧀', 'un', 3500, 1800, 'sitio', 3000), prod('o', 'Ovos caipira', '🥚', 'dz', 1500, 700, 'sitio', 4000),
     prod('l', 'Leite', '🥛', 'L', 600, 280, 'sitio'), prod('c', 'Queijo canastra', '🧀', 'kg', 7800, undefined, 'fora'), prod('m', 'Mel', '🍯', 'un', 3200, undefined, 'fora'),
     l(8, 'entrada', { pid: 'q', qtd: 14000, origem: 'sitio' }), l(8, 'entrada', { pid: 'o', qtd: 20000, origem: 'sitio' }, 'Aldo'), l(8, 'entrada', { pid: 'l', qtd: 40000, origem: 'sitio' }, 'Aldo'),

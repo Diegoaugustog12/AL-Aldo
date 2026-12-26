@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, resumo, lerNumero, valorItem, cotar, sobra, contaLeite, emAberto, ciclo, pontualidade } from '../app/nucleo.js';
+import { calcular, resumo, lerNumero, valorItem, cotar, sobra, contaCaminho, emAberto, ciclo, pontualidade } from '../app/nucleo.js';
 
 let n = 0;
 const l = (tipo, dados, autor = 'Aldo', min = ++n) => ({ id: `id${String(++n).padStart(4, '0')}`, tipo, dados, autor, criado_em: new Date(1.8e12 + min * 60000).toISOString() });
@@ -150,10 +150,10 @@ test('o mesmo boi vendido nos dois celulares entra uma vez só, e o parto some',
   assert.ok(e.lembretes.get('p').feito);
 });
 
-test('conta do leite: custo do litro, do queijo e se vale fazer queijo', () => {
-  const r = contaLeite({ racao: 60000, funcionario: 40000, litros: 500000, porQueijo: 8000, insumos: 200, precoLeite: 600, precoQueijo: 3500, horas: 500 });
-  assert.deepEqual(r, { custoLitro: 200, custoQueijo: 1800, extra: -1500, porHora: -3000 });
-  assert.equal(contaLeite({ litros: 0, porQueijo: 8000 }), null);
+test('vale a pena: custo, sobra, por hora e tempo para se pagar', () => {
+  const r = contaCaminho({ preco: 3500, qtd: 20000, porUn: 5000, custoLitro: 200, insumos: 100, outros: 4000, horas: 10000, invest: 100000 });
+  assert.deepEqual([r.custo, r.sobra, r.ganho, r.porHora, r.meses], [1300, 2200, 44000, 4400, 3]);
+  assert.equal(contaCaminho({ preco: 3500, qtd: 0 }), null);
 });
 test('venda no Pix com nome do cliente não vira dívida', () => {
   const e = calcular([queijo(), l('cliente', { cid: 'j', nome: 'João' }), venda(2, 'pix', { cid: 'j' })]);

@@ -250,3 +250,8 @@ details summary { min-height: 48px; display: flex; align-items: center; font-wei
 .dobra summary small { display: block; font-weight: 400; font-size: .8rem; }
 .dobra > .lista, .dobra > .carta { box-shadow: none; margin: 0; border-radius: 0; border-top: 1px solid #0001; }
 .dobra > .duas { padding: 0 10px 10px; }
+.caminho { display: block; width: 100%; text-align: left; background: var(--carta); border: 2px solid transparent; border-radius: 14px; padding: 14px; margin-bottom: 8px; min-height: 64px; color: inherit; font: inherit; }
+.caminho .linha { display: flex; justify-content: space-between; gap: 8px; }
+.caminho small, .caminho em { display: block; margin-top: 4px; font-size: .85rem; }
+.caminho.melhor { border-color: var(--pasto); }
+.caminho em { font-style: normal; font-weight: 700; color: var(--pasto); }
