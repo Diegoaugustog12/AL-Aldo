@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>5 modelos do app do sítio</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#1c1f1d;color:#eee;font:16px/1.3 system-ui,sans-serif;display:grid;justify-items:center;grid-template-rows:auto auto 1fr;height:100dvh;overflow:hidden}
+.escolha{display:flex;gap:6px;padding:8px;width:100%;max-width:430px}
+.escolha button{flex:1;min-width:0;border:1px solid #555;background:none;color:#ddd;border-radius:10px;padding:8px 2px;font:600 12px system-ui}
+.escolha button.on{background:#fff;color:#111;border-color:#fff}
+#tel{--bg:#f6f3e8;--card:#fff;--tx:#1a201b;--cor:#1f5c3a;--sobre:#fff;--dest:#f2b705;--r:20px;--f:system-ui,sans-serif;--sombra:0 3px 12px #0001;--anim:direita;
+ width:100%;max-width:430px;height:100%;min-height:0;background:var(--bg);color:var(--tx);font-family:var(--f);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.t1{--bg:#fff!important;--cor:#00875a!important;--dest:#00875a!important;--card:#f5f7f6!important;--r:14px!important;--sombra:none!important;--anim:some!important}
+.t2{--bg:#0f1512!important;--card:#1b241f!important;--tx:#eef5ee!important;--cor:#b6f24a!important;--sobre:#0f1512!important;--dest:#b6f24a!important;--r:24px!important;--anim:zoom!important}
+.t3{--bg:#fdf7ff!important;--cor:#5b3df5!important;--dest:#ff7a2f!important;--r:28px!important;--anim:pula!important}
+.t4{--bg:#e9dcc3!important;--card:#f8efdc!important;--tx:#3d2a1c!important;--cor:#a4472a!important;--dest:#6b4226!important;--sobre:#fff7e8!important;--r:8px!important;--f:Georgia,serif!important;--anim:sobe!important;--sombra:3px 3px 0 #3d2a1c33!important}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}header h1{font-size:25px;flex:1}
+header button{border:0;background:var(--card);color:var(--tx);border-radius:99px;padding:8px 12px;font:700 13px var(--f);box-shadow:var(--sombra)}
+.t0 header{background:var(--cor);color:var(--sobre)}
+main{flex:1;overflow-y:auto;padding:8px 14px 40px}
+main>*{margin-bottom:12px;animation:var(--a) .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*55ms)}
+@keyframes direita{from{opacity:0;transform:translateX(40px)}}
+@keyframes some{from{opacity:0}}
+@keyframes zoom{from{opacity:0;transform:scale(.85)}}
+@keyframes pula{0%{opacity:0;transform:translateY(30px) scale(.9)}70%{opacity:1;transform:translateY(-6px) scale(1.02)}}
+@keyframes sobe{from{opacity:0;transform:translateY(34px) rotate(-1.5deg)}}
+button{cursor:pointer}button:active{transform:scale(.94)}button{transition:transform .12s}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card,.bt,.lin{background:var(--card);color:var(--tx);border:0;border-radius:var(--r);box-shadow:var(--sombra);font-family:var(--f);text-align:left}
+.card{padding:14px}.card small{display:block;opacity:.7}.card b{font-size:26px;white-space:nowrap}
+.t1 .card b{font-size:30px}
+.bt{min-height:104px;padding:12px;display:grid;align-content:center;justify-items:center;gap:6px;font-weight:700;font-size:16px;text-align:center}
+.bt i{font-style:normal;font-size:36px;line-height:1}
+.t2 .bt{border:1px solid #b6f24a55}.t4 .bt{border:1.5px solid #3d2a1c55}
+.t3 .bt{color:#fff}.t3 .bt:nth-child(6n+1){background:#5b3df5}.t3 .bt:nth-child(6n+2){background:#ff7a2f}.t3 .bt:nth-child(6n+3){background:#0aa877}.t3 .bt:nth-child(6n+4){background:#e8458b}.t3 .bt:nth-child(6n+5){background:#1f8fe5}.t3 .bt:nth-child(6n){background:#8a5a00}
+.grande{width:100%;border:0;border-radius:var(--r);background:var(--cor);color:var(--sobre);font:700 17px var(--f);padding:16px}
+.lin{width:100%;display:flex;justify-content:space-between;gap:10px;padding:14px;font-size:16px}
+h2{font-size:17px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);padding:6px 6px 10px;box-shadow:0 -2px 12px #0001}
+nav button{border:0;background:none;color:var(--tx);font:600 13px var(--f);display:grid;justify-items:center;gap:2px;padding:6px;border-radius:14px;opacity:.65}
+nav i{font-style:normal;font-size:22px}nav button.on{opacity:1;color:var(--cor);background:color-mix(in srgb,var(--cor) 14%,transparent)}
+nav button.vender{background:var(--dest);color:#fff;opacity:1;margin-top:-18px;box-shadow:0 4px 12px #0004}
+.t0 nav button.vender,.t2 nav button.vender{color:#1a201b}
+#folha{position:absolute;inset:0;background:#0008;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s}
+#folha>div{background:var(--bg);width:100%;border-radius:24px 24px 0 0;padding:18px;max-height:85%;overflow-y:auto;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.9,.2,1);display:grid;gap:10px}
+#folha.on{opacity:1;pointer-events:auto}#folha.on>div{transform:none}
+#ok{position:absolute;left:50%;top:40%;translate:-50% -50%;background:var(--cor);color:var(--sobre);border-radius:28px;padding:22px 26px;text-align:center;font-weight:700;scale:0;transition:scale .4s cubic-bezier(.3,1.6,.5,1);pointer-events:none;width:max-content;max-width:90%}
+#ok.on{scale:1}#ok i{display:block;font-size:54px;font-style:normal}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="escolha" id="temas"></div>
+<div class="escolha" id="quem"></div>
+<div id="tel"><header id="topo"></header><main id="m"></main><nav id="nav"></nav><div id="folha"><div></div></div><div id="ok" role="status"></div></div>
+<script>
+const TEMAS=['1 Campo','2 Limpo','3 Noite','4 Alegre','5 Rústico'];
+const ACOES={vender:['🛒','Vender'],leite:['🥛','Tirei leite'],ovos:['🥚','Colhi ovos'],queijo:['🧀','Fiz queijo'],vacina:['💉','Dei remédio'],receber:['💰','Recebi fiado'],gastei:['💸','Gastei'],extrato:['📄','Extrato'],contas:['📅','A pagar'],compras:['🛍️','Comprar'],animais:['🐄','Animais'],estoque:['📦','Estoque']};
+const PADRAO={aldo:['leite','ovos','queijo','vacina','receber','gastei'],livia:['queijo','receber','gastei','extrato']};
+let tema=0,quem='livia',tela='inicio',fixos={},dados={receber:132,pagar:312,hoje:198,leite:25,ovos:36,queijo:4},ult;
+try{fixos=JSON.parse(localStorage.getItem('modelos-fixos'))||{};tema=+localStorage.getItem('modelos-tema')||0}catch{}
+const meus=()=>fixos[quem]||PADRAO[quem];
+const guarda=()=>{try{localStorage.setItem('modelos-fixos',JSON.stringify(fixos));localStorage.setItem('modelos-tema',tema)}catch{}};
+const $=s=>document.querySelector(s), R=v=>'R$ '+v.toLocaleString('pt-BR');
+const bt=(k,nome)=>`<button class="bt" data-a="${k}"><i>${ACOES[k]?.[0]||k}</i>${nome||ACOES[k][1]}</button>`;
+const grade=a=>`<div class="duas">${a.join('')}</div>`;
+const lin=(t,v,a='nada')=>`<button class="lin" data-a="${a}"><span>${t}</span><b>${v}</b></button>`;
+const saldos=()=>`<div class="duas"><button class="card" data-a="receberTela"><small>A receber</small><b>${R(dados.receber)}</b></button><button class="card" data-a="contas"><small>A pagar</small><b>${R(dados.pagar)}</b></button></div>`;
+const TELAS={
+ inicio:()=>[`Olá, ${quem==='aldo'?'Aldo':'Lívia'}`,[quem==='livia'?saldos():`<div class="card"><small>⚠️ Atenção</small><b style="font-size:19px">Vacina da Mimosa amanhã</b></div>`,
+   grade(meus().map(k=>bt(k))),`<button class="lin" data-a="mudar"><span>⭐ Mudar meus botões</span><b>›</b></button>`,`<div class="card"><small>Hoje</small><b>${R(dados.hoje)}</b><small>${dados.leite} L de leite · ${dados.ovos} ovos</small></div>`]],
+ sitio:()=>['Sítio',[grade([bt('leite'),bt('ovos'),bt('queijo'),bt('vacina'),bt('animais'),bt('➕','Cadastrar animal'),bt('compras','Ração e compras'),bt('🔔','Avisos'),bt('gastei','Gasto do sítio'),bt('🤝','Fornecedores')])]],
+ loja:()=>['Loja',[saldos(),grade([bt('estoque'),bt('➕','Cadastrar produto'),bt('receberTela','Fiado'),bt('👤','Cadastrar cliente'),bt('extrato'),bt('📈','Lucro'),bt('contas'),bt('gastei'),bt('compras'),bt('🤝','Fornecedores')].map(x=>x.replace('<i>receberTela</i>','<i>📒</i>')))]],
+ vender:()=>['Vender',[grade([['🧀','Queijo minas',35],['🥚','Ovos (dúzia)',18],['🥛','Leite (litro)',6],['🍯','Doce de leite',22]].map(p=>`<button class="bt" data-a="venda" data-v="${p[2]}" data-n="${p[1]}"><i>${p[0]}</i>${p[1]}<span>${R(p[2])}</span></button>`))]],
+ extrato:()=>['Extrato',[saldos(),`<div class="card"><small>Entrou hoje</small><b>${R(dados.hoje)}</b></div>`,lin('Venda: queijo<br><small>Pix</small>','+ R$ 35'),lin('Venda: ovos e leite<br><small>Dinheiro</small>','+ R$ 54'),lin('João pagou<br><small>Dinheiro</small>','+ R$ 50')]],
+ contas:()=>['A pagar',[`<div class="card"><small>Total</small><b>${R(dados.pagar)}</b></div>`,dados.pagar?lin('Compra de queijo<br><small>toque para pagar</small>',R(dados.pagar),'pagar'):'<div class="card">Nada em aberto ✅</div>']],
+ receberTela:()=>['Fiado',[`<div class="card"><small>Total a receber</small><b>${R(dados.receber)}</b></div>`,lin('João',R(Math.max(0,dados.receber-27)),'receber'),lin('Dona Cida','R$ 27','receber')]],
+ animais:()=>['Animais',[lin('🐄 Mimosa<br><small>Vaca</small>','›'),lin('🐔 Galinhas<br><small>grupo</small>','24'),lin('🐖 Leitões<br><small>grupo</small>','6')]],
+ estoque:()=>['Estoque',[lin('Queijo minas',dados.queijo+' un'),lin('Ovos caipira','8 dz'),lin('Leite','12 L')]],
+ compras:()=>['Compras',[lin('Ração 40 kg<br><small>mais barato: Agro Um</small>','R$ 136'),`<button class="grande" data-a="zap">Ver pedido para o WhatsApp</button>`]],
+};
+function desenha(anima=true){
+ const [titulo,blocos]=TELAS[tela](),tel=$('#tel');tel.className='t'+tema;
+ $('#topo').innerHTML=(['inicio','sitio','loja','vender'].includes(tela)?'':'<button data-a="volta">‹ Voltar</button>')+`<h1>${titulo}</h1>`;
+ const a=anima?getComputedStyle(tel).getPropertyValue('--anim').trim():'none';
+ $('#m').innerHTML=blocos.join('');[...$('#m').children].forEach((e,i)=>{e.style.setProperty('--a',a);e.style.setProperty('--i',i)});
+ $('#nav').innerHTML=[['inicio','🏠','Início'],['loja','🏪','Loja'],['vender','🛒','Vender'],['sitio','🌿','Sítio']].map(([k,i,n])=>`<button data-a="${k}" class="${k==='vender'?'vender':''} ${k===tela?'on':''}"><i>${i}</i>${n}</button>`).join('');
+ $('#temas').innerHTML=TEMAS.map((t,i)=>`<button data-tema="${i}" class="${i===tema?'on':''}">${t}</button>`).join('');
+ $('#quem').innerHTML=['aldo','livia'].map(q=>`<button data-quem="${q}" class="${q===quem?'on':''}">App ${q==='aldo'?'do Aldo':'da Lívia'}</button>`).join('');
+}
+const folha=h=>{$('#folha>div').innerHTML=h;$('#folha').classList.add('on')},fecha=()=>$('#folha').classList.remove('on');
+function ok(t){fecha();const o=$('#ok');o.innerHTML=`<i>✅</i>${t}`;o.classList.add('on');clearTimeout(ult);ult=setTimeout(()=>o.classList.remove('on'),1300)}
+const FORMS={leite:['Quantos litros?',[10,20,25,30],v=>{dados.leite+=v;return v+' L anotados'}],ovos:['Quantos ovos?',[6,12,24,30],v=>{dados.ovos+=v;return v+' ovos anotados'}],queijo:['Quantos queijos?',[1,2,4,6],v=>{dados.queijo+=v;return v+' no estoque'}],
+ receber:['Recebeu quanto?',[10,27,50,100],v=>{v=Math.min(v,dados.receber);dados.receber-=v;dados.hoje+=v;return 'Recebido '+R(v)}],gastei:['Gastou quanto?',[10,30,50,100],v=>'Gasto de '+R(v)+' anotado'],vacina:['Em qual animal?',['Mimosa','Galinhas'],v=>'Remédio anotado: '+v]};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b){if(e.target.id==='folha')fecha();return}
+ const d=b.dataset,a=d.a;
+ if(d.tema!==undefined){tema=+d.tema;guarda();fecha();return desenha()}
+ if(d.quem){quem=d.quem;tela='inicio';fecha();return desenha()}
+ if(d.f){const t=FORMS[d.f][2](isNaN(d.v)?d.v:+d.v);desenha(false);return ok(t)}
+ if(d.fixa){let l=[...meus()];l=l.includes(d.fixa)?l.filter(x=>x!==d.fixa):[...l,d.fixa].slice(-6);fixos[quem]=l;guarda();desenha(false);return mudar()}
+ if(a==='pronto')return ok('Botões salvos');
+ if(FORMS[a])return folha(`<h2>${FORMS[a][0]}</h2><div class="duas">${FORMS[a][1].map(v=>`<button class="bt" data-f="${a}" data-v="${v}">${v}</button>`).join('')}</div>`);
+ if(a==='venda')return folha(`<h2>${d.n} · ${R(+d.v)}</h2>${['Dinheiro','Pix','Cartão','Fiado'].map(x=>`<button class="grande" data-a="pago" data-v="${d.v}" data-x="${x}">${x}</button>`).join('')}`);
+ if(a==='pago'){const v=+d.v;d.x==='Fiado'?dados.receber+=v:dados.hoje+=v;desenha(false);return ok(`Vendido ${R(v)} · ${d.x}`)}
+ if(a==='pagar'){dados.pagar=0;desenha(false);return ok('Conta paga')}
+ if(a==='zap')return ok('Aqui abre o WhatsApp');
+ if(a==='mudar')return mudar();
+ if(a==='volta'){tela='inicio';return desenha()}
+ if(TELAS[a]){tela=a;fecha();return desenha()}
+ ok('Aqui abre o cadastro');
+});
+function mudar(){folha(`<h2>Meus botões (até 6)</h2>${Object.entries(ACOES).filter(([k])=>k!=='vender').map(([k,[i,n]])=>`<button class="lin" data-fixa="${k}"><span>${i} ${n}</span><b>${meus().includes(k)?'⭐':'☆'}</b></button>`).join('')}<button class="grande" data-a="pronto">Pronto</button>`)}
+desenha();
+</script></body></html>
