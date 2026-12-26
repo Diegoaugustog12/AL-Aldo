@@ -1,12 +1,13 @@
 // Prazo do fiado, conta do cliente e fechamento do mês do sítio.
 import { emAberto, pontualidade, ciclo, maisDias, diaLocal, diasAte, valorItem, quantia, reais, FORMAS } from './nucleo.js';
 import { app, esc, fichas, grupo, campo, dia, dataBr, prazo, busca, achavel, nada, folha, fechar, lancar, torrada, compartilhar } from './comum.js';
+import { pix, oQue } from './encomendas.js';
 import * as banco from './banco.js';
 
 const curta = (d) => dataBr(d).slice(0, 5);
 const fechaDia = () => app.E.config.fechamento || 0; // 0 = último dia do mês
 const nomeDe = (pid) => app.E.produtos.get(pid) || app.E.animais.get(pid);
-const itensDe = (id) => (banco.lancamentos.get(id)?.dados.itens || []).map((i) => `${quantia(i.qtd, nomeDe(i.pid)?.un || 'un')} ${nomeDe(i.pid)?.nome || 'produto'}`).join(', ');
+const itensDe = (id) => (banco.lancamentos.get(id)?.dados.itens || []).map((i) => `${quantia(i.qtd, nomeDe(i.pid)?.un || 'un')} ${nomeDe(i.pid)?.nome || 'produto'}`).concat(banco.lancamentos.get(id)?.dados.obs || []).join(', ');
 const abertos = (c) => emAberto(c).map((x) => ({ ...x, texto: x.tipo === 'antes' ? 'Conta anterior' : itensDe(x.id) }));
 const quandoVence = (v) => v ? `vence ${curta(v)} (${prazo(v)})` : 'sem data';
 
@@ -26,7 +27,8 @@ function cartaoCliente({ c, lista }) {
 function tudoDe(c) {
   const fiado = c.historico.map((h) => ({ ...h, texto: h.tipo === 'recebimento' ? 'Pagamento' : h.tipo === 'antes' ? 'Conta anterior' : itensDe(h.id), como: h.tipo === 'recebimento' ? 'pagou' : 'fiado' }));
   const naHora = app.E.vendas.filter((v) => v.dados.cid === c.cid && v.dados.forma !== 'fiado').map((v) => ({ id: v.id, quando: v.quando, tipo: 'venda', valor: v.dados.total, pagoNaHora: true, texto: itensDe(v.id), como: FORMAS[v.dados.forma] || v.dados.forma }));
-  return [...fiado, ...naHora].sort((a, b) => b.quando.localeCompare(a.quando));
+  const sinais = app.E.vendas.filter((v) => v.dados.cid === c.cid && v.dados.forma === 'fiado' && v.dados.sinal).map((v) => ({ id: v.id, quando: v.quando, tipo: 'venda', valor: v.dados.sinal, pagoNaHora: true, texto: 'Sinal da encomenda', como: 'sinal' }));
+  return [...fiado, ...naHora, ...sinais].sort((a, b) => b.quando.localeCompare(a.quando));
 }
 const nomeMes = (m) => { const t = new Date(`${m}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 const dataCheia = (q) => new Date(q).toLocaleDateString('pt-BR');
@@ -96,7 +98,8 @@ export const TELAS = {
       <div class="carta"><span class="apoio">Total a receber</span><span class="grande">${reais(todos.reduce((s, x) => s + Math.max(0, x.c.deve), 0))}</span></div>
       ${todos.length ? busca('fiado', 'Procurar cliente') + grupos.filter(([, l]) => l.length).map(([nome, l]) => `<section data-grupo><h2 class="titulo-grupo">${nome} (${l.length})</h2>${l.sort((a, b) => proximo(a).localeCompare(proximo(b)) || a.c.nome.localeCompare(b.c.nome, 'pt-BR')).map(cartaoCliente).join('')}</section>`).join('') + nada('fiado')
         : '<p class="apoio">Os clientes aparecem aqui quando você vende fiado.</p>'}
-      <button class="botao claro" data-a="novoCliente">Novo cliente</button>` };
+      <button class="botao claro" data-a="novoCliente">Novo cliente</button>
+      <button class="link" data-a="chavePix">${app.E.config.pix ? `Chave Pix: ${esc(app.E.config.pix)} · mudar` : 'Pôr a chave Pix nas cobranças'}</button>` };
   },
   cliente({ id }) {
     const c = app.E.clientes.get(id), lista = abertos(c), p = pontualidade(c), linhas = tudoDe(c);
@@ -145,5 +148,5 @@ export const escolherFecho = (v) => { anterior = v === 'anterior'; };
 
 export function mandarContaTexto(c) {
   const lista = abertos(c);
-  return `Olá, ${c.nome}! Sua conta na lojinha:\n\n${lista.map((x) => `${reais(x.resta)} - ${x.texto}\n   levou ${dia(x.quando)}, ${x.vence ? `pagar ${curta(x.vence)}` : 'sem data'}`).join('\n')}\n\nTotal: ${c.deve < 0 ? `crédito de ${reais(-c.deve)}` : reais(c.deve)}\n\nSem valor fiscal`;
+  return `Olá, ${c.nome}! Sua conta na lojinha:\n\n${lista.map((x) => `${reais(x.resta)} - ${x.texto}\n   levou ${dia(x.quando)}, ${x.vence ? `pagar ${curta(x.vence)}` : 'sem data'}`).join('\n')}\n\nTotal: ${c.deve < 0 ? `crédito de ${reais(-c.deve)}` : reais(c.deve)}${c.deve > 0 ? pix() : ''}\n\nSem valor fiscal`;
 }

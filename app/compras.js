@@ -1,7 +1,7 @@
 // Compras: preços por fornecedor, lista do que precisa e pedido pronto para o WhatsApp.
 import { cotar, sobra, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples } from './comum.js';
+import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap } from './comum.js';
 import { abas } from './sitio.js';
 
 export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
@@ -18,7 +18,6 @@ const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', forneced
 const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const porUnidade = (p, un) => `${dinheiro((p.preco * 1000) / p.tam)}/${un}`;
-const linkZap = (tel, texto) => { const n = tel.replace(/\D/g, ''); return `https://wa.me/${n.length <= 11 ? '55' : ''}${n}?text=${encodeURIComponent(texto)}`; };
 
 function planejar() {
   const escolhidos = [...lista].map(([iid, qtd]) => ({ item: app.E.itens.get(iid), qtd })).filter((x) => x.item);

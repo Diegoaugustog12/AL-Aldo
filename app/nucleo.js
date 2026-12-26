@@ -34,6 +34,7 @@ export function calcular(lancamentos) {
   const animais = new Map(), tratamentos = [], lembretes = new Map(), lojas = new Map(), itens = new Map(), precos = new Map();
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
+  const encomendas = new Map();
   const producoes = [], contado = new Map();
   let custos = {}, config = {};
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
@@ -49,6 +50,7 @@ export function calcular(lancamentos) {
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
+    if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
   for (const l of lista) {
@@ -75,7 +77,20 @@ export function calcular(lancamentos) {
           c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'antes', valor: d.deveAntes });
         }
         break;
+      case 'encomenda': {
+        const e = encomendas.get(d.eid), nome = () => clientes.get(e.cid)?.nome || 'cliente';
+        if (d.total != null) { if (d.sinal) mov(l, 'entrou', d.sinal, d.forma, `Sinal de ${nome()}`); }
+        else if (e?.situacao === 'aberta' && d.situacao === 'cancelada') {
+          e.situacao = 'cancelada';
+          if (d.devolveu && e.sinal) mov(l, 'saiu', e.sinal, d.forma, `Devolvi o sinal de ${nome()}`);
+        }
+        break;
+      }
       case 'venda': {
+        const pedido = d.eid && encomendas.get(d.eid);
+        if (pedido?.situacao === 'entregue') break; // Os dois marcaram "Entreguei": vale a primeira.
+        if (pedido) pedido.situacao = 'entregue';
+        const falta = d.total - (d.sinal || 0); // O sinal já entrou no caixa na encomenda.
         const itens = d.itens.map((i) => {
           if (i.animal) { // Animal vendido pela loja sai do sítio na mesma venda.
             const a = animais.get(i.pid);
@@ -88,8 +103,8 @@ export function calcular(lancamentos) {
         vendas.push({ ...l, itens, quando: quandoFoi(l) });
         if (d.forma === 'fiado') {
           const c = clientes.get(d.cid);
-          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'venda', valor: d.total, vence: d.vence }); }
-        } else mov(l, 'entrou', d.total, d.forma, 'Venda', { maquina: d.maquina });
+          if (c) { c.deve += falta; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'venda', valor: falta, vence: d.vence }); }
+        } else if (falta || !d.sinal) mov(l, 'entrou', falta, d.forma, 'Venda', { maquina: d.maquina });
         break;
       }
       case 'recebimento': {
@@ -198,7 +213,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { config, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { config, encomendas, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos,
       ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }

@@ -118,6 +118,10 @@ export async function compartilhar(texto) {
   catch { folha(`<h2>Copie o texto</h2><p class="copiar">${esc(texto)}</p>`); }
 }
 
+// Sem número, o WhatsApp pergunta para quem mandar.
+export const linkZap = (tel, texto) => { const n = String(tel || '').replace(/\D/g, ''); return `https://wa.me/${n.length < 10 ? '' : `${n.length <= 11 ? '55' : ''}${n}`}?text=${encodeURIComponent(texto)}`; };
+export const zap = (tel, texto, titulo) => folha(`<h2>${esc(titulo)}</h2><p class="copiar">${esc(texto)}</p><a class="botao" target="_blank" rel="noopener" href="${esc(linkZap(tel, texto))}">Abrir no WhatsApp</a>`);
+
 export const fotoOk = (f) => /^data:image\/jpeg;base64,[\w+/=]+$/.test(f || '');
 // Reduz a foto para poucos KB, para enviar rápido mesmo com internet ruim.
 export async function reduzirFoto(arquivo) {

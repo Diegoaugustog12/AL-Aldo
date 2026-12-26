@@ -262,3 +262,7 @@ details summary { min-height: 48px; display: flex; align-items: center; font-wei
 .veredito.pouco { background: #e0a526; color: #2a1a0a; }
 .veredito.ruim { background: #a3261b; }
 .dobra .dentro { padding: 10px 14px; }
+
+.letra-grande main, .letra-grande #folha { zoom: 1.15; }
+.opcao { display: flex; gap: 12px; align-items: center; min-height: 48px; font-weight: 700; }
+.opcao input { width: 26px; height: 26px; }
