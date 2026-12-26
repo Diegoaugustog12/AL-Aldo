@@ -1,0 +1,183 @@
+// Regras do negócio, sem tela e sem rede.
+// Tudo é um LANÇAMENTO que nunca muda. Estoque, dívida e lucro são sempre
+// recalculados a partir deles, então um celular não apaga o que o outro fez.
+// Dinheiro: centavos inteiros. Quantidade: milésimos inteiros (1 un = 1000).
+
+export const FORMAS = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', fiado: 'Fiado', depois: 'Pagar depois' };
+export const MAQUINAS = { infinitepay: 'InfinitePay', mercadopago: 'Mercado Pago' };
+export const UNIDADES = { un: 'unidade', kg: 'quilo', L: 'litro', dz: 'dúzia' };
+
+export const valorItem = (preco, qtd) => Math.round((preco * qtd) / 1000);
+
+export function ordenar(lista) {
+  return [...lista].sort((a, b) =>
+    a.criado_em < b.criado_em ? -1 : a.criado_em > b.criado_em ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+export function calcular(lancamentos) {
+  const lista = ordenar(lancamentos);
+  const anulados = new Map();
+  const distintas = new Set();
+  for (const l of lista) {
+    if (l.tipo === 'anula') { if (!anulados.has(l.dados.alvo)) anulados.set(l.dados.alvo, l); }
+    if (l.tipo === 'distintas') distintas.add(chavePar(l.dados.a, l.dados.b));
+  }
+
+  const produtos = new Map(), clientes = new Map(), aPagar = new Map();
+  const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
+  const mov = (l, sentido, valor, forma, texto, extra = {}) =>
+    dinheiro.push({ id: l.id, quando: l.criado_em, sentido, valor, forma, texto, ...extra });
+
+  for (const l of lista) {
+    if (anulados.has(l.id)) continue;
+    const d = l.dados;
+    const p = d.pid && produtos.get(d.pid);
+    switch (l.tipo) {
+      case 'produto': {
+        const antes = p || { pid: d.pid, estoque: 0, custo: null, ativo: true };
+        const novo = { ...antes, ...d };
+        if (d.custo === undefined) novo.custo = antes.custo;
+        produtos.set(d.pid, novo);
+        break;
+      }
+      case 'cliente':
+        clientes.set(d.cid, { deve: 0, historico: [], ...clientes.get(d.cid), ...d });
+        if (d.deveAntes) { // Dívida que já estava no caderno. Não conta como venda.
+          const c = clientes.get(d.cid);
+          c.deve += d.deveAntes;
+          c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'antes', valor: d.deveAntes });
+        }
+        break;
+      case 'venda': {
+        const itens = d.itens.map((i) => {
+          const prod = produtos.get(i.pid);
+          if (prod) prod.estoque -= i.qtd;
+          return { ...i, custo: prod ? prod.custo : null };
+        });
+        vendas.push({ ...l, itens });
+        if (d.forma === 'fiado') {
+          const c = clientes.get(d.cid);
+          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'venda', valor: d.total }); }
+        } else mov(l, 'entrou', d.total, d.forma, 'Venda', { maquina: d.maquina });
+        break;
+      }
+      case 'recebimento': {
+        const c = clientes.get(d.cid);
+        recebimentos.push(l);
+        if (c) { c.deve -= d.valor; c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'recebimento', valor: d.valor }); }
+        mov(l, 'entrou', d.valor, d.forma, `Fiado de ${c ? c.nome : 'cliente'}`, { maquina: d.maquina });
+        break;
+      }
+      case 'entrada': {
+        if (p) {
+          if (d.origem === 'compra' && d.qtd > 0) {
+            const custoNovo = (d.valor * 1000) / d.qtd;
+            // Custo médio: mistura o que já tinha com o que chegou.
+            p.custo = p.custo == null || p.estoque <= 0
+              ? custoNovo
+              : (p.custo * p.estoque + custoNovo * d.qtd) / (p.estoque + d.qtd);
+          }
+          p.estoque += d.qtd;
+        }
+        if (d.origem === 'compra') {
+          const texto = `Compra: ${p ? p.nome : 'produto'}${d.fornecedor ? ` (${d.fornecedor})` : ''}`;
+          if (d.forma === 'depois') aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto });
+          else mov(l, 'saiu', d.valor, d.forma, texto);
+        }
+        break;
+      }
+      case 'pagamento': {
+        // Se os dois marcarem a mesma conta como paga, vale só a primeira.
+        const conta = aPagar.get(d.alvo);
+        if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto); aPagar.delete(d.alvo); }
+        break;
+      }
+      case 'ajuste':
+        if (p) {
+          p.estoque += d.delta;
+          if (d.motivo === 'perda') perdas.push({ quando: l.criado_em, pid: d.pid, qtd: -d.delta, custo: p.custo });
+        }
+        break;
+      case 'despesa':
+        mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area });
+        break;
+    }
+  }
+
+  // Produto vendido antes de ter custo usa o custo que foi cadastrado depois.
+  const custoFinal = (pid) => produtos.get(pid)?.custo ?? null;
+  for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
+  for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
+
+  return { produtos, clientes, vendas, dinheiro, perdas, aPagar, anulados,
+    parecidos: acharParecidos([...vendas, ...recebimentos], distintas), historico: lista };
+}
+
+const chavePar = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// Mesma venda (ou mesmo recebimento) lançada por DUAS pessoas em até 15 minutos.
+function acharParecidos(lista, distintas) {
+  const assinatura = (l) => l.tipo === 'venda'
+    ? `v|${l.dados.total}|${l.dados.cid || ''}|${l.dados.itens.map((i) => `${i.pid}:${i.qtd}`).sort().join(',')}`
+    : `r|${l.dados.valor}|${l.dados.cid}`;
+  const grupos = new Map(), pares = [];
+  for (const l of ordenar(lista)) {
+    const chave = assinatura(l);
+    const grupo = grupos.get(chave) || [];
+    for (const o of grupo) {
+      const perto = Date.parse(l.criado_em) - Date.parse(o.criado_em) <= 15 * 60000;
+      // "depois" é sempre a mesma nos dois celulares: se ambos responderem, anulam a mesma.
+      if (perto && o.autor !== l.autor && !distintas.has(chavePar(o.id, l.id))) pares.push({ antes: o, depois: l });
+    }
+    grupo.push(l);
+    grupos.set(chave, grupo);
+  }
+  return pares;
+}
+
+export function resumo(estado, desde, ate) {
+  const dentro = (q) => { const t = Date.parse(q); return t >= desde && t < ate; };
+  const r = { vendeu: 0, custo: 0, perdas: 0, despesasLoja: 0, despesasSitio: 0, entrou: 0, saiu: 0,
+    formas: {}, semCusto: new Set(), ranking: [], numVendas: 0 };
+  const rank = new Map();
+  for (const v of estado.vendas) {
+    if (!dentro(v.criado_em)) continue;
+    r.numVendas++;
+    r.vendeu += v.dados.total;
+    for (const i of v.itens) {
+      const valor = valorItem(i.preco, i.qtd);
+      const x = rank.get(i.pid) || { pid: i.pid, qtd: 0, valor: 0, custo: 0, custoCompleto: true };
+      x.qtd += i.qtd; x.valor += valor;
+      if (i.custo == null) { r.semCusto.add(i.pid); x.custoCompleto = false; }
+      else { const c = (i.custo * i.qtd) / 1000; r.custo += c; x.custo += c; }
+      rank.set(i.pid, x);
+    }
+  }
+  for (const p of estado.perdas) if (dentro(p.quando) && p.custo != null) r.perdas += (p.custo * p.qtd) / 1000;
+  for (const m of estado.dinheiro) {
+    if (!dentro(m.quando)) continue;
+    r[m.sentido] += m.valor;
+    if (m.despesa) r[m.area === 'sitio' ? 'despesasSitio' : 'despesasLoja'] += m.valor;
+    if (m.sentido === 'entrou') {
+      const k = m.forma === 'cartao' ? `cartao:${m.maquina || ''}` : m.forma;
+      r.formas[k] = (r.formas[k] || 0) + m.valor;
+    }
+  }
+  r.custo = Math.round(r.custo); r.perdas = Math.round(r.perdas);
+  r.lucro = r.vendeu - r.custo - r.perdas - r.despesasLoja;
+  r.margem = r.vendeu ? r.lucro / r.vendeu : null;
+  r.ranking = [...rank.values()].sort((a, b) => b.valor - a.valor);
+  return r;
+}
+
+// "12,50" "12.50" "1.234,56". Em dinheiro, "1.500" é mil e quinhentos; em peso, é um quilo e meio.
+export function lerNumero(texto, tipo = 'dinheiro') {
+  let t = String(texto ?? '').replace(/[R$\s]/g, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (tipo === 'dinheiro' && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return null;
+  return Math.round(Number(t) * (tipo === 'dinheiro' ? 100 : 1000));
+}
+export const reais = (c) => (Math.round(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const quantia = (q, un) => `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${un}`;

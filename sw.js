@@ -1,0 +1,22 @@
+// Guarda o app no celular para abrir sem internet. A VERSAO é trocada por "npm run versao".
+const VERSAO = '2190a8416167';
+const ARQUIVOS = ['./', 'aldo/', 'livia/', 'aldo/manifest.webmanifest', 'livia/manifest.webmanifest',
+  'app/estilo.css', 'app/telas.js', 'app/banco.js', 'app/nucleo.js', 'app/config.js',
+  'icones/aldo-192.png', 'icones/livia-192.png'];
+const CAIXA = `sitio-app-${VERSAO}`;
+
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const c = await caches.open(CAIXA);
+  await c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: 'reload' })));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith('sitio-app-') && n !== CAIXA) await caches.delete(n);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  // Dados da nuvem nunca passam pela cópia guardada.
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  e.respondWith((async () => (await (await caches.open(CAIXA)).match(e.request, { ignoreSearch: true })) || fetch(e.request))());
+});

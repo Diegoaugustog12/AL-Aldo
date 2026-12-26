@@ -1,0 +1,182 @@
+// Guarda tudo no celular e conversa com a nuvem (Supabase) quando há internet.
+import { CONFIG } from './config.js';
+
+export const temNuvem = Boolean(CONFIG.url && CONFIG.chave);
+// O modo teste usa outro banco: dado de teste nunca sobe para a nuvem.
+const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
+
+export const lancamentos = new Map();
+export const situacao = { sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
+let bd = null, avisar = () => {}, rodando = null, repetir = false, ultimoSeq = 0;
+
+const pedido = (r) => new Promise((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
+function gravar(fn) {
+  if (!bd) return Promise.resolve();
+  return new Promise((ok, falha) => {
+    const t = bd.transaction(['lancamentos', 'meta'], 'readwrite');
+    fn(t.objectStore('lancamentos'), t.objectStore('meta'));
+    t.oncomplete = () => ok();
+    t.onerror = t.onabort = () => falha(t.error);
+  });
+}
+
+export async function abrir(aoMudar) {
+  avisar = aoMudar;
+  try {
+    const r = indexedDB.open(NOME, 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('lancamentos', { keyPath: 'id' });
+      r.result.createObjectStore('meta');
+    };
+    bd = await pedido(r);
+    const t = bd.transaction(['lancamentos', 'meta']);
+    const [lista, sessao, seq] = await Promise.all([
+      pedido(t.objectStore('lancamentos').getAll()),
+      pedido(t.objectStore('meta').get('sessao')),
+      pedido(t.objectStore('meta').get('seq'))]);
+    for (const l of lista) lancamentos.set(l.id, l);
+    situacao.sessao = sessao || null;
+    ultimoSeq = seq || 0;
+    navigator.storage?.persist?.().catch(() => {});
+  } catch (e) {
+    if (temNuvem) throw e; // Com dados de verdade, não finge que está salvando.
+    bd = null; situacao.soMemoria = true;
+  }
+  if (temNuvem) {
+    addEventListener('online', sincronizar);
+    addEventListener('offline', () => avisar());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+    setInterval(() => { if (!document.hidden) sincronizar(); }, 20000);
+    sincronizar();
+  }
+}
+
+export const pendentes = () => [...lancamentos.values()].filter((l) => !l.enviado).length;
+
+export function novoId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+let ultimoInstante = 0;
+export async function lancar(varios, autor) {
+  const novos = varios.map(({ tipo, dados }) => {
+    // Dois lançamentos seguidos nunca têm a mesma hora, para a ordem ser sempre a mesma.
+    ultimoInstante = Math.max(Date.now(), ultimoInstante + 1);
+    return { id: novoId(), tipo, dados, autor, criado_em: new Date(ultimoInstante).toISOString(), enviado: 0 };
+  });
+  await gravar((s) => novos.forEach((l) => s.put(l))); // Só confirma na tela depois de gravado.
+  novos.forEach((l) => lancamentos.set(l.id, l));
+  avisar(true);
+  if (temNuvem) sincronizar();
+  return novos;
+}
+
+export async function importar(lista) {
+  const campos = (l) => l && typeof l.id === 'string' && typeof l.tipo === 'string' && l.dados && !isNaN(Date.parse(l.criado_em));
+  if (!Array.isArray(lista) || !lista.every(campos)) throw new Error('Arquivo não reconhecido');
+  const novos = lista.filter((l) => !lancamentos.has(l.id))
+    .map((l) => ({ id: l.id, tipo: l.tipo, dados: l.dados, autor: l.autor, criado_em: l.criado_em, enviado: 0 }));
+  await gravar((s) => novos.forEach((l) => s.put(l)));
+  novos.forEach((l) => lancamentos.set(l.id, l));
+  avisar(true);
+  if (temNuvem) sincronizar();
+  return novos.length;
+}
+
+// ---------- Nuvem ----------
+async function chamar(caminho, opcoes = {}, comSessao = true) {
+  const aborta = new AbortController();
+  const relogio = setTimeout(() => aborta.abort(), 20000);
+  try {
+    return await fetch(CONFIG.url.replace(/\/$/, '') + caminho, { ...opcoes, signal: aborta.signal, cache: 'no-store',
+      headers: { apikey: CONFIG.chave, 'Content-Type': 'application/json',
+        ...(comSessao ? { Authorization: `Bearer ${situacao.sessao.acesso}` } : {}), ...opcoes.headers } });
+  } finally { clearTimeout(relogio); }
+}
+
+async function guardarSessao(j, nome) {
+  situacao.sessao = { acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000,
+    uid: j.user.id, nome: nome ?? situacao.sessao?.nome };
+  situacao.precisaEntrar = false;
+  await gravar((_, m) => m.put(situacao.sessao, 'sessao'));
+}
+
+export async function entrar(email, senha) {
+  let r;
+  try {
+    r = await chamar('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: senha }) }, false);
+  } catch { throw new Error('Sem internet. Para entrar pela primeira vez, precisa de internet.'); }
+  if (r.status === 400) throw new Error('E-mail ou senha não conferem.');
+  if (!r.ok) throw new Error('A nuvem não respondeu. Tente de novo daqui a pouco.');
+  const j = await r.json();
+  const m = await fetch(`${CONFIG.url.replace(/\/$/, '')}/rest/v1/membros?select=nome&user_id=eq.${j.user.id}`,
+    { headers: { apikey: CONFIG.chave, Authorization: `Bearer ${j.access_token}` } });
+  const [membro] = m.ok ? await m.json() : [];
+  if (!membro) throw new Error('Este login ainda não foi liberado para o sítio.');
+  await guardarSessao(j, membro.nome);
+  avisar(true);
+  sincronizar();
+}
+
+async function renovar() {
+  const r = await chamar('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: situacao.sessao.renova }) }, false);
+  if (r.ok) return guardarSessao(await r.json());
+  if (r.status === 400 || r.status === 401 || r.status === 403) situacao.precisaEntrar = true;
+  throw new Error('sessao');
+}
+
+async function comSessao(caminho, opcoes) {
+  if (situacao.sessao.vence - Date.now() < 60000) await renovar();
+  let r = await chamar(caminho, opcoes);
+  if (r.status === 401) { await renovar(); r = await chamar(caminho, opcoes); }
+  if (!r.ok) throw new Error(`nuvem ${r.status}`);
+  return r;
+}
+
+export function sincronizar() {
+  if (!temNuvem || !situacao.sessao || situacao.precisaEntrar) return Promise.resolve();
+  if (rodando) { repetir = true; return rodando; }
+  rodando = (async () => {
+    situacao.enviando = true;
+    let mudou = false;
+    try {
+      do { repetir = false; await enviar(); mudou = (await receber()) || mudou; } while (repetir);
+      situacao.erro = null;
+    } catch (e) {
+      situacao.erro = e.name === 'TypeError' || e.name === 'AbortError' ? 'internet' : e.message;
+    } finally { situacao.enviando = false; rodando = null; avisar(mudou); }
+  })();
+  return rodando;
+}
+
+async function enviar() {
+  const fila = [...lancamentos.values()].filter((l) => !l.enviado);
+  for (let i = 0; i < fila.length; i += 50) {
+    const lote = fila.slice(i, i + 50);
+    // Código repetido é ignorado pela nuvem: reenviar nunca duplica.
+    await comSessao('/rest/v1/lancamentos?on_conflict=id', { method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(lote.map(({ id, tipo, dados, criado_em }) => ({ id, tipo, dados, criado_em }))) });
+    const certos = lote.map((l) => ({ ...l, enviado: 1 }));
+    await gravar((s) => certos.forEach((l) => s.put(l)));
+    certos.forEach((l) => lancamentos.set(l.id, l));
+  }
+}
+
+async function receber() {
+  let mudou = false;
+  for (;;) {
+    const r = await comSessao(`/rest/v1/lancamentos?select=id,tipo,dados,autor,criado_em,seq&seq=gt.${ultimoSeq}&order=seq.asc&limit=500`);
+    const lista = await r.json();
+    if (!lista.length) return mudou;
+    const novos = lista.map(({ seq, ...l }) => ({ ...l, criado_em: new Date(l.criado_em).toISOString(), enviado: 1 }));
+    const seq = lista[lista.length - 1].seq;
+    await gravar((s, m) => { novos.forEach((l) => s.put(l)); m.put(seq, 'seq'); });
+    novos.forEach((l) => { if (!lancamentos.has(l.id)) mudou = true; lancamentos.set(l.id, l); });
+    ultimoSeq = seq;
+  }
+}

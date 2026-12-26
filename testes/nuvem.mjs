@@ -1,0 +1,50 @@
+// Imita o Supabase usando um Postgres de verdade (PGlite) com o mesmo esquema.sql.
+import { PGlite } from '@electric-sql/pglite';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+export const ALDO = '00000000-0000-4000-8000-00000000000a', LIVIA = '00000000-0000-4000-8000-00000000000b', FORA = '00000000-0000-4000-8000-00000000000c';
+export async function criarBanco() {
+  const db = new PGlite();
+  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key, email text);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+    grant usage on schema auth, public to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated;
+    insert into auth.users values ('${ALDO}','aldo@exemplo.com'),('${LIVIA}','livia@exemplo.com'),('${FORA}','fora@exemplo.com');`);
+  for (const _ of [1, 2]) await db.exec(readFileSync(new URL('../supabase/esquema.sql', import.meta.url), 'utf8'));
+  await db.exec(readFileSync(new URL('../supabase/membros.sql', import.meta.url), 'utf8'));
+  return db;
+}
+export const como = (db, uid, sql, args) => db.transaction(async (t) => {
+  await t.query(`select set_config('app.uid', $1, true)`, [uid || '']);
+  await t.exec(`set local role ${uid ? 'authenticated' : 'anon'}`);
+  return (await t.query(sql, args)).rows;
+});
+export async function servidor(db, porta) {
+  const estado = { perderResposta: 0, vencer: new Set(), semRede: new Set() };
+  const s = createServer(async (q, r) => {
+    const cab = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Content-Type': 'application/json' };
+    const fim = (c, j) => { r.writeHead(c, cab); r.end(j === undefined ? '' : JSON.stringify(j)); };
+    if (q.method === 'OPTIONS') return r.writeHead(204, { ...cab, 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,prefer' }).end();
+    let corpo = ''; for await (const c of q) corpo += c;
+    const u = new URL(q.url, 'http://x'), j = corpo && JSON.parse(corpo);
+    if (u.pathname === '/auth/v1/token') {
+      const email = j.email || Buffer.from(j.refresh_token, 'base64').toString();
+      const [x] = (await db.query('select id from auth.users where email=$1', [email])).rows;
+      if (!x || (j.email && j.password !== 'senha')) return fim(400, {});
+      return fim(200, { access_token: `${x.id}.${Math.random()}`, refresh_token: Buffer.from(email).toString('base64'), expires_in: 3600, user: { id: x.id } });
+    }
+    const token = (q.headers.authorization || '').slice(7), uid = token.split('.')[0];
+    if (estado.semRede.has(uid)) return q.socket.destroy();
+    if (estado.vencer.delete(uid)) return fim(401, {});
+    try {
+      if (u.pathname === '/rest/v1/membros') return fim(200, await como(db, uid, 'select nome from membros where user_id=$1', [u.searchParams.get('user_id').slice(3)]));
+      if (q.method === 'POST') {
+        for (const l of j) await como(db, uid, 'insert into lancamentos(id,tipo,dados,criado_em) values($1,$2,$3,$4) on conflict(id) do nothing', [l.id, l.tipo, l.dados, l.criado_em]);
+        if (estado.perderResposta-- > 0) return q.socket.destroy();
+        return fim(201);
+      }
+      return fim(200, await como(db, uid, 'select id,tipo,dados,autor,criado_em,seq from lancamentos where seq>$1 order by seq limit 500', [u.searchParams.get('seq').slice(3)]));
+    } catch (e) { fim(403, { message: e.message }); }
+  });
+  await new Promise((ok) => s.listen(porta, ok));
+  return { estado, fechar: () => new Promise((ok) => { s.closeAllConnections(); s.close(ok); }) };
+}
