@@ -35,7 +35,7 @@ export function calcular(lancamentos) {
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const producoes = [], contado = new Map();
-  let custos = null;
+  let custos = null, config = {};
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
   const jaContado = (l, pid) => Boolean(l.dados.dia && contado.has(pid) && contado.get(pid) > l.dados.dia);
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
@@ -88,7 +88,7 @@ export function calcular(lancamentos) {
         vendas.push({ ...l, itens, quando: quandoFoi(l) });
         if (d.forma === 'fiado') {
           const c = clientes.get(d.cid);
-          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'venda', valor: d.total }); }
+          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'venda', valor: d.total, vence: d.vence }); }
         } else mov(l, 'entrou', d.total, d.forma, 'Venda', { maquina: d.maquina });
         break;
       }
@@ -127,6 +127,7 @@ export function calcular(lancamentos) {
         aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto: d.descricao, vence: d.vence, despesa: true, area: d.area });
         break;
       case 'custos': custos = d; break;
+      case 'config': config = { ...config, ...d }; break;
       case 'producao': {
         const uso = d.usoPid && produtos.get(d.usoPid);
         if (p && !jaContado(l, d.pid)) p.estoque += d.qtd;
@@ -197,7 +198,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { config, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos,
       ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }
@@ -285,6 +286,28 @@ export function cotar(estado, iid, qtd) {
 // Datas sem hora ("2026-12-31") são do calendário local.
 export const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function somarDias(dia, n) { const [a, m, d] = dia.split('-').map(Number); return diaLocal(new Date(a, m - 1, d + n)); }
+export const maisDias = (dia, n) => new Date(Date.parse(dia) + n * 86400000).toISOString().slice(0, 10);
+
+// O que o cliente ainda deve, compra por compra. O pagamento quita primeiro o que vence antes.
+export function emAberto(c) {
+  let pago = c.historico.reduce((s, h) => s + (h.tipo === 'recebimento' ? h.valor : 0), 0);
+  const ordem = (h) => h.vence || diaLocal(new Date(h.quando));
+  return c.historico.filter((h) => h.tipo !== 'recebimento').sort((a, b) => ordem(a).localeCompare(ordem(b))).flatMap((h) => {
+    const usa = Math.min(pago, h.valor); pago -= usa;
+    return h.valor > usa ? [{ ...h, resta: h.valor - usa }] : [];
+  });
+}
+
+// Período que fecha no dia escolhido (0 = último dia do mês), contendo `hoje`.
+export function ciclo(fecha, hoje = diaLocal()) {
+  const [a, m] = hoje.split('-').map(Number);
+  const no = (mes) => new Date(Date.UTC(a, mes, fecha || 0)).toISOString().slice(0, 10); // mes: 0 = janeiro
+  const este = no(fecha ? m - 1 : m);
+  const ate = hoje <= este ? este : no(fecha ? m : m + 1);
+  const antes = hoje <= este ? no(fecha ? m - 2 : m - 1) : este;
+  return [maisDias(antes, 1), ate];
+}
+
 export function diasAte(dia, hoje = diaLocal()) { return Math.round((Date.parse(dia) - Date.parse(hoje)) / 86400000); }
 
 // Quanto ainda tem em casa, descontando o gasto por dia desde a contagem.

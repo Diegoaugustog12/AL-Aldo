@@ -64,7 +64,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.ctx.setOffline(true); await L.ctx.setOffline(true);
     await A.p.reload(); await L.p.reload(); await A.p.waitForSelector('.principal'); await L.p.waitForSelector('.principal');
     await vender(A.p, 2, 'Pix'); await sinal(A.p, '1 esperando');
-    await vender(L.p, 3, 'Fiado'); await L.p.fill('dialog [name=nome]', 'João'); await L.p.click('text=Vender para cliente novo'); await sinal(L.p, '2 esperando');
+    await vender(L.p, 3, 'Fiado'); await L.p.fill('dialog [name=nome]', 'João'); await L.p.click('text=Vender para cliente novo'); await L.p.click('text=Confirmar fiado'); await sinal(L.p, '2 esperando');
     await A.p.reload(); await sinal(A.p, '1 esperando');
     assert.equal(await total(), antes);
   });

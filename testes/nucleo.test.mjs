@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, resumo, lerNumero, valorItem, cotar, sobra, contaLeite } from '../app/nucleo.js';
+import { calcular, resumo, lerNumero, valorItem, cotar, sobra, contaLeite, emAberto, ciclo } from '../app/nucleo.js';
 
 let n = 0;
 const l = (tipo, dados, autor = 'Aldo', min = ++n) => ({ id: `id${String(++n).padStart(4, '0')}`, tipo, dados, autor, criado_em: new Date(1.8e12 + min * 60000).toISOString() });
@@ -169,4 +169,17 @@ test('porco vendido pela loja sai do sítio, fica fora do lucro da loja e volta 
   const r = resumo(e, ...tudo);
   assert.deepEqual([r.vendeu, r.vendeuAnimais, r.lucro, r.entrou, r.ranking.length], [80000, 80000, 0, 80000, 0]);
   assert.equal(calcular([porco, v, l('anula', { alvo: v.id })]).animais.get('p').qtd, 5);
+});
+
+test('fiado com prazos: o pagamento quita primeiro o que vence antes', () => {
+  const e = calcular([queijo(), l('cliente', { cid: 'j', nome: 'João' }),
+    venda(1, 'fiado', { cid: 'j', vence: '2027-02-10' }), venda(1, 'fiado', { cid: 'j', vence: '2027-01-05' }),
+    l('recebimento', { cid: 'j', valor: 4000, forma: 'pix' })]);
+  assert.deepEqual(emAberto(e.clientes.get('j')).map((x) => [x.vence, x.resta]), [['2027-02-10', 3000]]);
+});
+test('fechamento pelo dia escolhido ou no fim do mês', () => {
+  assert.deepEqual(ciclo(0, '2026-12-26'), ['2026-12-01', '2026-12-31']);
+  assert.deepEqual(ciclo(0, '2027-02-28'), ['2027-02-01', '2027-02-28']);
+  assert.deepEqual(ciclo(5, '2026-12-26'), ['2026-12-06', '2027-01-05']);
+  assert.deepEqual(ciclo(5, '2027-01-05'), ['2026-12-06', '2027-01-05']);
 });

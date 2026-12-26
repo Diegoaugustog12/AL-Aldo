@@ -4,6 +4,7 @@ import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grup
   folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria } from './comum.js';
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
+import * as prazoFiado from './prazo.js';
 import * as analise from './analise.js';
 import { intervalo } from './analise.js';
 
@@ -31,7 +32,7 @@ const ATALHOS = {
   leite: ['leite', 'Tirei leite', 'data-a="produzir" data-id="leite"'], ovos: ['ovo', 'Colhi ovos', 'data-a="produzir" data-id="ovo"'],
   queijo: ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"'], vacina: ['seringa', 'Dei remédio', toqueIr('vacina')],
   fiado: ['caderno', 'Recebi fiado', toqueIr('fiado')], gastei: ['mais', 'Gastei', toqueIr('despesa')], extrato: ['moeda', 'Extrato', toqueIr('extrato')],
-  contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
+  fecho: ['moeda', 'Fechamento', toqueIr('fechamento')], contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
   estoque: ['caixa', 'Estoque', toqueIr('estoque')], historico: ['relogio', 'Histórico', toqueIr('historico')],
 };
 const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'vacina', 'fiado', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato'] };
@@ -59,6 +60,8 @@ function cartaInstalar() {
 function atencao() {
   const linhas = [], urgentes = [];
   const item = (ic, texto, quando, tela, urgente, id = '') => (urgente ? urgentes : linhas).push(`<button data-a="ir" data-tela="${tela}" data-id="${id}" ${urgente ? 'class="alerta"' : ''}>${icone(ic)}<span>${texto}<small>${quando}</small></span>${urgente ? '<b aria-hidden="true">›</b>' : ''}</button>`);
+  const devendo = prazoFiado.atrasados();
+  if (devendo.length) item('caderno', `Cobrar fiado atrasado`, esc(devendo.map((c) => c.nome).join(', ')), devendo.length === 1 ? 'cliente' : 'fiado', true, devendo.length === 1 ? devendo[0].cid : '');
   for (const t of sitio.carencias()) item('leite', `Não usar o leite: ${esc(t.aids.map((i) => app.E.animais.get(i)?.nome).join(', '))}`, `até ${dataBr(t.carencia)}`, 'lembretes', true);
   for (const l of sitio.lembretesAbertos().filter((x) => diasAte(x.data) <= 7).slice(0, 4)) item('seringa', esc(l.texto), prazo(l.data), 'lembretes', diasAte(l.data) <= 0);
   const acabando = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0));
@@ -123,7 +126,7 @@ const TELAS = {
     return { titulo: 'Loja', corpo: saldos() + blocos('Dinheiro', [
       ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'],
       ['grafico', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
-      ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"']])
+      ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechar o mês', 'data-a="ir" data-tela="fechamento"']])
       + blocos('Produtos', [
         ['queijo', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''],
         ['loja', 'Chegou', 'data-a="chegou"'],
@@ -240,17 +243,8 @@ const TELAS = {
     return { titulo: 'Fiado', corpo: `
       <div class="carta"><span class="apoio">Total a receber</span><span class="grande">${reais(total)}</span></div>
       <button class="botao claro" data-a="novoCliente">Novo cliente</button>
-      ${lista.length ? `${busca('fiado', 'Procurar cliente')}${filtros('fiado', { '': 'Todos', deve: 'Devendo', dia: 'Em dia' })}<div class="lista">${lista.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" ${achavel('fiado', c.nome, c.deve > 0 ? 'deve' : 'dia')}><span>${esc(c.nome)}${c.tel ? `<small>${esc(c.tel)}</small>` : ''}</span><span class="valor">${situacaoCliente(c)}</span></button>`).join('')}</div>${nada('fiado')}`
+      ${lista.length ? `${busca('fiado', 'Procurar cliente')}${filtros('fiado', { '': 'Todos', deve: 'Devendo', dia: 'Em dia' })}<div class="lista">${lista.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" ${achavel('fiado', c.nome, c.deve > 0 ? 'deve' : 'dia')}><span>${esc(c.nome)}${c.tel ? `<small>${esc(c.tel)}</small>` : ''}</span><span class="valor">${prazoFiado.situacaoFiado(c)}</span></button>`).join('')}</div>${nada('fiado')}`
         : '<p class="apoio">Os clientes aparecem aqui quando você vende fiado.</p>'}` };
-  },
-
-  cliente({ id }) {
-    const c = app.E.clientes.get(id);
-    return { titulo: esc(c.nome), corpo: `
-      <div class="carta"><span class="apoio">${c.deve < 0 ? 'Tem de crédito' : 'Deve'}</span><span class="grande">${reais(Math.abs(c.deve))}</span></div>
-      <button class="botao" data-a="receber" data-id="${id}">Recebi um pagamento</button>
-      <div class="duas"><button class="botao claro" data-a="mandarConta" data-id="${id}">Mandar a conta</button><button class="botao claro" data-a="mudarCliente" data-id="${id}">Mudar dados</button></div>
-      ${c.historico.length ? `<div class="lista">${[...c.historico].reverse().map((h) => `<button data-a="ver" data-id="${h.id}"><span>${{ venda: 'Levou', antes: 'Já devia', recebimento: 'Pagou' }[h.tipo]}<small>${dia(h.quando)} às ${hora(h.quando)}</small></span><span class="valor">${h.tipo === 'recebimento' ? '− ' : ''}${reais(h.valor)}</span></button>`).join('')}</div>` : ''}` };
   },
 
   dinheiro() {
@@ -306,7 +300,7 @@ const TELAS = {
 
   historico() {
     const AREA = { venda: 'vendas', recebimento: 'vendas', despesa: 'dinheiro', pagamento: 'dinheiro', conta: 'dinheiro', producao: 'sitio', entrada: 'loja', ajuste: 'loja', produto: 'loja', cliente: 'loja', animal: 'sitio', animal_mov: 'sitio', tratamento: 'sitio', lembrete: 'sitio', loja: 'compras', item: 'compras', preco: 'compras' };
-    const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'custos'].includes(l.tipo)).reverse();
+    const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'custos', 'config'].includes(l.tipo)).reverse();
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
       const titulo = d === ultimo ? '' : `<h3 ${achavel('historico', '', 'tudo')} data-dia>${d}</h3>`; ultimo = d;
@@ -370,6 +364,7 @@ function descrever(l) {
     case 'animal_mov': return [`${{ nasceu: 'Nasceu', comprou: 'Comprei', vendeu: 'Vendi', morreu: 'Morreu', abateu: 'Virou carne' }[d.motivo]}: ${app.E.animais.get(d.aid)?.nome || 'animal'}`, d.valor ? reais(d.valor) : String(Math.abs(d.delta))];
     case 'tratamento': return [`Vacina ou remédio: ${d.remedio}`, ''];
     case 'lembrete': return [`Lembrete ${d.feito ? 'feito' : d.texto ? `criado: ${d.texto}` : 'adiado'}`, ''];
+    case 'config': return ['Dia do fechamento', ''];
     case 'custos': return ['Conta do leite e queijo', ''];
     case 'loja': return [`Loja: ${d.nome}`, ''];
     case 'item': return [`Item de compra: ${d.nome || app.E.itens.get(d.iid)?.nome || ''}`, ''];
@@ -382,8 +377,8 @@ function descrever(l) {
 }
 
 // ---------- Desenho ----------
-Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS);
-const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', conta: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS);
+const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', conta: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'sitio', novaLoja: 'sitio' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
@@ -579,13 +574,12 @@ const ACOES = {
       <button class="botao">Vender para cliente novo</button>`, (f) => {
       const nome = f.elements.nome.value.trim(); if (!nome) return torrada('Escreva o nome ou toque no cliente.');
       const c = buscarCliente(nome); if (c) return ACOES.fiadoPara({ dataset: { cid: c.cid } });
-      (async () => { const cid = await acharOuCriarCliente(nome); if (cid) vender('fiado', { cid }); })();
+      (async () => { const cid = await acharOuCriarCliente(nome); if (cid) ACOES.fiadoPara({ dataset: { cid } }); })();
     });
     vender(forma);
   },
   fiadoPara(b) {
-    const c = app.E.clientes.get(b.dataset.cid), total = totalCarrinho();
-    confirmar(`Fiado para ${esc(c.nome)}?`, `${reais(total)} agora. Fica devendo ${reais(c.deve + total)}.`, 'Confirmar fiado', () => vender('fiado', { cid: c.cid }));
+    prazoFiado.pedirPrazo(app.E.clientes.get(b.dataset.cid), [...carrinho.values()], (partes) => vender('fiado', { cid: b.dataset.cid }, partes));
   },
   vender: (b) => vender(b.dataset.forma, b.dataset.maquina ? { maquina: b.dataset.maquina } : { cid: b.dataset.cid }),
 
@@ -657,10 +651,7 @@ const ACOES = {
   },
   mandarConta(b) {
     const c = app.E.clientes.get(b.dataset.id);
-    const texto = `Olá, ${c.nome}! Sua conta na lojinha:\n\n${c.historico.slice(-15).map((h) => {
-      const v = h.tipo === 'venda' && banco.lancamentos.get(h.id);
-      return `${dia(h.quando)}  ${{ venda: 'compra', antes: 'conta anterior', recebimento: 'pagamento' }[h.tipo]}  ${reais(h.valor)}${v ? `\n   ${textoItens(v.dados)}` : ''}`;
-    }).join('\n')}\n\nTotal: ${c.deve < 0 ? `crédito de ${reais(-c.deve)}` : reais(c.deve)}\n\nSem valor fiscal`;
+    const texto = prazoFiado.mandarContaTexto(c);
     const n = (c.tel || '').replace(/\D/g, '');
     if (n.length < 10) return compartilhar(texto);
     folha(`<h2>Conta de ${esc(c.nome)}</h2><p class="copiar">${esc(texto)}</p><a class="botao" target="_blank" rel="noopener" href="https://wa.me/${n.length <= 11 ? '55' : ''}${n}?text=${encodeURIComponent(texto)}">Abrir no WhatsApp</a>`);
@@ -682,7 +673,7 @@ const ACOES = {
     const l = banco.lancamentos.get(b.dataset.id), [t, v] = descrever(l), anulado = app.E.anulados.get(l.id);
     folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(l.autor)}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
       ${anulado ? `<p class="negativo">Cancelado por ${esc(anulado.autor)}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
-      ${['produto', 'animal', 'loja', 'item', 'lembrete'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
+      ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
   },
   async cancelar(b) { const id = b.dataset.id; fechar(); await lancar('anula', { alvo: id }) && torrada('Cancelado'); },
   comprovante(b) {
@@ -702,7 +693,7 @@ const ACOES = {
 
 const tipoQtd = (p) => p.un === 'un' ? 'inteiro' : 'peso';
 let vendendo = false;
-async function vender(forma, extra = {}) {
+async function vender(forma, extra = {}, partes) {
   if (vendendo || !carrinho.size) return;
   vendendo = true;
   const itens = [...carrinho.values()].map((i) => ({ ...i })), total = totalCarrinho();
@@ -710,7 +701,9 @@ async function vender(forma, extra = {}) {
   if (outroDia) extra = { ...extra, dia: outroDia };
   if (clienteDaVenda && !extra.cid) extra = { ...extra, cid: clienteDaVenda };
   try {
-    const feita = await lancar('venda', { itens, total, forma, ...extra }, `Vendido: ${reais(total)}${forma === 'fiado' ? ` fiado para ${nomeCliente(extra.cid)}` : ''}`);
+    // No fiado com datas diferentes, cada data vira uma venda.
+    const feitas = await lancarVarios((partes || [{ itens, total }]).map((x) => ({ tipo: 'venda', dados: { ...x, forma, ...extra } })), `Vendido: ${reais(total)}${forma === 'fiado' ? ` fiado para ${nomeCliente(extra.cid)}` : ''}`);
+    const feita = feitas?.[0];
     if (feita) { carrinho = new Map(); outroDia = ''; clienteDaVenda = ''; ultimaVenda = feita.id; app.busca.vender = ''; desenhar(true); }
   } finally { vendendo = false; }
 }
@@ -772,7 +765,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
-Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES);
+Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, analise.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;
@@ -791,6 +784,7 @@ document.addEventListener('change', async (ev) => {
   const c = ev.target;
   if (c.name === 'periodo') { periodo = c.value; desenhar(); }
   if (c.name === 'periodoClientes') { analise.ACOES.periodoClientes(c.value); desenhar(); }
+  if (c.name === 'qualFecho') { prazoFiado.escolherFecho(c.value); desenhar(); }
   if (c.name === 'periodoLucro') { periodoLucro = c.value; desenhar(); }
   if (c.name === 'especie' && $('[data-so=especie]')) $('[data-so=especie]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
