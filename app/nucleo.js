@@ -35,6 +35,7 @@ export function calcular(lancamentos) {
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const producoes = [], contado = new Map();
+  let custos = null;
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
   const jaContado = (l, pid) => Boolean(l.dados.dia && contado.has(pid) && contado.get(pid) > l.dados.dia);
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
@@ -121,6 +122,7 @@ export function calcular(lancamentos) {
       case 'conta':
         aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto: d.descricao, vence: d.vence, despesa: true, area: d.area });
         break;
+      case 'custos': custos = d; break;
       case 'producao': {
         const uso = d.usoPid && produtos.get(d.usoPid);
         if (p && !jaContado(l, d.pid)) p.estoque += d.qtd;
@@ -191,7 +193,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos,
       ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }
@@ -289,3 +291,13 @@ export function sobra(item, hoje = diaLocal()) {
 
 // Duração média da gestação, só para lembrar. Quem confirma é o veterinário.
 export const GESTACAO = { bovino: 283, porco: 114, cavalo: 340 };
+
+// Quanto custa o litro e o queijo, e se vale mais fazer queijo ou vender o leite. Dinheiro em centavos, quantidades em milésimos.
+export function contaLeite(d) {
+  if (!(d.litros > 0) || !(d.porQueijo > 0)) return null;
+  const gasto = ['racao', 'remedio', 'funcionario', 'impostos', 'outros'].reduce((s, k) => s + (d[k] || 0), 0);
+  const litro = (gasto * 1000) / d.litros, usados = d.porQueijo / 1000;
+  const queijo = litro * usados + (d.insumos || 0);
+  const extra = d.precoQueijo - queijo - (d.precoLeite - litro) * usados;
+  return { custoLitro: Math.round(litro), custoQueijo: Math.round(queijo), extra: Math.round(extra), porHora: d.horas > 0 ? Math.round((extra * 1000) / d.horas) : null };
+}
