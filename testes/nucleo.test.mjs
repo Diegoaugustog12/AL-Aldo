@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, resumo, lerNumero, valorItem, cotar } from '../app/nucleo.js';
+import { calcular, resumo, lerNumero, valorItem, cotar, sobra } from '../app/nucleo.js';
 
 let n = 0;
 const l = (tipo, dados, autor = 'Aldo', min = ++n) => ({ id: `id${String(++n).padStart(4, '0')}`, tipo, dados, autor, criado_em: new Date(1.8e12 + min * 60000).toISOString() });
@@ -89,4 +89,28 @@ test('mais barato considera embalagem fechada', () => {
   const e = calcular([l('loja', { fid: 'a', nome: 'A' }), l('loja', { fid: 'b', nome: 'B' }), l('preco', { iid: 'r', fid: 'a', tam: 25000, preco: 6800 }), l('preco', { iid: 'r', fid: 'b', tam: 20000, preco: 5900 })]);
   assert.deepEqual(cotar(e, 'r', 20000).map((c) => [c.fid, c.total]), [['b', 5900], ['a', 6800]]);
   assert.deepEqual(cotar(e, 'r', 50000).map((c) => [c.fid, c.total]), [['a', 13600], ['b', 17700]]);
+});
+
+test('produção entra no estoque; queijo gasta leite; cancelar devolve', () => {
+  const base = [l('produto', { pid: 'leite', nome: 'Leite', un: 'L', preco: 600 }), queijo(), l('producao', { pid: 'leite', qtd: 30000 })];
+  const fez = l('producao', { pid: 'q', qtd: 2000, usoPid: 'leite', usoQtd: 20000 });
+  const antes = calcular(base).produtos.get('q').estoque;
+  const e = calcular([...base, fez]);
+  assert.equal(e.produtos.get('leite').estoque, 10000);
+  assert.equal(e.produtos.get('q').estoque, antes + 2000);
+  assert.equal(calcular([...base, fez, l('anula', { alvo: fez.id })]).produtos.get('leite').estoque, 30000);
+});
+test('lançamento atrasado conta no dia informado', () => {
+  const e = calcular([l('despesa', { descricao: 'luz', valor: 5000, area: 'loja', forma: 'pix', dia: '2020-03-10' })]);
+  assert.equal(resumo(e, Date.parse('2020-03-10T00:00:00'), Date.parse('2020-03-11T00:00:00')).despesasLoja, 5000);
+});
+test('conta a prazo só vira despesa quando paga', () => {
+  const c = l('conta', { descricao: 'luz', valor: 7000, vence: '2030-01-01', area: 'loja' });
+  assert.equal(resumo(calcular([c]), ...tudo).saiu, 0);
+  const r = resumo(calcular([c, l('pagamento', { alvo: c.id, forma: 'pix' })]), ...tudo);
+  assert.equal(r.saiu, 7000); assert.equal(r.despesasLoja, 7000);
+});
+test('ração em casa diminui por dia', () => {
+  assert.deepEqual(sobra({ tem: 20000, porDia: 4000, contado: '2030-01-01' }, '2030-01-03'), { qtd: 12000, dias: 3 });
+  assert.equal(sobra({ nome: 'x' }), null);
 });

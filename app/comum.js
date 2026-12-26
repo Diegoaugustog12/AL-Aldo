@@ -115,3 +115,16 @@ export async function compartilhar(texto) {
   try { await navigator.clipboard.writeText(texto); torrada('Copiado. Cole no WhatsApp.'); }
   catch { folha(`<h2>Copie o texto</h2><p class="copiar">${esc(texto)}</p>`); }
 }
+
+export const fotoOk = (f) => /^data:image\/jpeg;base64,[\w+/=]+$/.test(f || '');
+// Reduz a foto para poucos KB, para enviar rápido mesmo com internet ruim.
+export async function reduzirFoto(arquivo) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const e = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.naturalWidth * e), height: Math.round(img.naturalHeight * e) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}

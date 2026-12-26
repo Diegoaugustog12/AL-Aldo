@@ -1,9 +1,15 @@
 // Compras: preços por fornecedor, lista do que precisa e pedido pronto para o WhatsApp.
-import { cotar, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
+import { cotar, sobra, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples } from './comum.js';
 import { abas } from './sitio.js';
 
+export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
+function textoSobra(i) {
+  const x = sobra(i);
+  if (!x) return '';
+  return `Em casa: ${quantia(x.qtd, i.un)}${x.dias == null ? '' : ` · dá ${x.dias} ${x.dias === 1 ? 'dia' : 'dias'}`}`;
+}
 const CHAVE = 'sitio-lista';
 let lista = new Map();
 if (!app.previa) try { lista = new Map(JSON.parse(localStorage.getItem(CHAVE) || '[]')); } catch { /* sem guardar */ }
@@ -41,7 +47,7 @@ export const TELAS = {
     return { titulo: 'Compras', corpo: `${abasCompras('lista')}
       <h2>O que precisa comprar?</h2>${busca('lista', 'Procurar item')}
       <div class="lista">${todos.map((i) => `<button data-a="querer" data-id="${i.iid}" ${achavel('lista', i.nome)} class="${lista.has(i.iid) ? 'marcado' : ''}">
-        <span>${esc(i.nome)}<small>${lista.has(i.iid) ? 'Toque para mudar' : 'Toque para pôr na lista'}</small></span><span class="valor">${lista.has(i.iid) ? quantia(lista.get(i.iid), i.un) : '+'}</span></button>`).join('')}</div>${nada('lista')}
+        <span>${esc(i.nome)}<small>${textoSobra(i) || (lista.has(i.iid) ? 'Toque para mudar' : 'Toque para pôr na lista')}</small></span><span class="valor">${lista.has(i.iid) ? quantia(lista.get(i.iid), i.un) : '+'}</span></button>`).join('')}</div>${nada('lista')}
       ${escolhidos.length ? `<h2>Onde sai mais barato</h2>
         ${[...porLoja].map(([fid, xs]) => { const l = app.E.lojas.get(fid); return `<div class="carta"><div class="linha"><b>${esc(l.nome)}</b><b>${dinheiro(xs.reduce((s, x) => s + x.total, 0))}</b></div>
           ${xs.map((x) => `<div class="linha apoio"><span>${esc(x.item.nome)} · ${quantia(x.qtd, x.item.un)}${diasAte(diaLocal(new Date(x.quando))) < -30 ? ' · preço antigo' : ` · preço de ${dia(x.quando)}`}</span><span>${dinheiro(x.total)}</span></div>`).join('')}
@@ -55,7 +61,7 @@ export const TELAS = {
     const todos = itens();
     return { titulo: 'Compras', corpo: `${abasCompras('precos')}<button class="botao" data-a="ir" data-tela="preco">Anotar um preço</button>
       ${todos.length ? `${busca('precos', 'Procurar item')}${todos.map((i) => { const c = cotar(app.E, i.iid, 1000).sort((a, b) => a.preco / a.tam - b.preco / b.tam);
-        return `<div class="carta" ${achavel('precos', i.nome)}><h2>${esc(i.nome)}</h2>${c.map((p, k) => `<div class="linha"><span>${esc(app.E.lojas.get(p.fid).nome)}<small>${quantia(p.tam, i.un)} por ${dinheiro(p.preco)} · ${dia(p.quando)}</small></span><span class="${k ? '' : 'barato'}">${porUnidade(p, i.un)}</span></div>`).join('') || '<span class="apoio">Sem preço</span>'}
+        return `<div class="carta" ${achavel('precos', i.nome)}><h2>${esc(i.nome)}</h2><button class="botao claro" data-a="tenho" data-id="${i.iid}">${textoSobra(i) || 'Anotar quanto tem em casa'}</button>${c.map((p, k) => `<div class="linha"><span>${esc(app.E.lojas.get(p.fid).nome)}<small>${quantia(p.tam, i.un)} por ${dinheiro(p.preco)} · ${dia(p.quando)}</small></span><span class="${k ? '' : 'barato'}">${porUnidade(p, i.un)}</span></div>`).join('') || '<span class="apoio">Sem preço</span>'}
           <button class="botao claro" data-a="ir" data-tela="preco" data-id="${i.iid}">Anotar preço deste</button></div>`; }).join('')}${nada('precos')}` : '<p class="apoio">Anote quanto custa cada coisa em cada loja.</p>'}` };
   },
 
@@ -90,9 +96,20 @@ export const ACOES = {
   querer(b) {
     const i = app.E.itens.get(b.dataset.id);
     folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : ''}"`)}<button class="botao">Pôr na lista</button>
+      <button type="button" class="botao claro" data-a="tenho" data-id="${i.iid}">Anotar quanto tem em casa</button>
       ${lista.has(i.iid) ? `<button type="button" class="botao perigo" data-a="tirarDaLista" data-id="${i.iid}">Tirar da lista</button>` : ''}`, (f) => {
       const q = precisaNumero(f, 'qtd', i.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
       lista.set(i.iid, q); guardar(); fechar(); app.desenhar();
+    });
+  },
+  tenho(b) {
+    const i = app.E.itens.get(b.dataset.id), x = sobra(i);
+    folha(`<h2>${esc(i.nome)} em casa</h2>${campo(`Quanto tem agora (${UNIDADES[i.un]})`, 'tem', `inputmode="decimal" required value="${x ? emTexto(x.qtd, 1000, 0) : ''}"`)}
+      ${campo(`Gasta por dia (${UNIDADES[i.un]})`, 'porDia', `inputmode="decimal" value="${i.porDia ? emTexto(i.porDia, 1000, 0) : ''}"`, 'O app avisa quando faltarem 7 dias.')}<button class="botao">Salvar</button>`, async (f) => {
+      const tem = precisaNumero(f, 'tem', 'peso', 0); if (tem == null) return;
+      let porDia = 0;
+      if (f.elements.porDia.value.trim()) { porDia = precisaNumero(f, 'porDia', 'peso', 0); if (porDia == null) return; }
+      fechar(); await lancar('item', { iid: i.iid, tem, porDia, contado: diaLocal() }, 'Anotado');
     });
   },
   tirarDaLista(b) { lista.delete(b.dataset.id); guardar(); fechar(); app.desenhar(); },
@@ -109,8 +126,14 @@ export const ACOES = {
     folha(`<h2>Quanto pagou?</h2>${campo('Valor total (R$)', 'valor', `${num} required value="${total ? emTexto(total, 100, 2) : ''}"`)}${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Lançar despesa do sítio</button>`, async (f) => {
       const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
       const descricao = `Compra: ${planejar().escolhidos.map((x) => x.item.nome).join(', ')}`.slice(0, 120);
-      const forma = f.elements.forma.value; fechar();
-      if (await lancar('despesa', { descricao, valor, forma, area: 'sitio' }, 'Despesa lançada')) { lista.clear(); guardar(); app.desenhar(); }
+      const forma = f.elements.forma.value;
+      // O que tem estoque acompanhado já soma o que chegou.
+      const chegou = planejar().escolhidos.filter((x) => x.item.tem != null).map((x) => {
+        const cot = cotar(app.E, x.item.iid, x.qtd)[0];
+        return { tipo: 'item', dados: { iid: x.item.iid, tem: sobra(x.item).qtd + (cot ? cot.pacotes * cot.tam : x.qtd), contado: diaLocal() } };
+      });
+      fechar();
+      if (await lancarVarios([{ tipo: 'despesa', dados: { descricao, valor, forma, area: 'sitio' } }, ...chegou], 'Despesa lançada')) { lista.clear(); guardar(); app.desenhar(); }
     });
   },
   // Do lembrete de vacina direto para a lista de compras.
@@ -132,7 +155,10 @@ export const FORMULARIOS = {
     const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
     const antigo = itens().find((x) => simples(x.nome) === simples(nome));
     const i = { iid: antigo?.iid || banco.novoId(), nome, un: f.elements.un.value };
-    if (await lancarVarios([{ tipo: 'item', dados: i }, { tipo: 'preco', dados: { iid: i.iid, fid, tam, preco } }], 'Preço anotado')) app.concluir();
+    // Avisa na hora onde esse item está mais barato.
+    const outros = cotar(app.E, i.iid, tam).filter((c) => c.fid !== fid).map((c) => ({ fid: c.fid, r: c.preco / c.tam })).sort((a, b) => a.r - b.r)[0];
+    const aviso = !outros ? 'Preço anotado' : preco / tam <= outros.r ? `Agora o mais barato é ${app.E.lojas.get(fid).nome}` : `Mais barato continua: ${app.E.lojas.get(outros.fid).nome}`;
+    if (await lancarVarios([{ tipo: 'item', dados: i }, { tipo: 'preco', dados: { iid: i.iid, fid, tam, preco } }], aviso)) app.concluir();
   },
   async loja(f, { id }) {
     const nome = f.elements.nome.value.trim(), tel = f.elements.tel.value.trim();

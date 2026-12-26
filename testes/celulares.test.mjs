@@ -98,7 +98,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   await t.test('sítio: animal, vacina com lembrete, preços e pedido chegam no outro celular', async () => {
     await inicio(A.p); await A.p.click('#nav [data-tela=lembretes]'); await A.p.click('.abas >> text=Animais'); await A.p.click('text=Cadastrar animal ou grupo');
     await A.p.fill('[name=nome]', 'Mimosa'); await A.p.click('text=Salvar'); await A.p.waitForSelector('.busca');
-    await A.p.click('.abas >> text=Lembretes'); await A.p.click('text=Dei vacina ou remédio'); await A.p.fill('[name=remedio]', 'Vermífugo'); await A.p.getByRole('checkbox', { name: 'Mimosa' }).check();
+    await A.p.click('.abas >> text=Avisos'); await A.p.click('text=Dei vacina ou remédio'); await A.p.fill('[name=remedio]', 'Vermífugo'); await A.p.getByRole('checkbox', { name: 'Mimosa' }).check();
     await A.p.getByRole('radio', { name: '15 dias' }).check(); await A.p.click('button:has-text("Salvar")');
     await A.p.click('dialog >> button:has-text("Voltar")'); await A.p.waitForSelector('text=Repetir Vermífugo');
     await inicio(A.p); await A.p.click('#nav [data-tela=lista]'); await A.p.click('.abas >> text=Lojas'); await A.p.click('text=Cadastrar loja');
@@ -111,6 +111,24 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.click('dialog >> button:has-text("Voltar")'); await sinal(A.p, 'Salvo');
     await puxar(L.p); await L.p.waitForTimeout(600); await inicio(L.p); await L.p.click('#nav [data-tela=lembretes]');
     await L.p.waitForSelector('text=Repetir Vermífugo');
+  });
+  await t.test('produção, parto, conta com vencimento, venda de outro dia e comprovante', async () => {
+    await abrir(L.p, 'estoque'); await L.p.click('text=Novo produto'); await L.p.fill('[name=nome]', 'Leite da roça');
+    await L.p.getByRole('radio', { name: 'Leite', exact: true }).check(); await L.p.getByRole('radio', { name: 'litro' }).check();
+    await L.p.fill('[name=preco]', '6'); await L.p.click('text=Salvar'); await L.p.waitForSelector('.abas');
+    await inicio(L.p); await L.p.click('#nav [data-tela=lembretes]'); await L.p.click('.abas >> text=Produção');
+    await L.p.click('button:has-text("Tirei leite")'); await L.p.fill('dialog [name=qtd]', '25'); await L.p.click('dialog >> button.botao:text-is("Salvar")');
+    await L.p.waitForSelector('main >> text=25 L · 25 L');
+    await L.p.click('.abas >> text=Animais'); await L.p.click('.lista button:has-text("Mimosa")'); await L.p.click('text=Cobriu ou inseminou');
+    await L.p.click('dialog >> button.botao:text-is("Salvar")'); await L.p.waitForSelector('dialog >> text=Avisar no celular');
+    await L.p.click('dialog >> button:has-text("Voltar")'); await L.p.waitForSelector('text=Prenhe');
+    await L.p.click('button:has-text("Pariu")'); await L.p.waitForSelector('text=Cobriu ou inseminou');
+    await abrir(L.p, 'dinheiro'); await L.p.click('text=Conta para pagar depois'); await L.p.fill('dialog [name=descricao]', 'Luz'); await L.p.fill('dialog [name=valor]', '120');
+    await L.p.fill('dialog [name=vence]', '2030-01-10'); await L.p.click('dialog >> button.botao:text-is("Salvar")'); await L.p.waitForSelector('text=vence 10/01/2030');
+    await inicio(L.p); await L.p.click('.principal'); await L.p.click('.produto:has-text("Leite da roça")'); await L.p.click('button:text-is("Hoje")');
+    await L.p.fill('dialog [name=dia]', '2020-05-05'); await L.p.click('dialog >> button.botao:text-is("Pronto")'); await L.p.waitForSelector('text=Dia 05/05');
+    await L.p.click('.pagar >> text=Dinheiro'); await L.p.waitForSelector('text=Mandar comprovante');
+    await inicio(L.p); await sinal(L.p, 'Salvo');
   });
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);

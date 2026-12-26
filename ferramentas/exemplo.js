@@ -17,7 +17,7 @@ globalThis.EXEMPLO = () => {
     l(5, 'lembrete', { rid: 'r1', de: 't1', texto: 'Repetir Vermífugo (exemplo)', data: em(2), aids: ['p'], remedio: 'Vermífugo (exemplo)' }, 'Aldo'),
     l(1, 'tratamento', { tid: 't2', remedio: 'Remédio (exemplo)', aids: ['m'], data: em(-1), carencia: em(3) }, 'Aldo'),
     l(8, 'loja', { fid: 'f1', nome: 'Agropecuária Exemplo', tel: '24 90000-0001' }), l(8, 'loja', { fid: 'f2', nome: 'Casa do Campo (exemplo)', tel: '24 90000-0002' }),
-    l(8, 'item', { iid: 'i1', nome: 'Ração de galinha', un: 'kg' }), l(8, 'item', { iid: 'i2', nome: 'Coalho', un: 'L' }), l(8, 'item', { iid: 'i3', nome: 'Sal mineral', un: 'kg' }),
+    l(8, 'item', { iid: 'i1', nome: 'Ração de galinha', un: 'kg', tem: 20000, porDia: 4000, contado: em(0) }), l(8, 'item', { iid: 'i2', nome: 'Coalho', un: 'L' }), l(8, 'item', { iid: 'i3', nome: 'Sal mineral', un: 'kg' }),
     l(3, 'preco', { iid: 'i1', fid: 'f1', tam: 25000, preco: 6800 }), l(3, 'preco', { iid: 'i1', fid: 'f2', tam: 20000, preco: 5900 }),
     l(3, 'preco', { iid: 'i2', fid: 'f1', tam: 1000, preco: 4200 }), l(3, 'preco', { iid: 'i2', fid: 'f2', tam: 1000, preco: 3850 }), l(3, 'preco', { iid: 'i3', fid: 'f1', tam: 25000, preco: 9500 }),
   ];

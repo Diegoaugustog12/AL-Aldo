@@ -14,6 +14,9 @@ export function ordenar(lista) {
     a.criado_em < b.criado_em ? -1 : a.criado_em > b.criado_em ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+// Quem lança atrasado informa o dia; vale o meio-dia daquele dia.
+export const quandoFoi = (l) => l.dados.dia ? new Date(`${l.dados.dia}T12:00:00`).toISOString() : l.criado_em;
+
 export function calcular(lancamentos) {
   const lista = ordenar(lancamentos);
   const anulados = new Map();
@@ -31,8 +34,9 @@ export function calcular(lancamentos) {
   const animais = new Map(), tratamentos = [], lembretes = new Map(), lojas = new Map(), itens = new Map(), precos = new Map();
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
+  const producoes = [];
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
-    dinheiro.push({ id: l.id, quando: l.criado_em, sentido, valor, forma, texto, ...extra });
+    dinheiro.push({ id: l.id, quando: quandoFoi(l), sentido, valor, forma, texto, ...extra });
 
   for (const l of lista) {
     if (anulados.has(l.id)) continue;
@@ -60,17 +64,17 @@ export function calcular(lancamentos) {
           if (prod) prod.estoque -= i.qtd;
           return { ...i, custo: prod ? prod.custo : null };
         });
-        vendas.push({ ...l, itens });
+        vendas.push({ ...l, itens, quando: quandoFoi(l) });
         if (d.forma === 'fiado') {
           const c = clientes.get(d.cid);
-          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'venda', valor: d.total }); }
+          if (c) { c.deve += d.total; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'venda', valor: d.total }); }
         } else mov(l, 'entrou', d.total, d.forma, 'Venda', { maquina: d.maquina });
         break;
       }
       case 'recebimento': {
         const c = clientes.get(d.cid);
         recebimentos.push(l);
-        if (c) { c.deve -= d.valor; c.historico.push({ id: l.id, quando: l.criado_em, tipo: 'recebimento', valor: d.valor }); }
+        if (c) { c.deve -= d.valor; c.historico.push({ id: l.id, quando: quandoFoi(l), tipo: 'recebimento', valor: d.valor }); }
         mov(l, 'entrou', d.valor, d.forma, `Fiado de ${c ? c.nome : 'cliente'}`, { maquina: d.maquina });
         break;
       }
@@ -87,7 +91,7 @@ export function calcular(lancamentos) {
         }
         if (d.origem === 'compra') {
           const texto = `Compra: ${p ? p.nome : 'produto'}${d.fornecedor ? ` (${d.fornecedor})` : ''}`;
-          if (d.forma === 'depois') aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto });
+          if (d.forma === 'depois') aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto, vence: d.vence });
           else mov(l, 'saiu', d.valor, d.forma, texto);
         }
         break;
@@ -95,7 +99,17 @@ export function calcular(lancamentos) {
       case 'pagamento': {
         // Se os dois marcarem a mesma conta como paga, vale só a primeira.
         const conta = aPagar.get(d.alvo);
-        if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto); aPagar.delete(d.alvo); }
+        if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto, conta.despesa ? { despesa: true, area: conta.area } : {}); aPagar.delete(d.alvo); }
+        break;
+      }
+      case 'conta':
+        aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto: d.descricao, vence: d.vence, despesa: true, area: d.area });
+        break;
+      case 'producao': {
+        const uso = d.usoPid && produtos.get(d.usoPid);
+        if (p) p.estoque += d.qtd;
+        if (uso) uso.estoque -= d.usoQtd || 0;
+        producoes.push({ ...d, id: l.id, quando: quandoFoi(l), autor: l.autor });
         break;
       }
       case 'ajuste':
@@ -144,7 +158,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { produtos, clientes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos], distintas), historico: lista };
 }
 
@@ -176,7 +190,7 @@ export function resumo(estado, desde, ate) {
     formas: {}, semCusto: new Set(), ranking: [], numVendas: 0 };
   const rank = new Map();
   for (const v of estado.vendas) {
-    if (!dentro(v.criado_em)) continue;
+    if (!dentro(v.quando)) continue;
     r.numVendas++;
     r.vendeu += v.dados.total;
     for (const i of v.itens) {
@@ -230,3 +244,13 @@ export function cotar(estado, iid, qtd) {
 export const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export function somarDias(dia, n) { const [a, m, d] = dia.split('-').map(Number); return diaLocal(new Date(a, m - 1, d + n)); }
 export function diasAte(dia, hoje = diaLocal()) { return Math.round((Date.parse(dia) - Date.parse(hoje)) / 86400000); }
+
+// Quanto ainda tem em casa, descontando o gasto por dia desde a contagem.
+export function sobra(item, hoje = diaLocal()) {
+  if (item.tem == null) return null;
+  const resta = Math.max(0, item.tem - (item.porDia || 0) * Math.max(0, -diasAte(item.contado || hoje, hoje)));
+  return { qtd: resta, dias: item.porDia > 0 ? Math.floor(resta / item.porDia) : null };
+}
+
+// Duração média da gestação, só para lembrar. Quem confirma é o veterinário.
+export const GESTACAO = { bovino: 283, porco: 114, cavalo: 340 };
