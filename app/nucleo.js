@@ -34,13 +34,29 @@ export function calcular(lancamentos) {
   const animais = new Map(), tratamentos = [], lembretes = new Map(), lojas = new Map(), itens = new Map(), precos = new Map();
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
-  const producoes = [];
+  const producoes = [], contado = new Map();
+  // Venda ou produção de um dia anterior à última contagem já está dentro dela.
+  const jaContado = (l, pid) => Boolean(l.dados.dia && contado.has(pid) && contado.get(pid) > l.dados.dia);
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
     dinheiro.push({ id: l.id, quando: quandoFoi(l), sentido, valor, forma, texto, ...extra });
 
+  // Relógios de dois celulares nunca batem: os cadastros entram antes, para nada
+  // que foi lançado "antes" do cadastro se perder.
+  for (const { id, tipo, dados: d } of lista) {
+    if (anulados.has(id)) continue;
+    if (tipo === 'produto' && !produtos.has(d.pid)) produtos.set(d.pid, { estoque: 0, custo: null, ativo: true, ...d });
+    if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
+    if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
+    if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
+  }
+
   for (const l of lista) {
-    if (anulados.has(l.id)) continue;
     const d = l.dados;
+    if (anulados.has(l.id)) {
+      // Cancelar a dívida antiga não apaga o cliente.
+      if (l.tipo === 'cliente' && d.deveAntes) clientes.set(d.cid, { deve: 0, historico: [], ...clientes.get(d.cid), ...d });
+      continue;
+    }
     const p = d.pid && produtos.get(d.pid);
     switch (l.tipo) {
       case 'produto': {
@@ -61,7 +77,7 @@ export function calcular(lancamentos) {
       case 'venda': {
         const itens = d.itens.map((i) => {
           const prod = produtos.get(i.pid);
-          if (prod) prod.estoque -= i.qtd;
+          if (prod && !jaContado(l, i.pid)) prod.estoque -= i.qtd;
           return { ...i, custo: prod ? prod.custo : null };
         });
         vendas.push({ ...l, itens, quando: quandoFoi(l) });
@@ -107,26 +123,35 @@ export function calcular(lancamentos) {
         break;
       case 'producao': {
         const uso = d.usoPid && produtos.get(d.usoPid);
-        if (p) p.estoque += d.qtd;
-        if (uso) uso.estoque -= d.usoQtd || 0;
+        if (p && !jaContado(l, d.pid)) p.estoque += d.qtd;
+        if (uso && !jaContado(l, d.usoPid)) uso.estoque -= d.usoQtd || 0;
         producoes.push({ ...d, id: l.id, quando: quandoFoi(l), autor: l.autor });
         break;
       }
       case 'ajuste':
         if (p) {
-          p.estoque += d.delta;
+          // Contagem vale pelo número contado: se os dois contarem igual, não soma duas vezes.
+          if (d.motivo === 'contagem' && d.total != null) { p.estoque = d.total; contado.set(d.pid, diaLocal(new Date(l.criado_em))); }
+          else p.estoque += d.delta;
           if (d.motivo === 'perda') perdas.push({ quando: l.criado_em, pid: d.pid, qtd: -d.delta, custo: p.custo });
         }
         break;
       case 'despesa':
         mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area });
+        for (const c of d.chegou || []) { // Compra do sítio que repõe o que se acompanha em casa.
+          const item = itens.get(c.iid), hoje = diaLocal(new Date(l.criado_em));
+          if (item?.tem != null) itens.set(c.iid, { ...item, tem: sobra(item, hoje).qtd + c.qtd, contado: hoje });
+        }
         break;
-      case 'animal':
-        animais.set(d.aid, { qtd: 1, ativo: true, ...animais.get(d.aid), ...d });
+      case 'animal': { // A quantidade inicial já entrou no cadastro; não zera o que nasceu ou saiu.
+        const { qtd, ...resto } = d;
+        animais.set(d.aid, { qtd: qtd ?? 1, ativo: true, ...d, ...animais.get(d.aid), ...resto });
         break;
+      }
       case 'animal_mov': {
         const a = animais.get(d.aid);
-        if (!a) break;
+        // Bicho único só sai uma vez, mesmo que os dois lancem.
+        if (!a || (!a.lote && a.saiu)) break;
         a.qtd += d.delta;
         if (!a.lote && a.qtd <= 0) a.saiu = d.motivo;
         if (d.valor) {
@@ -153,13 +178,22 @@ export function calcular(lancamentos) {
     }
   }
 
+  for (const p of produtos.values()) p.estoque = Math.round(p.estoque * 1000) / 1000;
+  for (const [rid, x] of lembretes) {
+    if (!x.texto) { lembretes.delete(rid); continue; } // Sobrou de uma vacina cancelada.
+    // Parto de quem saiu do sítio, ou de uma cobertura que foi substituída.
+    if (x.parto) { const a = animais.get(x.aids[0]); if (!a || a.saiu || a.prenhe?.rid !== rid) x.feito = true; }
+  }
+  for (const a of animais.values()) if (a.saiu) a.prenhe = null;
+
   // Produto vendido antes de ter custo usa o custo que foi cadastrado depois.
   const custoFinal = (pid) => produtos.get(pid)?.custo ?? null;
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
   return { produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
-    parecidos: acharParecidos([...vendas, ...recebimentos], distintas), historico: lista };
+    parecidos: acharParecidos([...vendas, ...recebimentos,
+      ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }
 
 const chavePar = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -167,7 +201,8 @@ const chavePar = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // Mesma venda (ou mesmo recebimento) lançada por DUAS pessoas em até 15 minutos.
 function acharParecidos(lista, distintas) {
   const assinatura = (l) => l.tipo === 'venda'
-    ? `v|${l.dados.total}|${l.dados.cid || ''}|${l.dados.itens.map((i) => `${i.pid}:${i.qtd}`).sort().join(',')}`
+    ? `v|${l.dados.dia || ''}|${l.dados.total}|${l.dados.cid || ''}|${l.dados.itens.map((i) => `${i.pid}:${i.qtd}`).sort().join(',')}`
+    : l.tipo === 'animal_mov' ? `a|${l.dados.aid}|${l.dados.delta}|${l.dados.motivo}|${l.dados.valor || ''}`
     : `r|${l.dados.valor}|${l.dados.cid}`;
   const grupos = new Map(), pares = [];
   for (const l of ordenar(lista)) {

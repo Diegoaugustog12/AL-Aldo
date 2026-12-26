@@ -1,11 +1,11 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk } from './comum.js';
+import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria } from './comum.js';
 
 export const ESPECIES = { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' };
 const filtroEspecie = { '': 'Todos', ...ESPECIES };
-const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && a.qtd > 0 && !a.saiu).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito).sort((a, b) => a.data.localeCompare(b.data));
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0);
@@ -22,7 +22,7 @@ export function cartaLembrete(l) {
 }
 
 const leiteiro = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.origem === 'sitio');
-const daCategoria = (c) => leiteiro().filter((p) => p.cat === c);
+const daCategoria = (c) => leiteiro().filter((p) => categoria(p) === c);
 const PRODUCOES = { leite: { titulo: 'Tirei leite', falta: 'Cadastre o produto Leite (categoria Leite, do nosso sítio).' },
   ovo: { titulo: 'Colhi ovos', falta: 'Cadastre o produto Ovos (categoria Ovos, do nosso sítio).' },
   queijo: { titulo: 'Fiz queijo', falta: 'Cadastre o queijo (categoria Queijos, do nosso sítio).' } };
@@ -74,8 +74,8 @@ export const TELAS = {
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
       <button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
-      <div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
-        <button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="vendeu">Vendi</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div>
+      ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
+        <button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="vendeu">Vendi</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div>`}
       <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
       ${hist.length ? `<h2>Vacinas e remédios</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${dataBr(t.data)}</small></span></button>`).join('')}</div>` : ''}` };
   },
@@ -146,15 +146,16 @@ export const ACOES = {
     folha(`<h2>${PRODUCOES[tipo].titulo}</h2>
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
+      ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
       ${leites.length ? campo('Litros de leite que usou', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
       ${campo('Dia', 'dia', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}<button class="botao">Salvar</button>`, async (f) => {
       const p = app.E.produtos.get(f.elements.pid.value);
       let q = precisaNumero(f, 'qtd', tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
-      if (tipo === 'ovo' && p.un === 'dz') q = Math.round(q / 12);
+      if (tipo === 'ovo' && p.un === 'dz') q /= 12; // sem arredondar: 12 ovos fecham 1 dúzia
       const d = { pid: p.pid, qtd: q };
       if (f.elements.uso?.value.trim()) {
         d.usoQtd = precisaNumero(f, 'uso', 'peso'); if (d.usoQtd == null) return;
-        d.usoPid = leites[0].pid;
+        d.usoPid = f.elements.leite?.value || leites[0].pid;
       }
       if (f.elements.dia.value !== diaLocal()) d.dia = f.elements.dia.value;
       fechar(); await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`);
@@ -230,7 +231,12 @@ export const FORMULARIOS = {
     const l = volta && { rid: banco.novoId(), de: tid, texto: `Repetir ${remedio}`, data: volta, aids, remedio };
     if (l) varios.push({ tipo: 'lembrete', dados: l });
     // Uma dose nova resolve o lembrete antigo do mesmo remédio nos mesmos animais.
-    for (const a of lembretesAbertos()) if (a.remedio?.toLowerCase() === remedio.toLowerCase() && a.aids.every((x) => aids.includes(x))) varios.push({ tipo: 'lembrete', dados: { rid: a.rid, feito: true } });
+    for (const a of lembretesAbertos()) {
+      const de = app.E.tratamentos.find((x) => x.tid === a.de);
+      // Anotar uma dose antiga não apaga o lembrete de uma mais nova.
+      if (a.remedio?.toLowerCase() === remedio.toLowerCase() && a.aids.every((x) => aids.includes(x)) && (!de || data >= de.data))
+        varios.push({ tipo: 'lembrete', dados: { rid: a.rid, feito: true, de: tid } });
+    }
     if (await lancarVarios(varios, volta ? `Anotado. Repetir ${dataBr(volta)}` : 'Anotado')) app.concluir(l && (() => perguntarCalendario(l)));
   },
 };

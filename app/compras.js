@@ -71,7 +71,7 @@ export const TELAS = {
     return { titulo: 'Anotar preço', formulario: true, corpo: `<form data-f="preco">
       ${campo('O que é', 'nome', `required maxlength="40" list="nomes-itens" value="${esc(i?.nome)}" placeholder="Ex.: Ração de galinha, Coalho"`)}
       <datalist id="nomes-itens">${itens().map((x) => `<option value="${esc(x.nome)}">`).join('')}</datalist>
-      ${grupo('Mede em', fichas('un', { kg: 'quilo', L: 'litro', un: 'unidade' }, i?.un || 'kg'))}
+      ${grupo('Mede em', fichas('un', { kg: 'quilo', L: 'litro', un: 'unidade' }, i?.un || ''))}
       ${grupo('Em qual loja', fichas('fid', Object.fromEntries(lojas().map((l) => [l.fid, l.nome])), lojas().length === 1 ? lojas()[0].fid : ''))}
       ${campo('Tamanho da embalagem', 'tam', 'inputmode="decimal" required placeholder="25"', 'Saco de 25 kg é 25. Frasco de meio litro é 0,5.')}
       ${campo('Preço da embalagem (R$)', 'preco', `${num} required`)}
@@ -125,15 +125,20 @@ export const ACOES = {
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
     folha(`<h2>Quanto pagou?</h2>${campo('Valor total (R$)', 'valor', `${num} required value="${total ? emTexto(total, 100, 2) : ''}"`)}${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Lançar despesa do sítio</button>`, async (f) => {
       const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
-      const descricao = `Compra: ${planejar().escolhidos.map((x) => x.item.nome).join(', ')}`.slice(0, 120);
+      const descricao = `Compra: ${[...planejar().porLoja.values()].flat().map((x) => x.item.nome).join(', ')}`.slice(0, 120);
       const forma = f.elements.forma.value;
+      const { escolhidos, porLoja, semPreco } = planejar(), antes = [...lista];
       // O que tem estoque acompanhado já soma o que chegou.
-      const chegou = planejar().escolhidos.filter((x) => x.item.tem != null).map((x) => {
-        const cot = cotar(app.E, x.item.iid, x.qtd)[0];
-        return { tipo: 'item', dados: { iid: x.item.iid, tem: sobra(x.item).qtd + (cot ? cot.pacotes * cot.tam : x.qtd), contado: diaLocal() } };
-      });
+      const chegou = [...porLoja.values()].flat().filter((x) => x.item.tem != null).map((x) => ({ iid: x.item.iid, qtd: x.pacotes * x.tam }));
       fechar();
-      if (await lancarVarios([{ tipo: 'despesa', dados: { descricao, valor, forma, area: 'sitio' } }, ...chegou], 'Despesa lançada')) { lista.clear(); guardar(); app.desenhar(); }
+      const feita = await lancar('despesa', { descricao, valor, forma, area: 'sitio', ...(chegou.length && { chegou }) });
+      if (!feita) return;
+      // Item sem preço não entrou na conta, então continua na lista.
+      lista = new Map(porLoja.size ? antes.filter(([iid]) => semPreco.some((x) => x.item.iid === iid)) : []);
+      guardar(); app.desenhar();
+      torrada(escolhidos.length > lista.size ? 'Despesa lançada' : 'Anotado', 'Desfazer', async () => {
+        if (await lancar('anula', { alvo: feita.id })) { lista = new Map(antes); guardar(); app.desenhar(); torrada('Desfeito'); }
+      });
     });
   },
   // Do lembrete de vacina direto para a lista de compras.
@@ -154,7 +159,9 @@ export const FORMULARIOS = {
     const tam = precisaNumero(f, 'tam', 'peso'); if (tam == null) return;
     const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
     const antigo = itens().find((x) => simples(x.nome) === simples(nome));
-    const i = { iid: antigo?.iid || banco.novoId(), nome, un: f.elements.un.value };
+    const un = f.elements.un.value || antigo?.un;
+    if (!un) return torrada('Marque: quilo, litro ou unidade.');
+    const i = { iid: antigo?.iid || banco.novoId(), nome, un };
     // Avisa na hora onde esse item está mais barato.
     const outros = cotar(app.E, i.iid, tam).filter((c) => c.fid !== fid).map((c) => ({ fid: c.fid, r: c.preco / c.tam })).sort((a, b) => a.r - b.r)[0];
     const aviso = !outros ? 'Preço anotado' : preco / tam <= outros.r ? `Agora o mais barato é ${app.E.lojas.get(fid).nome}` : `Mais barato continua: ${app.E.lojas.get(outros.fid).nome}`;

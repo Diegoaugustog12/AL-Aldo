@@ -1,13 +1,12 @@
 import { calcular, resumo, diaLocal, quandoFoi, valorItem, lerNumero, reais, quantia, diasAte, FORMAS, MAQUINAS, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grupo, campo, num, emTexto, vazio, busca, filtros, filtrar, achavel, nada,
-  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk } from './comum.js';
+  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria } from './comum.js';
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 
 const PERFIS = { aldo: { nome: 'Aldo' }, livia: { nome: 'Lívia' } };
 const CATEGORIAS = { queijo: 'Queijos', leite: 'Leite', ovo: 'Ovos', carne: 'Carnes', outro: 'Outros' };
-const categoria = (p) => p.cat || ({ '🧀': 'queijo', '🥛': 'leite', '🥚': 'ovo', '🥩': 'carne' })[p.emoji] || 'outro';
 
 let pilha = [{ tela: 'inicio' }], carrinho = new Map(), periodo = 'hoje', quantos = 150, pendente = null, outroDia = '', ultimaVenda = null;
 const aqui = () => pilha[pilha.length - 1];
@@ -219,6 +218,9 @@ const nomeCliente = (cid) => app.E.clientes.get(cid)?.nome || 'cliente';
 const textoItens = (d) => d.itens.map((i) => `${quantia(i.qtd, app.E.produtos.get(i.pid)?.un || '')} ${app.E.produtos.get(i.pid)?.nome || 'produto'}`).join(', ');
 
 function cartaParecido({ antes, depois }) {
+  if (depois.tipo === 'animal_mov') return `<div class="carta aviso"><h2>É o mesmo lançamento?</h2>
+    <p>${esc(antes.autor)} e ${esc(depois.autor)} anotaram: <b>${esc(descrever(depois)[0])} (${Math.abs(depois.dados.delta)})</b></p>
+    <div class="duas"><button class="botao" data-a="mesma" data-id="${depois.id}">É o mesmo</button><button class="botao claro" data-a="saoDuas" data-id="${antes.id}" data-outra="${depois.id}">São dois</button></div></div>`;
   const venda = depois.tipo === 'venda';
   return `<div class="carta aviso"><h2>${venda ? 'É a mesma venda?' : 'É o mesmo pagamento?'}</h2>
     <p>${esc(antes.autor)} lançou às ${hora(antes.criado_em)} e ${esc(depois.autor)} às ${hora(depois.criado_em)}: <b>${venda ? esc(textoItens(depois.dados)) : esc(nomeCliente(depois.dados.cid))}, ${reais(venda ? depois.dados.total : depois.dados.valor)}</b></p>
@@ -240,7 +242,7 @@ function descrever(l) {
     case 'tratamento': return [`Vacina ou remédio: ${d.remedio}`, ''];
     case 'lembrete': return [`Lembrete ${d.feito ? 'feito' : d.texto ? `criado: ${d.texto}` : 'adiado'}`, ''];
     case 'loja': return [`Loja: ${d.nome}`, ''];
-    case 'item': return [`Item de compra: ${d.nome}`, ''];
+    case 'item': return [`Item de compra: ${d.nome || app.E.itens.get(d.iid)?.nome || ''}`, ''];
     case 'conta': return [`Conta a pagar: ${d.descricao}`, reais(d.valor)];
     case 'producao': return [`Produção: ${quantia(d.qtd, p?.un || '')} ${p?.nome || ''}`, ''];
     case 'preco': return [`Preço: ${app.E.itens.get(d.iid)?.nome || 'item'} na ${app.E.lojas.get(d.fid)?.nome || 'loja'}`, reais(d.preco)];
@@ -270,7 +272,11 @@ function desenharNav() {
 
 function desenhar(rolarTopo) {
   if (banco.temNuvem && !banco.situacao.sessao) return desenharLogin();
-  const { tela, id } = aqui(), t = TELAS[tela]({ id });
+  const { tela, id } = aqui();
+  // Desfizeram o cadastro que estava aberto: volta uma tela.
+  const de = { animal: app.E.animais, verProduto: app.E.produtos, entrada: app.E.produtos, cliente: app.E.clientes }[tela];
+  if (de && !de.has(id)) return voltar();
+  const t = TELAS[tela]({ id });
   $('#topo').innerHTML = `${pilha.length > 1 ? '<button class="voltar" data-a="voltar" aria-label="Voltar">‹</button>' : ''}<h1>${t.titulo}</h1><button class="sinal" id="sinal" data-a="situacao"></button>`;
   const m = $('main');
   m.innerHTML = (banco.situacao.precisaEntrar ? '<div class="carta aviso"><h2>Entre de novo para enviar</h2><p>Pode continuar usando. O que lançar fica guardado aqui.</p><button class="botao" data-a="reentrar">Entrar</button></div>' : '') + t.corpo;
@@ -293,6 +299,7 @@ function desenharSinal() {
 
 function desenharCarrinho(mostra) {
   const c = $('#carrinho');
+  if (!carrinho.size) outroDia = '';
   c.hidden = !mostra || !carrinho.size;
   if (c.hidden) { c.innerHTML = ''; return; }
   const itens = [...carrinho.values()];
@@ -397,7 +404,7 @@ const ACOES = {
     const p = app.E.produtos.get(b.dataset.id), i = carrinho.get(p.pid);
     folha(`<h2>${esc(p.nome)}</h2>${campo(p.un === 'kg' ? 'Quantos quilos' : `Quantidade (${UNIDADES[p.un]})`, 'qtd', `inputmode="decimal" required placeholder="${p.un === 'kg' ? '0,500' : '1'}" value="${i ? emTexto(i.qtd, 1000, 0) : ''}"`, p.un === 'kg' ? 'Meio quilo é 0,5' : '')}
       ${campo(`Preço por ${UNIDADES[p.un]} (R$)`, 'preco', `${num} required value="${emTexto(i?.preco ?? p.preco, 100, 2)}"`, 'Mude só se deu desconto')}<button class="botao">Pronto</button>`, (f) => {
-      const qtd = precisaNumero(f, 'qtd', 'peso'); if (qtd == null) return;
+      const qtd = precisaNumero(f, 'qtd', tipoQtd(p)); if (qtd == null) return;
       const preco = precisaNumero(f, 'preco', 'dinheiro', 0); if (preco == null) return;
       const por = () => { carrinho.set(p.pid, { pid: p.pid, qtd, preco }); desenhar(); };
       if (p.un === 'kg' && qtd > 30000) return confirmar(`São ${quantia(qtd, 'kg')} mesmo?`, 'Meio quilo é 0,5 e não 500.', 'Sim, está certo', por);
@@ -433,7 +440,7 @@ const ACOES = {
       const q = precisaNumero(f, 'qtd', tipoQtd(p), 0); if (q == null) return;
       const delta = q - app.E.produtos.get(p.pid).estoque; fechar();
       if (!delta) return torrada('Já estava certo');
-      await lancar('ajuste', { pid: p.pid, delta, motivo: 'contagem' }, 'Estoque corrigido');
+      await lancar('ajuste', { pid: p.pid, delta, total: q, motivo: 'contagem' }, 'Estoque corrigido');
     });
   },
   perdeu(b) {
@@ -497,7 +504,7 @@ const ACOES = {
     const l = banco.lancamentos.get(b.dataset.id), [t, v] = descrever(l), anulado = app.E.anulados.get(l.id);
     folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(l.autor)}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
       ${anulado ? `<p class="negativo">Cancelado por ${esc(anulado.autor)}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
-      ${['produto', 'cliente', 'animal', 'loja', 'item', 'preco', 'lembrete'].includes(l.tipo) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
+      ${['produto', 'animal', 'loja', 'item', 'lembrete'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
   },
   async cancelar(b) { const id = b.dataset.id; fechar(); await lancar('anula', { alvo: id }) && torrada('Cancelado'); },
   comprovante(b) {
@@ -510,12 +517,12 @@ const ACOES = {
   copia() {
     const lista = app.E.historico.map(({ id, tipo, dados, autor: a, criado_em }) => ({ id, tipo, dados, autor: a, criado_em }));
     const u = URL.createObjectURL(new Blob([JSON.stringify(lista)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: u, download: `copia-loja-${new Date().toISOString().slice(0, 10)}.json` });
+    const a = Object.assign(document.createElement('a'), { href: u, download: `copia-loja-${diaLocal()}.json` });
     a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
   },
 };
 
-const tipoQtd = (p) => p.un === 'un' || p.un === 'dz' ? 'inteiro' : 'peso';
+const tipoQtd = (p) => p.un === 'un' ? 'inteiro' : 'peso';
 let vendendo = false;
 async function vender(forma, extra = {}) {
   if (vendendo || !carrinho.size) return;
@@ -559,12 +566,12 @@ const FORMULARIOS = {
     const foto = f.elements.foto.files[0];
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
     if (!(await lancar('produto', d))) return;
-    if (estoque) await lancar('ajuste', { pid: d.pid, delta: estoque, motivo: 'contagem' });
+    if (estoque) await lancar('ajuste', { pid: d.pid, delta: estoque, total: estoque, motivo: 'contagem' });
     torrada(id ? 'Produto atualizado' : 'Produto cadastrado'); concluir();
   },
   async entrada(f) {
     const { id } = aqui(), p = app.E.produtos.get(id);
-    const qtd = precisaNumero(f, 'qtd', 'peso'); if (qtd == null) return;
+    const qtd = precisaNumero(f, 'qtd', tipoQtd(p)); if (qtd == null) return;
     const d = { pid: id, qtd, origem: f.elements.origem.value };
     if (d.origem === 'compra') {
       d.valor = precisaNumero(f, 'valor', 'dinheiro'); if (d.valor == null) return;

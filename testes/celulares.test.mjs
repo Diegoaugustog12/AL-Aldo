@@ -103,7 +103,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.click('dialog >> button:has-text("Voltar")'); await A.p.waitForSelector('text=Repetir Vermífugo');
     await inicio(A.p); await A.p.click('#nav [data-tela=lista]'); await A.p.click('.abas >> text=Lojas'); await A.p.click('text=Cadastrar loja');
     await A.p.fill('[name=nome]', 'Agro Um'); await A.p.fill('[name=tel]', '(24) 99999-0000'); await A.p.click('button:has-text("Salvar")');
-    await A.p.click('.abas >> text=Preços'); await A.p.click('text=Anotar um preço'); await A.p.fill('[name=nome]', 'Ração'); await A.p.fill('[name=tam]', '25'); await A.p.fill('[name=preco]', '68'); await A.p.click('button:has-text("Salvar")');
+    await A.p.click('.abas >> text=Preços'); await A.p.click('text=Anotar um preço'); await A.p.fill('[name=nome]', 'Ração'); await A.p.getByRole('radio', { name: 'quilo' }).check(); await A.p.fill('[name=tam]', '25'); await A.p.fill('[name=preco]', '68'); await A.p.click('button:has-text("Salvar")');
     await A.p.click('.abas >> text=Lista'); await A.p.click('.lista button:has-text("Ração")'); await A.p.fill('dialog [name=qtd]', '40'); await A.p.click('dialog >> button.botao:text-is("Pôr na lista")');
     await A.p.click('text=Ver pedido para o WhatsApp');
     const link = decodeURIComponent(await A.p.getAttribute('#zap', 'href'));

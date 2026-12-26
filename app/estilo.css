@@ -140,7 +140,7 @@ nav .ic { width: 26px; height: 26px; }
 .abas button.ativo { background: #fff; color: var(--pasto-escuro); font-weight: 700; box-shadow: var(--sombra); }
 .procura { display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--borda); border-radius: 12px; padding: 0 12px; }
 .procura:focus-within { border-color: var(--pasto); }
-.procura input.busca { border: 0; padding: 0; min-width: 0; outline: 0; background: none; }
+label.procura input.busca[type=search]:not(#x) { border: 0; padding: 0; min-width: 0; outline: 0; background: none; }
 .filtros { display: flex; gap: 8px; overflow-x: auto; min-width: 0; padding-bottom: 2px; }
 .filtros button { flex: none; border: 1px solid var(--borda); background: #fff; border-radius: 99px; min-height: 44px; padding: 6px 16px; }
 .filtros button.ativo { background: var(--pasto); border-color: var(--pasto); color: #fff; font-weight: 700; }

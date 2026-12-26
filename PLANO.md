@@ -34,8 +34,11 @@ Um sistema só, com dois ícones: **Aldo** (Android) e **Lívia** (iPhone). Mesm
 - Sítio: animais e grupos, vacina/remédio com retorno, carência do leite, lembretes, calendário do celular.
 - Compras: lojas com WhatsApp, preços, lista, mais barato e pedido pronto.
 
-## Ainda não feito
-- Aviso com o app fechado (depende do calendário do celular).
-- Leite e ovos do dia, produção de queijo, cria/prenhez, estoque de ração.
-- Venda com data anterior; contas a pagar com vencimento.
-- Teste em celulares reais e com o Supabase de verdade.
+- Depois da segunda vistoria: produção (leite, ovos, queijo), cria e parto, ração em casa,
+  contas com vencimento, venda e despesa de outro dia, comprovante após a venda e correções.
+
+## Ainda não feito (depende de vocês)
+- Conta no Supabase e endereço onde o app vai ficar publicado.
+- Teste nos celulares reais (Android e iPhone): instalar, offline, WhatsApp, calendário, foto.
+- Maquininhas e banco (etapa 4) e nota fiscal (etapa 5, falar com o contador).
+- Aviso com o app fechado, além do calendário do celular.

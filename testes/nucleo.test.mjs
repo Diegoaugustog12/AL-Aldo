@@ -78,7 +78,7 @@ test('cancelar a compra cancela o pagamento dela', () => {
 test('animais: grupo nasce, vende e o dinheiro conta; cancelar vacina tira o lembrete', () => {
   const t = l('tratamento', { tid: 't', remedio: 'X', aids: ['g'], data: '2026-01-01' });
   const ls = [l('animal', { aid: 'g', nome: 'Galinhas', lote: true, qtd: 10 }), l('animal_mov', { aid: 'g', delta: 5, motivo: 'nasceu' }),
-    l('animal_mov', { aid: 'g', delta: -3, motivo: 'vendeu', valor: 9000, forma: 'pix' }), t, l('lembrete', { rid: 'r', de: 't', data: '2026-01-16' })];
+    l('animal_mov', { aid: 'g', delta: -3, motivo: 'vendeu', valor: 9000, forma: 'pix' }), t, l('lembrete', { rid: 'r', de: 't', texto: 'Repetir', data: '2026-01-16' })];
   assert.equal(calcular(ls).animais.get('g').qtd, 12);
   assert.equal(resumo(calcular(ls), ...tudo).entrou, 9000);
   assert.equal(resumo(calcular(ls), ...tudo).lucro, 0);
@@ -113,4 +113,39 @@ test('conta a prazo só vira despesa quando paga', () => {
 test('ração em casa diminui por dia', () => {
   assert.deepEqual(sobra({ tem: 20000, porDia: 4000, contado: '2030-01-01' }, '2030-01-03'), { qtd: 12000, dias: 3 });
   assert.equal(sobra({ nome: 'x' }), null);
+});
+
+test('os dois contam igual sem internet: não desconta duas vezes', () => {
+  const c = () => l('ajuste', { pid: 'q', delta: -2000, total: 8000, motivo: 'contagem' });
+  assert.equal(calcular([queijo(), c(), c()]).produtos.get('q').estoque, 8000);
+});
+test('venda de antes da contagem não desconta de novo', () => {
+  const q = queijo();
+  const contou = l('ajuste', { pid: 'q', delta: 10000, total: 10000, motivo: 'contagem' });
+  const v = l('venda', { itens: [{ pid: 'q', qtd: 2000, preco: 100 }], total: 200, forma: 'pix', dia: '2000-01-01' });
+  assert.equal(calcular([q, contou, v]).produtos.get('q').estoque, 10000);
+});
+test('cancelar a compra devolve a ração; cancelar dívida antiga mantém o cliente', () => {
+  const item = l('item', { iid: 'r', nome: 'Ração', un: 'kg', tem: 5000, porDia: 0, contado: '2030-01-01' });
+  const d = l('despesa', { descricao: 'x', valor: 1, area: 'sitio', forma: 'pix', chegou: [{ iid: 'r', qtd: 25000 }] });
+  assert.equal(calcular([item, d]).itens.get('r').tem, 30000);
+  assert.equal(calcular([item, d, l('anula', { alvo: d.id })]).itens.get('r').tem, 5000);
+  const c = l('cliente', { cid: 'c', nome: 'Zé', deveAntes: 500 });
+  assert.equal(calcular([c, l('anula', { alvo: c.id })]).clientes.get('c').deve, 0);
+});
+
+test('relógio atrasado: venda "antes" do cadastro ainda conta', () => {
+  const v = l('venda', { itens: [{ pid: 'z', qtd: 5000, preco: 100 }], total: 500, forma: 'fiado', cid: 'k' });
+  const p = l('produto', { pid: 'z', nome: 'Z', un: 'un', preco: 100 }), c = l('cliente', { cid: 'k', nome: 'K' });
+  const e = calcular([v, p, c]);
+  assert.equal(e.produtos.get('z').estoque, -5000);
+  assert.equal(e.clientes.get('k').deve, 500);
+});
+test('o mesmo boi vendido nos dois celulares entra uma vez só, e o parto some', () => {
+  const venda = () => l('animal_mov', { aid: 'b', delta: -1, motivo: 'vendeu', valor: 300000, forma: 'pix' });
+  const ls = [l('animal', { aid: 'b', nome: 'B', lote: false }), l('animal', { aid: 'b', prenhe: { rid: 'p', previsto: '2030-01-01' } }),
+    l('lembrete', { rid: 'p', texto: 'Parto', aids: ['b'], data: '2030-01-01', parto: true }), venda(), venda()];
+  const e = calcular(ls);
+  assert.equal(resumo(e, ...tudo).entrou, 300000);
+  assert.ok(e.lembretes.get('p').feito);
 });
