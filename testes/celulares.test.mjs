@@ -130,6 +130,13 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await L.p.click('.pagar >> text=Dinheiro'); await L.p.waitForSelector('text=Mandar comprovante');
     await inicio(L.p); await sinal(L.p, 'Salvo');
   });
+  await t.test('extrato mostra o que entrou, o que saiu, a receber e a pagar', async () => {
+    await abrir(L.p, 'dinheiro'); await L.p.click('text=Ver extrato');
+    await L.p.waitForSelector('.saldo >> text=A receber'); await L.p.waitForSelector('.saldo >> text=A pagar');
+    await L.p.click('.filtros >> text=Saiu');
+    assert.equal(await L.p.locator('.lista button:visible .barato').count(), 0);
+    await L.p.click('.saldo:has-text("A pagar")'); await L.p.waitForSelector('text=Total a pagar');
+  });
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {

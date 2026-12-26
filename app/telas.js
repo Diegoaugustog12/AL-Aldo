@@ -48,13 +48,36 @@ function atencao() {
   return linhas.length ? `<h2>Precisa de atenção</h2><div class="lista icones">${linhas.join('')}</div>` : '<div class="carta"><b>Tudo em dia</b><span class="apoio">Nenhum aviso para hoje.</span></div>';
 }
 
+const PERIODOS = { hoje: 'Hoje', semana: '7 dias', mes: 'Este mês', passado: 'Anterior' };
+const aReceber = () => [...app.E.clientes.values()].reduce((s, c) => s + Math.max(0, c.deve), 0);
+const aPagarTotal = () => [...app.E.aPagar.values()].reduce((s, c) => s + c.valor, 0);
+const saldos = () => `<div class="duas"><button class="saldo" data-a="ir" data-tela="fiado"><span>A receber</span><b class="barato">${reais(aReceber())}</b></button>
+  <button class="saldo" data-a="ir" data-tela="contas"><span>A pagar</span><b class="negativo">${reais(aPagarTotal())}</b></button></div>`;
+const listaContas = () => [...app.E.aPagar.values()].sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9'));
+const botaoConta = (c) => `<button data-a="pagarConta" data-id="${c.id}"><span>${esc(c.texto)}<small>${c.vence ? `vence ${dataBr(c.vence)} (${prazo(c.vence)})` : dia(c.quando)} · toque para pagar</small></span><span class="valor">${reais(c.valor)}</span></button>`;
+function extratoDoPeriodo() {
+  const [de, ate] = intervalo(periodo);
+  const movs = app.E.dinheiro.filter((m) => { const t = Date.parse(m.quando); return t >= de && t < ate; })
+    .sort((a, b) => b.quando.localeCompare(a.quando))
+    .map((m) => { const l = banco.lancamentos.get(m.id); return { ...m, titulo: l?.tipo === 'venda' ? descrever(l)[0] : m.texto }; });
+  const soma = (sentido) => movs.filter((m) => m.sentido === sentido).reduce((s, m) => s + m.valor, 0);
+  return { movs, entrou: soma('entrou'), saiu: soma('saiu') };
+}
+
 const TELAS = {
+  contas() {
+    const contas = listaContas();
+    return { titulo: 'A pagar', corpo: `<div class="carta"><span class="apoio">Total a pagar</span><span class="grande">${reais(aPagarTotal())}</span></div>
+      <button class="botao" data-a="novaConta">Nova conta para pagar</button>
+      ${contas.length ? `<div class="lista">${contas.map(botaoConta).join('')}</div>` : '<p class="apoio">Nenhuma conta em aberto.</p>'}` };
+  },
+
   inicio() {
     const hoje = resumo(app.E, ...intervalo('hoje'));
     const deve = [...app.E.clientes.values()].reduce((s, c) => s + Math.max(0, c.deve), 0);
     const atalhos = app.perfil === 'aldo'
       ? [['vacina', 'seringa', 'Dei vacina'], ['producao', 'leite', 'Produção'], ['lista', 'compras', 'Comprar'], ['historico', 'relogio', 'Lançados']]
-      : [['fiado', 'caderno', 'Receber fiado'], ['despesa', 'moeda', 'Despesa'], ['estoque', 'caixa', 'Estoque'], ['historico', 'relogio', 'Lançados']];
+      : [['fiado', 'caderno', 'Receber fiado'], ['despesa', 'mais', 'Despesa'], ['extrato', 'moeda', 'Extrato'], ['historico', 'relogio', 'Lançados']];
     return { titulo: `Olá, ${esc(autor())}`, corpo: `
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <div class="hoje"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><span>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'} · ${reais(deve)} a receber</span></div>
@@ -155,9 +178,11 @@ const TELAS = {
     const r = resumo(app.E, ...intervalo(periodo));
     const maior = r.ranking[0]?.valor || 1;
     const formas = Object.entries(r.formas).sort((a, b) => b[1] - a[1]);
-    const contas = [...app.E.aPagar.values()].sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9'));
+    const contas = listaContas();
     return { titulo: 'Loja', corpo: `${abasLoja('dinheiro')}
-      ${fichas('periodo', { hoje: 'Hoje', semana: '7 dias', mes: 'Este mês', passado: 'Anterior' }, periodo)}
+      ${saldos()}
+      <button class="botao" data-a="ir" data-tela="extrato">Ver extrato</button>
+      ${fichas('periodo', PERIODOS, periodo)}
       <div class="carta"><h2>Lucro da loja</h2><span class="grande ${r.lucro < 0 ? 'negativo' : ''}">${reais(r.lucro)}</span>
         ${r.margem == null ? '' : `<span class="apoio">De cada R$ 100 vendidos, sobram ${reais(Math.round(r.margem * 10000))}</span>`}
         <div class="linha"><span>Vendeu (com fiado)</span><span>${reais(r.vendeu)}</span></div>
@@ -172,11 +197,24 @@ const TELAS = {
         ${r.animais ? `<div class="linha apoio"><span>Venda de animais</span><span>${reais(r.animais)}</span></div>` : ''}
         ${r.despesasSitio ? `<div class="linha apoio"><span>Despesas do sítio</span><span>${reais(r.despesasSitio)}</span></div>` : ''}</div>
       <div class="duas"><button class="botao" data-a="ir" data-tela="despesa">Lançar despesa</button><button class="botao claro" data-a="novaConta">Conta para pagar depois</button></div>
-      ${contas.length ? `<h2>Contas a pagar</h2><div class="lista">${contas.map((c) => `<button data-a="pagarConta" data-id="${c.id}"><span>${esc(c.texto)}<small>${c.vence ? `vence ${dataBr(c.vence)} (${prazo(c.vence)})` : dia(c.quando)} · toque para pagar</small></span><span class="valor">${reais(c.valor)}</span></button>`).join('')}</div>` : ''}
+      ${contas.length ? `<h2>Contas a pagar</h2><div class="lista">${contas.map(botaoConta).join('')}</div>` : ''}
       ${r.ranking.length ? `<div class="carta"><h2>O que mais vende</h2>${r.ranking.slice(0, 8).map((x) => { const p = app.E.produtos.get(x.pid); return `<div>
         <div class="linha"><span>${esc(p?.nome || 'Produto')}</span><b>${reais(x.valor)}</b></div>
         <div class="linha apoio"><span>${quantia(x.qtd, p?.un || '')}</span><span>${x.custoCompleto ? `ganhou ${reais(x.valor - x.custo)}` : 'sem custo'}</span></div>
         <div class="barra"><i style="width:${Math.max(3, (x.valor / maior) * 100)}%"></i></div></div>`; }).join('')}</div>` : ''}` };
+  },
+
+  extrato() {
+    const { movs, entrou, saiu } = extratoDoPeriodo();
+    return { titulo: 'Extrato', corpo: `
+      ${saldos()}
+      ${fichas('periodo', PERIODOS, periodo)}
+      <div class="carta"><div class="linha"><span>Entrou</span><b class="barato">${reais(entrou)}</b></div>
+        <div class="linha"><span>Saiu</span><b class="negativo">${reais(saiu)}</b></div>
+        <div class="linha"><b>${entrou < saiu ? 'Faltou' : 'Sobrou'}</b><b>${reais(Math.abs(entrou - saiu))}</b></div></div>
+      ${movs.length ? `${filtros('extrato', { '': 'Tudo', entrou: 'Entrou', saiu: 'Saiu' })}
+      <div class="lista">${movs.map((m) => `<button data-a="ver" data-id="${m.id}" ${achavel('extrato', '', m.sentido)}><span>${esc(m.titulo)}<small>${dia(m.quando)} · ${nomeForma(m.forma, m.maquina)}</small></span><span class="valor ${m.sentido === 'saiu' ? 'negativo' : 'barato'}">${m.sentido === 'saiu' ? '−' : '+'} ${reais(m.valor)}</span></button>`).join('')}</div>${nada('extrato')}
+      <button class="botao claro" data-a="mandarExtrato">Mandar extrato</button>` : '<p class="apoio">Nada entrou nem saiu neste período.</p>'}` };
   },
 
   despesa() {
@@ -262,7 +300,7 @@ function intervalo(qual) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS);
-const AREA_DA_TELA = { inicio: 'inicio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', despesa: 'loja',
+const AREA_DA_TELA = { inicio: 'inicio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'compras', precos: 'compras', preco: 'compras', fornecedores: 'compras', novaLoja: 'compras', producao: 'sitio' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
@@ -492,6 +530,10 @@ const ACOES = {
     const n = (c.tel || '').replace(/\D/g, '');
     if (n.length < 10) return compartilhar(texto);
     folha(`<h2>Conta de ${esc(c.nome)}</h2><p class="copiar">${esc(texto)}</p><a class="botao" target="_blank" rel="noopener" href="https://wa.me/${n.length <= 11 ? '55' : ''}${n}?text=${encodeURIComponent(texto)}">Abrir no WhatsApp</a>`);
+  },
+  mandarExtrato() {
+    const { movs, entrou, saiu } = extratoDoPeriodo();
+    compartilhar(`EXTRATO (${PERIODOS[periodo].toLowerCase()})\n\n${movs.map((m) => `${dia(m.quando)} ${m.sentido === 'saiu' ? '-' : '+'} ${reais(m.valor)}  ${m.titulo}`).join('\n')}\n\nEntrou: ${reais(entrou)}\nSaiu: ${reais(saiu)}\n\nA receber: ${reais(aReceber())}\nA pagar: ${reais(aPagarTotal())}`);
   },
   pagarConta(b) {
     const c = app.E.aPagar.get(b.dataset.id);

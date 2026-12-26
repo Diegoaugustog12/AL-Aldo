@@ -162,3 +162,5 @@ fieldset .procura { margin-bottom: 8px; }
 .retrato { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; }
 .total .limpar { margin-right: 8px; }
 .abas button { font-size: 16px; padding: 4px 2px; }
+.saldo { background: #fff; border: 0; border-radius: 16px; box-shadow: var(--sombra); padding: 12px 14px; display: grid; gap: 2px; text-align: left; min-height: 72px; min-width: 0; }
+.saldo b { font-size: 24px; white-space: nowrap; }
