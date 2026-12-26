@@ -77,7 +77,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await puxar(A.p); await A.p.waitForTimeout(500);
     assert.equal(await total(), antes + 2);
     assert.equal(await estoque(A.p), '5 un'); assert.equal(await estoque(L.p), '5 un');
-    await abrir(A.p, 'fiado'); assert.match(await A.p.textContent('.lista'), /João.*105,00/s); await inicio(A.p);
+    await abrir(A.p, 'fiado'); assert.match(await A.p.textContent('main'), /João.*105,00/s); await inicio(A.p);
   });
   await t.test('mesma venda lançada pelos dois vira pergunta, e a resposta vale nos dois', async () => {
     await vender(A.p, 1, 'Dinheiro'); await sinal(A.p, 'Salvo'); await vender(L.p, 1, 'Pix'); await sinal(L.p, 'Salvo');
@@ -86,7 +86,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.equal(await estoque(A.p), '4 un'); assert.equal(await A.p.locator('text=É a mesma venda?').count(), 0);
   });
   await t.test('receber parte do fiado, cartão e pagar conta', async () => {
-    await abrir(L.p, 'fiado'); await L.p.click('.lista button'); await L.p.click('text=Recebi um pagamento');
+    await abrir(L.p, 'fiado'); await L.p.click('.dobra summary'); await L.p.click('text="Recebi"');
     await L.p.fill('dialog [name=valor]', 'abc'); await L.p.click('dialog >> text="Receber"'); await L.p.waitForSelector('dialog .torrada >> text=Confira');
     await L.p.fill('dialog [name=valor]', '50'); await L.p.click('dialog >> text="Receber"'); await L.p.waitForFunction(() => /55,00/.test(document.querySelector('.grande').textContent));
     await vender(L.p, 1, 'Cartão'); await L.p.click('text=InfinitePay');

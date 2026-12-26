@@ -241,3 +241,12 @@ main.com-carrinho { padding-bottom: 460px; }
 .prazos small, .valor small { display: block; font-weight: 400; font-size: .8rem; }
 details summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .prazos button { flex-direction: column; gap: 0; }
+.dobra { background: var(--carta); border-radius: 14px; margin-bottom: 8px; box-shadow: 0 1px 4px #0001; }
+.dobra summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px; list-style: none; }
+.dobra summary::after { content: '›'; font-size: 1.4rem; transition: transform .2s; }
+.dobra summary::-webkit-details-marker { display: none; }
+.dobra[open] summary::after { transform: rotate(90deg); }
+.dobra summary b { margin-left: auto; white-space: nowrap; }
+.dobra summary small { display: block; font-weight: 400; font-size: .8rem; }
+.dobra > .lista, .dobra > .carta { box-shadow: none; margin: 0; border-radius: 0; border-top: 1px solid #0001; }
+.dobra > .duas { padding: 0 10px 10px; }

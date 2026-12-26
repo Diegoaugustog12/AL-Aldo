@@ -237,16 +237,6 @@ const TELAS = {
       <button class="botao">Salvar</button></form>` };
   },
 
-  fiado() {
-    const lista = [...app.E.clientes.values()].sort((a, b) => b.deve - a.deve || a.nome.localeCompare(b.nome, 'pt-BR'));
-    const total = lista.reduce((s, c) => s + Math.max(0, c.deve), 0);
-    return { titulo: 'Fiado', corpo: `
-      <div class="carta"><span class="apoio">Total a receber</span><span class="grande">${reais(total)}</span></div>
-      <button class="botao claro" data-a="novoCliente">Novo cliente</button>
-      ${lista.length ? `${busca('fiado', 'Procurar cliente')}${filtros('fiado', { '': 'Todos', deve: 'Devendo', dia: 'Em dia' })}<div class="lista">${lista.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" ${achavel('fiado', c.nome, c.deve > 0 ? 'deve' : 'dia')}><span>${esc(c.nome)}${c.tel ? `<small>${esc(c.tel)}</small>` : ''}</span><span class="valor">${prazoFiado.situacaoFiado(c)}</span></button>`).join('')}</div>${nada('fiado')}`
-        : '<p class="apoio">Os clientes aparecem aqui quando você vende fiado.</p>'}` };
-  },
-
   dinheiro() {
     const r = resumo(app.E, ...intervalo(periodoLucro));
     const maior = r.ranking[0]?.valor || 1;

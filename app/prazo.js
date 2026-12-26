@@ -1,6 +1,6 @@
 // Prazo do fiado, conta do cliente e fechamento do mês do sítio.
-import { emAberto, ciclo, maisDias, diaLocal, diasAte, valorItem, quantia, reais } from './nucleo.js';
-import { app, esc, fichas, grupo, campo, dia, dataBr, prazo, folha, fechar, lancar, torrada, compartilhar } from './comum.js';
+import { emAberto, pontualidade, ciclo, maisDias, diaLocal, diasAte, valorItem, quantia, reais, FORMAS } from './nucleo.js';
+import { app, esc, fichas, grupo, campo, dia, dataBr, prazo, busca, achavel, nada, folha, fechar, lancar, torrada, compartilhar } from './comum.js';
 import * as banco from './banco.js';
 
 const curta = (d) => dataBr(d).slice(0, 5);
@@ -10,12 +10,26 @@ const itensDe = (id) => (banco.lancamentos.get(id)?.dados.itens || []).map((i) =
 const abertos = (c) => emAberto(c).map((x) => ({ ...x, texto: x.tipo === 'antes' ? 'Conta anterior' : itensDe(x.id) }));
 const quandoVence = (v) => v ? `vence ${curta(v)} (${prazo(v)})` : 'sem data';
 
-export function situacaoFiado(c) {
-  if (c.deve <= 0) return c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia';
-  const v = emAberto(c).find((x) => x.vence)?.vence;
-  return `${reais(c.deve)}${v ? `<small class="${diasAte(v) < 0 ? 'negativo' : ''}">${diasAte(v) < 0 ? 'atrasado' : curta(v)}</small>` : ''}`;
-}
 export const atrasados = () => [...app.E.clientes.values()].filter((c) => emAberto(c).some((x) => x.vence && diasAte(x.vence) < 0));
+
+// ---------- Peças que abrem ao tocar ----------
+const abertas = new Set(); // continuam abertas quando a tela redesenha
+document.addEventListener('toggle', (ev) => { const k = ev.target.dataset?.abre; if (k) abertas[ev.target.open ? 'add' : 'delete'](k); }, true);
+const dobra = (chave, titulo, corpo, extra = '') => `<details class="dobra" data-abre="${chave}" ${abertas.has(chave) ? 'open' : ''} ${extra}><summary>${titulo}</summary>${corpo}</details>`;
+const itemAberto = (x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small class="${x.vence && diasAte(x.vence) < 0 ? 'negativo' : ''}">${quandoVence(x.vence)}</small></span><span class="valor">${reais(x.resta)}</span></button>`;
+function cartaoCliente({ c, lista }) {
+  const v = lista.find((i) => i.vence)?.vence;
+  return dobra(`c${c.cid}`, `<span>${esc(c.nome)}${v ? `<small class="${diasAte(v) < 0 ? 'negativo' : ''}">${prazo(v)}</small>` : ''}</span><b>${c.deve > 0 ? reais(c.deve) : c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia'}</b>`,
+    `${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}<div class="duas">${c.deve > 0 ? `<button class="botao" data-a="receber" data-id="${c.cid}">Recebi</button>` : ''}<button class="botao claro" data-a="ir" data-tela="cliente" data-id="${c.cid}">Ver histórico</button></div>`, achavel('fiado', c.nome));
+}
+// Tudo do cliente: fiado, pagamentos e compras pagas na hora. Mais recente primeiro.
+function tudoDe(c) {
+  const fiado = c.historico.map((h) => ({ ...h, texto: h.tipo === 'recebimento' ? 'Pagamento' : h.tipo === 'antes' ? 'Conta anterior' : itensDe(h.id), como: h.tipo === 'recebimento' ? 'pagou' : 'fiado' }));
+  const naHora = app.E.vendas.filter((v) => v.dados.cid === c.cid && v.dados.forma !== 'fiado').map((v) => ({ id: v.id, quando: v.quando, tipo: 'venda', valor: v.dados.total, pagoNaHora: true, texto: itensDe(v.id), como: FORMAS[v.dados.forma] || v.dados.forma }));
+  return [...fiado, ...naHora].sort((a, b) => b.quando.localeCompare(a.quando));
+}
+const nomeMes = (m) => { const t = new Date(`${m}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
+const dataCheia = (q) => new Date(q).toLocaleDateString('pt-BR');
 
 // ---------- Escolher a data na hora do fiado ----------
 function dia5() {
@@ -63,8 +77,8 @@ function contas() {
   const gastos = new Map();
   for (const m of movs) {
     if (m.sentido !== 'saiu') continue;
-    const chave = m.texto.trim().toLowerCase(), g = gastos.get(chave) || { titulo: m.texto, valor: 0 };
-    g.valor += m.valor; gastos.set(chave, g);
+    const chave = m.texto.trim().toLowerCase(), area = m.area === 'sitio' ? 'sitio' : 'loja', g = gastos.get(area + chave) || { titulo: m.texto, area, valor: 0 };
+    g.valor += m.valor; gastos.set(area + chave, g);
   }
   const receber = [...app.E.clientes.values()].map((c) => ({ c, valor: emAberto(c).filter((x) => !x.vence || x.vence <= ate).reduce((t, x) => t + x.resta, 0) })).filter((x) => x.valor > 0);
   const pagar = [...app.E.aPagar.values()].filter((x) => !x.vence || x.vence <= ate);
@@ -73,14 +87,33 @@ function contas() {
 const linha = (a, b, classe = '') => `<div class="linha"><span>${a}</span><b class="${classe}">${b}</b></div>`;
 
 export const TELAS = {
+  fiado() {
+    const todos = [...app.E.clientes.values()].map((c) => ({ c, lista: abertos(c) }));
+    const atrasado = (x) => x.lista.some((i) => i.vence && diasAte(i.vence) < 0);
+    const proximo = (x) => x.lista.find((i) => i.vence)?.vence || '9';
+    const grupos = [['Atrasados', todos.filter(atrasado)], ['A vencer', todos.filter((x) => x.c.deve > 0 && !atrasado(x))], ['Em dia', todos.filter((x) => x.c.deve <= 0)]];
+    return { titulo: 'Fiado', corpo: `
+      <div class="carta"><span class="apoio">Total a receber</span><span class="grande">${reais(todos.reduce((s, x) => s + Math.max(0, x.c.deve), 0))}</span></div>
+      ${todos.length ? busca('fiado', 'Procurar cliente') + grupos.filter(([, l]) => l.length).map(([nome, l]) => `<section data-grupo><h2 class="titulo-grupo">${nome} (${l.length})</h2>${l.sort((a, b) => proximo(a).localeCompare(proximo(b)) || a.c.nome.localeCompare(b.c.nome, 'pt-BR')).map(cartaoCliente).join('')}</section>`).join('') + nada('fiado')
+        : '<p class="apoio">Os clientes aparecem aqui quando você vende fiado.</p>'}
+      <button class="botao claro" data-a="novoCliente">Novo cliente</button>` };
+  },
   cliente({ id }) {
-    const c = app.E.clientes.get(id), lista = abertos(c);
+    const c = app.E.clientes.get(id), lista = abertos(c), p = pontualidade(c), linhas = tudoDe(c);
+    const soma = (l, f) => l.filter(f).reduce((s, x) => s + x.valor, 0), compra = (x) => x.tipo !== 'recebimento';
+    const meses = new Map();
+    for (const x of linhas) { const k = diaLocal(new Date(x.quando)).slice(0, 7); meses.set(k, [...(meses.get(k) || []), x]); }
     return { titulo: esc(c.nome), corpo: `
-      <div class="carta"><span class="apoio">${c.deve < 0 ? 'Tem de crédito' : 'Deve'}</span><span class="grande">${reais(Math.abs(c.deve))}</span></div>
-      ${lista.length ? `<div class="lista">${lista.map((x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small>levou ${dia(x.quando)} · <b class="${x.vence && diasAte(x.vence) < 0 ? 'negativo' : ''}">${quandoVence(x.vence)}</b></small></span><span class="valor">${reais(x.resta)}</span></button>`).join('')}</div>` : ''}
+      <div class="carta"><span class="apoio">${c.deve < 0 ? 'Tem de crédito' : 'Deve'}</span><span class="grande">${reais(Math.abs(c.deve))}</span>
+        ${linhas.length ? linha('Cliente desde', dataCheia(linhas[linhas.length - 1].quando)) : ''}
+        ${linha('Já comprou', reais(soma(linhas, compra)))}
+        ${linha('Já pagou', reais(soma(linhas, (x) => x.tipo === 'recebimento' || x.pagoNaHora)), 'barato')}
+        ${p.emDia + p.atrasou ? linha('Pagou no prazo', `${p.emDia} de ${p.emDia + p.atrasou}`, p.atrasou > p.emDia ? 'negativo' : '') : ''}</div>
+      ${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}
       <button class="botao" data-a="receber" data-id="${id}">Recebi um pagamento</button>
       <div class="duas"><button class="botao claro" data-a="mandarConta" data-id="${id}">Mandar a conta</button><button class="botao claro" data-a="mudarCliente" data-id="${id}">Mudar dados</button></div>
-      ${c.historico.length ? `<details><summary>Histórico</summary><div class="lista">${[...c.historico].reverse().map((h) => `<button data-a="ver" data-id="${h.id}"><span>${{ venda: 'Levou', antes: 'Já devia', recebimento: 'Pagou' }[h.tipo]}<small>${dia(h.quando)}</small></span><span class="valor">${h.tipo === 'recebimento' ? '− ' : ''}${reais(h.valor)}</span></button>`).join('')}</div></details>` : ''}` };
+      ${meses.size ? '<h2 class="titulo-grupo">Histórico</h2>' : ''}${[...meses].map(([mes, l]) => dobra(`m${id}${mes}`, `<span>${nomeMes(mes)}<small>pagou ${reais(soma(l, (x) => x.tipo === 'recebimento' || x.pagoNaHora))}</small></span><b>${reais(soma(l, compra))}</b>`,
+        `<div class="lista">${l.map((x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small>${dia(x.quando)} · ${x.como}</small></span><span class="valor ${x.tipo === 'recebimento' ? 'barato' : ''}">${reais(x.valor)}</span></button>`).join('')}</div>`)).join('')}` };
   },
   fechamento() {
     const x = contas(), aReceber = x.receber.reduce((s, r) => s + r.valor, 0), aPagar = x.pagar.reduce((s, r) => s + r.valor, 0), sobrou = x.entrou - x.saiu;
@@ -88,8 +121,8 @@ export const TELAS = {
       ${fichas('qualFecho', { este: 'Este', anterior: 'Anterior' }, anterior ? 'anterior' : 'este')}
       <div class="carta"><span class="apoio">${curta(x.de)} a ${curta(x.ate)}</span><span class="grande ${sobrou < 0 ? 'negativo' : ''}">${reais(sobrou)}</span>
         ${linha('Entrou', reais(x.entrou), 'barato')}${linha('Saiu', reais(x.saiu), 'negativo')}</div>
-      ${x.gastos.length ? `<div class="carta"><h2>Despesas</h2>${x.gastos.map((g) => linha(esc(g.titulo), reais(g.valor))).join('')}</div>` : ''}
-      ${anterior ? '' : `<div class="carta"><h2>Falta até ${curta(x.ate)}</h2>${linha('Receber de fiado', reais(aReceber))}${x.receber.map((r) => `<div class="linha apoio"><span>${esc(r.c.nome)}</span><span>${reais(r.valor)}</span></div>`).join('')}${linha('Pagar', reais(aPagar))}${linha('Fecha com', reais(sobrou + aReceber - aPagar), sobrou + aReceber - aPagar < 0 ? 'negativo' : '')}</div>`}
+      ${[['sitio', 'Despesas do sítio'], ['loja', 'Despesas da loja']].map(([area, nome]) => { const l = x.gastos.filter((g) => g.area === area); return l.length ? dobra(`g${area}`, `<span>${nome}</span><b>${reais(l.reduce((s, g) => s + g.valor, 0))}</b>`, `<div class="carta">${l.map((g) => linha(esc(g.titulo), reais(g.valor))).join('')}</div>`) : ''; }).join('')}
+      ${anterior ? '' : `${x.receber.length ? dobra('receber', `<span>Receber até ${curta(x.ate)}</span><b>${reais(aReceber)}</b>`, `<div class="carta">${x.receber.map((r) => linha(esc(r.c.nome), reais(r.valor))).join('')}</div>`) : ''}<div class="carta">${linha('Pagar', reais(aPagar))}${linha('Fecha com', reais(sobrou + aReceber - aPagar), sobrou + aReceber - aPagar < 0 ? 'negativo' : '')}</div>`}
       <button class="botao claro" data-a="diaFechamento">Fecha ${fechaDia() ? `todo dia ${fechaDia()}` : 'no fim do mês'} · mudar</button>
       <button class="botao" data-a="mandarFechamento">Mandar fechamento</button>` };
   },

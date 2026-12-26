@@ -298,6 +298,21 @@ export function emAberto(c) {
   });
 }
 
+// Compras fiado quitadas até o vencimento, e as que passaram da data.
+export function pontualidade(c, hoje = diaLocal()) {
+  const pagamentos = c.historico.filter((h) => h.tipo === 'recebimento').sort((a, b) => a.quando.localeCompare(b.quando));
+  const dia = (h) => diaLocal(new Date(h.quando));
+  let total = 0, pago = 0, n = 0, emDia = 0, atrasou = 0;
+  for (const h of c.historico.filter((x) => x.tipo !== 'recebimento').sort((a, b) => (a.vence || dia(a)).localeCompare(b.vence || dia(b)))) {
+    total += h.valor;
+    while (pago < total && n < pagamentos.length) pago += pagamentos[n++].valor;
+    if (!h.vence) continue;
+    const quitou = pago >= total ? dia(pagamentos[n - 1]) : null;
+    if (quitou && quitou <= h.vence) emDia++; else if (quitou || h.vence < hoje) atrasou++;
+  }
+  return { emDia, atrasou };
+}
+
 // Período que fecha no dia escolhido (0 = último dia do mês), contendo `hoje`.
 export function ciclo(fecha, hoje = diaLocal()) {
   const [a, m] = hoje.split('-').map(Number);
