@@ -51,8 +51,8 @@ function cartaInstalar() {
 
 // ---------- Telas ----------
 function atencao() {
-  const linhas = [];
-  const item = (ic, texto, quando, tela, urgente, id = '') => linhas.push(`<button data-a="ir" data-tela="${tela}" data-id="${id}" class="${urgente ? 'urgente' : ''}">${icone(ic)}<span>${texto}<small>${quando}</small></span></button>`);
+  const linhas = [], urgentes = [];
+  const item = (ic, texto, quando, tela, urgente, id = '') => (urgente ? urgentes : linhas).push(`<button data-a="ir" data-tela="${tela}" data-id="${id}" ${urgente ? 'class="alerta"' : ''}>${icone(ic)}<span>${texto}<small>${quando}</small></span>${urgente ? '<b aria-hidden="true">›</b>' : ''}</button>`);
   for (const t of sitio.carencias()) item('leite', `Não usar o leite: ${esc(t.aids.map((i) => app.E.animais.get(i)?.nome).join(', '))}`, `até ${dataBr(t.carencia)}`, 'lembretes', true);
   for (const l of sitio.lembretesAbertos().filter((x) => diasAte(x.data) <= 7).slice(0, 4)) item('seringa', esc(l.texto), prazo(l.data), 'lembretes', diasAte(l.data) <= 0);
   const acabando = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0));
@@ -62,7 +62,10 @@ function atencao() {
     const contas = [...app.E.aPagar.values()], perto = contas.filter((c) => c.vence && diasAte(c.vence) <= 3).sort((a, b) => a.vence.localeCompare(b.vence));
     item('moeda', perto.length ? `Conta: ${esc(perto[0].texto)}` : 'Contas a pagar', perto.length ? `${reais(perto[0].valor)} · ${prazo(perto[0].vence)}` : reais(contas.reduce((s, c) => s + c.valor, 0)), 'contas', perto.some((c) => diasAte(c.vence) <= 0));
   }
-  return linhas.length ? `<h2 class="titulo-grupo">Precisa de atenção</h2><div class="lista icones">${linhas.slice(0, verAvisos ? 99 : 2).join('')}</div>${linhas.length > 2 && !verAvisos ? `<button class="link" data-a="todosAvisos">Ver mais ${linhas.length - 2}</button>` : ''}` : '<div class="carta"><b>Tudo em dia</b><span class="apoio">Nenhum aviso para hoje.</span></div>';
+  return {
+    urgente: urgentes.length ? `<section class="alertas" aria-label="Alertas urgentes"><h2>Atenção agora (${urgentes.length})</h2>${urgentes.join('')}</section>` : '',
+    lembretes: linhas.length ? `<h2 class="titulo-grupo">Lembretes</h2><div class="lista icones">${linhas.slice(0, verAvisos ? 99 : 2).join('')}</div>${linhas.length > 2 && !verAvisos ? `<button class="link" data-a="todosAvisos">Ver mais ${linhas.length - 2}</button>` : ''}` : '',
+  };
 }
 
 const PERIODOS = { hoje: 'Hoje', semana: '7 dias', mes: 'Este mês', passado: 'Mês passado' };
@@ -90,14 +93,16 @@ const TELAS = {
   },
 
   inicio() {
-    const hoje = resumo(app.E, ...intervalo('hoje'));
+    const hoje = resumo(app.E, ...intervalo('hoje')), avisos = atencao();
     return { titulo: `Olá, ${esc(autor())}`, corpo: `
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
-      ${app.perfil === 'livia' ? saldos() : ''}
+      ${avisos.urgente}
+      <div class="resumo"><button class="vendido" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
+        <button data-a="ir" data-tela="fiado"><span>A receber</span><b>${reais(aReceber())}</b></button>
+        <button data-a="ir" data-tela="contas"><span>A pagar</span><b>${reais(aPagarTotal())}</b></button></div>
       <div class="titulo-grupo"><h2>Meus atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
-      ${atencao()}
-      <div class="hoje"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><span>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}${app.perfil === 'aldo' ? ` · ${reais(aReceber())} a receber` : ''}</span></div>
+      ${avisos.lembretes}
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
@@ -385,6 +390,7 @@ function desenharCarrinho(mostra) {
       <button class="nome" data-a="mudarItem" data-id="${i.pid}">${esc(p.nome)}<small>${quantia(i.qtd, p.un)} × ${reais(i.preco)}</small></button>
       <button class="redondo" data-a="menos" data-id="${i.pid}" aria-label="Tirar ${esc(p.nome)}">−</button>
       ${p.un === 'kg' ? '' : `<button class="redondo" data-a="mais" data-id="${i.pid}" aria-label="Mais ${esc(p.nome)}">+</button>`}</div>`; }).join('')}</div>
+    ${sitio.carencias().length && itens.some((i) => categoria(app.E.produtos.get(i.pid)) === 'leite') ? `<p class="erro-caixa carta"><b>Cuidado: tem leite que não pode usar.</b> ${sitio.avisoCarencia()}</p>` : ''}
     ${itens.some((i) => i.qtd > app.E.produtos.get(i.pid).estoque) ? '<p class="negativo apoio">Tem item acima do estoque. Dá para vender, depois confira.</p>' : ''}
     <div class="total"><button class="limpar" data-a="limpar">Limpar</button><button class="limpar" data-a="diaDaVenda">${outroDia ? `Dia ${dataBr(outroDia).slice(0, 5)}` : 'Hoje'}</button><span>Total</span><strong>${reais(totalCarrinho())}</strong></div>
     <div class="pagar"><button class="botao" data-a="pagar" data-forma="dinheiro">Dinheiro</button><button class="botao" data-a="pagar" data-forma="pix">Pix</button>

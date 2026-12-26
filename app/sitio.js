@@ -10,6 +10,7 @@ const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito).sort((a, b) => a.data.localeCompare(b.data));
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0);
 
+export const avisoCarencia = () => carencias().map((t) => `${esc(nomes(t.aids))}: até ${dataBr(t.carencia)}`).join(' · ');
 export const abas = (atual, lista) => `<div class="abas">${Object.entries(lista).map(([k, t]) => `<button data-a="trocar" data-tela="${k}" class="${k === atual ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
 
 export function cartaLembrete(l) {
@@ -143,6 +144,7 @@ export const ACOES = {
     const leites = tipo === 'queijo' ? daCategoria('leite') : [];
     const p0 = lista[0], rotulo = tipo === 'ovo' ? 'Quantos ovos' : tipo === 'leite' ? 'Quantos litros' : `Quanto fez (${lista.length > 1 ? 'un ou kg' : p0.un})`;
     folha(`<h2>${PRODUCOES[tipo].titulo}</h2>
+      ${tipo === 'leite' && carencias().length ? `<p class="erro-caixa carta"><b>Não misture o leite.</b> ${avisoCarencia()}</p>` : ''}
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
       ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
