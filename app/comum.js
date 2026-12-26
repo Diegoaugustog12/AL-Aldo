@@ -38,7 +38,7 @@ const DESENHOS = {
 export const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[nome] || DESENHOS.outro}</svg>`;
 
 // ---------- Campos ----------
-export const fichas = (nome, opcoes, valor) => `<div class="fichas">${Object.entries(opcoes).map(([k, t]) =>
+export const fichas = (nome, opcoes, valor) => `<div class="fichas">${(Array.isArray(opcoes) ? opcoes : Object.entries(opcoes)).map(([k, t]) =>
   `<label><input type="radio" name="${nome}" value="${esc(k)}" ${k === valor ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 export const grupo = (titulo, html) => `<fieldset><legend>${titulo}</legend>${html}</fieldset>`;
 export const campo = (rotulo, nome, extra = '', dica = '') => `<label class="campo">${rotulo}${dica ? `<small>${dica}</small>` : ''}<input name="${nome}" autocomplete="off" ${extra}></label>`;

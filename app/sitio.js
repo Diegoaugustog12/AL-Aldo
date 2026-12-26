@@ -11,7 +11,6 @@ export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) =
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0);
 
 export const abas = (atual, lista) => `<div class="abas">${Object.entries(lista).map(([k, t]) => `<button data-a="trocar" data-tela="${k}" class="${k === atual ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
-const abasSitio = (a) => abas(a, { lembretes: 'Avisos', producao: 'Produção', animais: 'Animais', vacinas: 'Vacinas' });
 
 export function cartaLembrete(l) {
   const n = diasAte(l.data);
@@ -37,19 +36,19 @@ export const TELAS = {
       const t = soma.get(x.pid) || { hoje: 0, semana: 0 };
       t.semana += x.qtd; if (d === hoje) t.hoje += x.qtd; soma.set(x.pid, t);
     }
-    return { titulo: 'Sítio', corpo: `${abasSitio('producao')}
-      ${Object.entries(PRODUCOES).map(([k, v]) => `<button class="botao" data-a="produzir" data-id="${k}">${v.titulo}</button>`).join('')}
+    return { titulo: 'Produção', corpo: `
       ${soma.size ? `<div class="carta"><div class="linha apoio"><span>Produção</span><span>Hoje · 7 dias</span></div>${[...soma].map(([pid, t]) => { const p = app.E.produtos.get(pid);
         return p ? `<div class="linha"><span>${esc(p.nome)}</span><b>${quantia(t.hoje, p.un)} · ${quantia(t.semana, p.un)}</b></div>` : ''; }).join('')}</div>` : '<p class="apoio">O que você anotar aqui entra sozinho no estoque da loja.</p>'}` };
   },
 
   lembretes() {
     const lista = lembretesAbertos(), presos = carencias();
-    return { titulo: 'Sítio', corpo: `${abasSitio('lembretes')}
+    return { titulo: 'Avisos', corpo: `
       ${presos.map((t) => `<div class="carta urgente"><b>Não usar o leite até ${dataBr(t.carencia)}</b><span>${esc(nomes(t.aids))} · ${esc(t.remedio)}</span></div>`).join('')}
       ${lista.length ? lista.map(cartaLembrete).join('') : '<p class="apoio">Nenhum lembrete. Eles aparecem quando você marca para repetir uma vacina.</p>'}
       <button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
-      <button class="botao claro" data-a="novoLembrete">Novo lembrete</button>` };
+      <button class="botao claro" data-a="novoLembrete">Novo lembrete</button>
+      <button class="botao claro" data-a="ir" data-tela="vacinas">Histórico de vacinas</button>` };
   },
 
   animais() {
@@ -58,7 +57,7 @@ export const TELAS = {
       <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" ${achavel('animais', a.nome, a.especie)}>
         <span>${esc(a.nome)}<small>${ESPECIES[a.especie] || ''}${a.lote ? ' · grupo' : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
       : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
-    return { titulo: 'Sítio', corpo: `${abasSitio('animais')}<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}` };
+    return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}` };
   },
 
   animal({ id }) {
@@ -68,11 +67,11 @@ export const TELAS = {
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
       <div class="carta"><span class="apoio">${ESPECIES[a.especie] || ''}${a.sexo ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
-        <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? `Saiu (${a.saiu})` : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
+        <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? (a.saiu === 'morreu' ? 'Morreu' : 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
       ${preso.map((t) => `<div class="carta urgente"><b>Não usar o leite até ${dataBr(t.carencia)}</b></div>`).join('')}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
-      <button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
+      ${a.saiu ? '' : `<button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>`}
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
         <button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="vendeu">Vendi</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div>`}
@@ -95,7 +94,7 @@ export const TELAS = {
 
   vacinas() {
     const lista = app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id)).sort((a, b) => b.data.localeCompare(a.data));
-    return { titulo: 'Sítio', corpo: `${abasSitio('vacinas')}<button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
+    return { titulo: 'Vacinas e remédios', corpo: `<button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
       ${lista.length ? `${busca('vacinas', 'Procurar remédio ou animal')}<div class="lista">${lista.map((t) => `<button data-a="ver" data-id="${t.id}" ${achavel('vacinas', `${t.remedio} ${nomes(t.aids)}`)}>
         <span>${esc(t.remedio)}<small>${dataBr(t.data)} · ${esc(nomes(t.aids))}</small></span></button>`).join('')}</div>${nada('vacinas')}` : '<p class="apoio">Nada anotado ainda.</p>'}` };
   },
@@ -108,7 +107,7 @@ export const TELAS = {
       <fieldset><legend>Em quem (pode marcar vários)</legend>${busca('emquem', 'Procurar animal')}<div class="fichas">${lista.map((a) =>
         `<label ${achavel('emquem', a.nome)}><input type="checkbox" name="aid" value="${a.aid}" ${a.aid === id ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div></fieldset>
       ${campo('Dia', 'data', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
-      ${grupo('Precisa repetir?', fichas('repetir', { '': 'Não', 15: '15 dias', 21: '21 dias', 30: '30 dias', 180: '6 meses', 365: '1 ano', outra: 'Outra data' }, ''))}
+      ${grupo('Precisa repetir?', fichas('repetir', [['', 'Não'], ['15', '15 dias'], ['21', '21 dias'], ['30', '30 dias'], ['180', '6 meses'], ['365', '1 ano'], ['outra', 'Outra data']], ''))}
       <div data-so="outra" hidden>${campo('Repetir no dia', 'quando', 'type="date"')}</div>
       ${campo('Não usar o leite até', 'carencia', 'type="date"', 'Só se a bula mandar. Deixe vazio se não precisar.')}
       <button class="botao">Salvar</button></form>` };

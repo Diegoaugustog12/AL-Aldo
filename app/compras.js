@@ -5,7 +5,7 @@ import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, bus
 import { abas } from './sitio.js';
 
 export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
-function textoSobra(i) {
+export function textoSobra(i) {
   const x = sobra(i);
   if (!x) return '';
   return `Em casa: ${quantia(x.qtd, i.un)}${x.dias == null ? '' : ` · dá ${x.dias} ${x.dias === 1 ? 'dia' : 'dias'}`}`;
@@ -14,7 +14,7 @@ const CHAVE = 'sitio-lista';
 let lista = new Map();
 if (!app.previa) try { lista = new Map(JSON.parse(localStorage.getItem(CHAVE) || '[]')); } catch { /* sem guardar */ }
 const guardar = () => { if (!app.previa) try { localStorage.setItem(CHAVE, JSON.stringify([...lista])); } catch { /* sem guardar */ } };
-const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Lojas' });
+const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Fornecedores' });
 const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const porUnidade = (p, un) => `${dinheiro((p.preco * 1000) / p.tam)}/${un}`;
@@ -42,7 +42,7 @@ const textoPedido = (xs) => `Olá! Aqui é ${autor()}, do sítio. Quero pedir:\n
 export const TELAS = {
   lista() {
     const todos = itens(), { escolhidos, porLoja, semPreco, unica } = planejar();
-    if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre uma loja e o que você compra nela, com o preço.', 'Anotar um preço', 'preco')}` };
+    if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre um fornecedor e o que você compra nela, com o preço.', 'Anotar um preço', 'preco')}` };
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
     return { titulo: 'Compras', corpo: `${abasCompras('lista')}
       <h2>O que precisa comprar?</h2>${busca('lista', 'Procurar item')}
@@ -67,26 +67,26 @@ export const TELAS = {
 
   preco({ id }) {
     const i = app.E.itens.get(id);
-    if (!lojas().length) return { titulo: 'Anotar preço', corpo: vazio('loja', 'Cadastre primeiro a loja, com o WhatsApp.', 'Cadastrar loja', 'novaLoja') };
+    if (!lojas().length) return { titulo: 'Anotar preço', corpo: vazio('loja', 'Cadastre primeiro o fornecedor, com o WhatsApp.', 'Cadastrar fornecedor', 'novaLoja') };
     return { titulo: 'Anotar preço', formulario: true, corpo: `<form data-f="preco">
       ${campo('O que é', 'nome', `required maxlength="40" list="nomes-itens" value="${esc(i?.nome)}" placeholder="Ex.: Ração de galinha, Coalho"`)}
       <datalist id="nomes-itens">${itens().map((x) => `<option value="${esc(x.nome)}">`).join('')}</datalist>
       ${grupo('Mede em', fichas('un', { kg: 'quilo', L: 'litro', un: 'unidade' }, i?.un || ''))}
-      ${grupo('Em qual loja', fichas('fid', Object.fromEntries(lojas().map((l) => [l.fid, l.nome])), lojas().length === 1 ? lojas()[0].fid : ''))}
+      ${grupo('Em qual fornecedor', fichas('fid', Object.fromEntries(lojas().map((l) => [l.fid, l.nome])), lojas().length === 1 ? lojas()[0].fid : ''))}
       ${campo('Tamanho da embalagem', 'tam', 'inputmode="decimal" required placeholder="25"', 'Saco de 25 kg é 25. Frasco de meio litro é 0,5.')}
       ${campo('Preço da embalagem (R$)', 'preco', `${num} required`)}
       <button class="botao">Salvar</button></form>` };
   },
 
   fornecedores() {
-    return { titulo: 'Compras', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar loja</button>
-      ${lojas().length ? `${busca('lojas', 'Procurar loja')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhuma loja ainda.</p>'}` };
+    return { titulo: 'Compras', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar fornecedor</button>
+      ${lojas().length ? `${busca('lojas', 'Procurar fornecedor')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhum fornecedor ainda.</p>'}` };
   },
 
   novaLoja({ id }) {
     const l = app.E.lojas.get(id) || {};
-    return { titulo: id ? 'Mudar loja' : 'Nova loja', formulario: true, corpo: `<form data-f="loja">
-      ${campo('Nome da loja', 'nome', `required maxlength="40" value="${esc(l.nome)}"`)}
+    return { titulo: id ? 'Mudar fornecedor' : 'Novo fornecedor', formulario: true, corpo: `<form data-f="loja">
+      ${campo('Nome do fornecedor', 'nome', `required maxlength="40" value="${esc(l.nome)}"`)}
       ${campo('WhatsApp com DDD', 'tel', `type="tel" required maxlength="20" value="${esc(l.tel)}" placeholder="(24) 99999-9999"`)}
       <button class="botao">Salvar</button></form>` };
   },
@@ -123,15 +123,15 @@ export const ACOES = {
   comprado() {
     const { porLoja } = planejar();
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
-    folha(`<h2>Quanto pagou?</h2>${campo('Valor total (R$)', 'valor', `${num} required value="${total ? emTexto(total, 100, 2) : ''}"`)}${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Lançar despesa do sítio</button>`, async (f) => {
+    folha(`<h2>Quanto pagou?</h2>${campo('Valor total (R$)', 'valor', `${num} required value="${total ? emTexto(total, 100, 2) : ''}"`)}${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}${grupo('Foi para', fichas('area', { sitio: 'O sítio', loja: 'A loja' }, 'sitio'))}<button class="botao">Lançar despesa</button>`, async (f) => {
       const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
       const descricao = `Compra: ${[...planejar().porLoja.values()].flat().map((x) => x.item.nome).join(', ')}`.slice(0, 120);
-      const forma = f.elements.forma.value;
+      const forma = f.elements.forma.value, area = f.elements.area.value;
       const { escolhidos, porLoja, semPreco } = planejar(), antes = [...lista];
       // O que tem estoque acompanhado já soma o que chegou.
       const chegou = [...porLoja.values()].flat().filter((x) => x.item.tem != null).map((x) => ({ iid: x.item.iid, qtd: x.pacotes * x.tam }));
       fechar();
-      const feita = await lancar('despesa', { descricao, valor, forma, area: 'sitio', ...(chegou.length && { chegou }) });
+      const feita = await lancar('despesa', { descricao, valor, forma, area, ...(chegou.length && { chegou }) });
       if (!feita) return;
       // Item sem preço não entrou na conta, então continua na lista.
       lista = new Map(porLoja.size ? antes.filter(([iid]) => semPreco.some((x) => x.item.iid === iid)) : []);
@@ -155,7 +155,7 @@ export const FORMULARIOS = {
   async preco(f) {
     const nome = f.elements.nome.value.trim(), fid = f.elements.fid.value;
     if (!nome) return;
-    if (!fid) return torrada('Escolha a loja.');
+    if (!fid) return torrada('Escolha o fornecedor.');
     const tam = precisaNumero(f, 'tam', 'peso'); if (tam == null) return;
     const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
     const antigo = itens().find((x) => simples(x.nome) === simples(nome));
@@ -171,7 +171,7 @@ export const FORMULARIOS = {
     const nome = f.elements.nome.value.trim(), tel = f.elements.tel.value.trim();
     if (!nome) return;
     if (tel.replace(/\D/g, '').length < 10) return torrada('Coloque o DDD no WhatsApp.');
-    if (lojas().some((l) => l.fid !== id && simples(l.nome) === simples(nome))) return torrada('Já existe uma loja com esse nome.');
-    if (await lancar('loja', { fid: id || banco.novoId(), nome, tel }, 'Loja salva')) app.concluir();
+    if (lojas().some((l) => l.fid !== id && simples(l.nome) === simples(nome))) return torrada('Já existe um fornecedor com esse nome.');
+    if (await lancar('loja', { fid: id || banco.novoId(), nome, tel }, 'Fornecedor salvo')) app.concluir();
   },
 };

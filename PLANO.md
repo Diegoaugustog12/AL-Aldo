@@ -42,3 +42,13 @@ Um sistema só, com dois ícones: **Aldo** (Android) e **Lívia** (iPhone). Mesm
 - Teste nos celulares reais (Android e iPhone): instalar, offline, WhatsApp, calendário, foto.
 - Maquininhas e banco (etapa 4) e nota fiscal (etapa 5, falar com o contador).
 - Aviso com o app fechado, além do calendário do celular.
+
+## Fluxo do app (26/12)
+
+Barra: Início · Loja · Vender · Sítio · Anotações
+
+- **Início:** (Lívia: a receber e a pagar) → meus atalhos (até 6, por celular) → avisos → vendido hoje.
+  - Aldo, padrão: leite, ovos, queijo, remédio, receber fiado, gasto.
+  - Lívia, padrão: queijo, receber fiado, gasto, extrato.
+- **Loja:** Dinheiro (extrato, lucro, fiado, contas, despesa) · Produtos (estoque, chegada, cadastro) · Cadastros e compras.
+- **Sítio:** Produção (leite, ovos, queijo) · Animais e saúde · Ração, remédio e gastos.
