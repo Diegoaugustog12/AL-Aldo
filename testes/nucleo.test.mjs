@@ -160,3 +160,13 @@ test('venda no Pix com nome do cliente não vira dívida', () => {
   assert.equal(e.clientes.get('j').deve, 0);
   assert.equal(resumo(e, ...tudo).entrou, 7000);
 });
+
+test('porco vendido pela loja sai do sítio, fica fora do lucro da loja e volta se cancelar', () => {
+  const porco = l('animal', { aid: 'p', nome: 'Porcos', especie: 'porco', lote: true, qtd: 5 });
+  const v = l('venda', { itens: [{ pid: 'p', qtd: 2000, preco: 40000, animal: true }], total: 80000, forma: 'pix' });
+  const e = calcular([porco, v]);
+  assert.equal(e.animais.get('p').qtd, 3);
+  const r = resumo(e, ...tudo);
+  assert.deepEqual([r.vendeu, r.vendeuAnimais, r.lucro, r.entrou, r.ranking.length], [80000, 80000, 0, 80000, 0]);
+  assert.equal(calcular([porco, v, l('anula', { alvo: v.id })]).animais.get('p').qtd, 5);
+});

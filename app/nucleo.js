@@ -77,6 +77,10 @@ export function calcular(lancamentos) {
         break;
       case 'venda': {
         const itens = d.itens.map((i) => {
+          if (i.animal) { // Animal vendido pela loja sai do sítio na mesma venda.
+            const a = animais.get(i.pid);
+            if (a && (a.lote || !a.saiu)) { a.qtd -= i.qtd / 1000; if (!a.lote && a.qtd <= 0) a.saiu = 'vendeu'; }
+          }
           const prod = produtos.get(i.pid);
           if (prod && !jaContado(l, i.pid)) prod.estoque -= i.qtd;
           return { ...i, custo: prod ? prod.custo : null };
@@ -223,7 +227,7 @@ function acharParecidos(lista, distintas) {
 
 export function resumo(estado, desde, ate) {
   const dentro = (q) => { const t = Date.parse(q); return t >= desde && t < ate; };
-  const r = { vendeu: 0, custo: 0, perdas: 0, despesasLoja: 0, despesasSitio: 0, entrou: 0, saiu: 0,
+  const r = { vendeuAnimais: 0, vendeu: 0, custo: 0, perdas: 0, despesasLoja: 0, despesasSitio: 0, entrou: 0, saiu: 0,
     formas: {}, semCusto: new Set(), ranking: [], numVendas: 0 };
   const rank = new Map();
   for (const v of estado.vendas) {
@@ -232,6 +236,7 @@ export function resumo(estado, desde, ate) {
     r.vendeu += v.dados.total;
     for (const i of v.itens) {
       const valor = valorItem(i.preco, i.qtd);
+      if (i.animal) { r.vendeuAnimais += valor; continue; } // não entra no lucro da loja
       const x = rank.get(i.pid) || { pid: i.pid, qtd: 0, valor: 0, custo: 0, custoCompleto: true };
       x.qtd += i.qtd; x.valor += valor;
       if (i.custo == null) { r.semCusto.add(i.pid); x.custoCompleto = false; }
@@ -251,8 +256,8 @@ export function resumo(estado, desde, ate) {
     }
   }
   r.custo = Math.round(r.custo); r.perdas = Math.round(r.perdas);
-  r.lucro = r.vendeu - r.custo - r.perdas - r.despesasLoja;
-  r.margem = r.vendeu ? r.lucro / r.vendeu : null;
+  r.lucro = r.vendeu - r.vendeuAnimais - r.custo - r.perdas - r.despesasLoja;
+  r.margem = r.vendeu > r.vendeuAnimais ? r.lucro / (r.vendeu - r.vendeuAnimais) : null;
   r.ranking = [...rank.values()].sort((a, b) => b.valor - a.valor);
   return r;
 }

@@ -235,3 +235,4 @@ main > section { display: grid; gap: 8px; min-width: 0; }
 .quem { display: flex; align-items: center; gap: 8px; background: none; border: 1px dashed var(--borda); border-radius: 10px; min-height: 44px; padding: 4px 12px; width: 100%; margin-bottom: 8px; font-size: 16px; }
 .lista .posicao { font: 700 20px Georgia, serif; min-width: 34px; color: var(--pasto); }
 main.com-carrinho { padding-bottom: 460px; }
+.ligacao { background: none; border: 0; padding: 6px 0; min-height: 48px; width: 100%; align-items: center; }

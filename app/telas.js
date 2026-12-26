@@ -14,6 +14,10 @@ let pilha = [{ tela: 'inicio' }], carrinho = new Map(), periodo = 'hoje', period
 const aqui = () => pilha[pilha.length - 1];
 
 // ---------- Peças ----------
+// O que se vende pode ser um produto do estoque ou um animal do sítio.
+const coisa = (id) => app.E.produtos.get(id) || bicho(app.E.animais.get(id));
+const bicho = (a) => a && { pid: a.aid, nome: a.nome, un: 'un', cat: 'outro', estoque: a.qtd * 1000, animal: true };
+const aVenda = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && a.qtd > 0 && !a.saiu).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const figura = (p) => fotoOk(p.foto) ? `<div class="figura"><img src="${p.foto}" alt=""></div>` : `<div class="figura cat-${categoria(p)}">${icone(categoria(p))}</div>`;
 const nomeForma = (forma, maquina) => forma === 'cartao' && MAQUINAS[maquina] ? `Cartão ${MAQUINAS[maquina]}` : FORMAS[forma];
 const todosProdutos = () => [...app.E.produtos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -166,9 +170,10 @@ const TELAS = {
         <span class="preco">${reais(p.preco)} / ${p.un}</span><span class="${p.estoque <= 0 ? 'baixo' : ''}">Tem ${quantia(p.estoque, p.un)}</span>
         ${no ? `<span class="conta">${quantia(no.qtd, '').trim()}</span>` : ''}</button>`;
     };
-    if (!lista.length) return { titulo: 'Vender', corpo: vazio('queijo', 'Cadastre o primeiro produto para começar a vender.', 'Cadastrar produto', 'produto') };
+    const bichos = aVenda();
+    if (!lista.length && !bichos.length) return { titulo: 'Vender', corpo: vazio('queijo', 'Cadastre o primeiro produto para começar a vender.', 'Cadastrar produto', 'produto') };
     const u = ultimaVenda && !carrinho.size && !app.E.anulados.has(ultimaVenda) && banco.lancamentos.get(ultimaVenda);
-    return { titulo: 'Vender', carrinho: true, corpo: `${u ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.dados.total)}</b></div><button class="botao claro" data-a="comprovante" data-id="${u.id}">Mandar comprovante</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}</div>${cats.map(([k, nome]) => `<section data-grupo><h2 class="titulo-grupo">${nome}</h2><div class="produtos">${lista.filter((p) => categoria(p) === k).map(cartao).join('')}</div></section>`).join('')}${nada('vender')}` };
+    return { titulo: 'Vender', carrinho: true, corpo: `${u ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.dados.total)}</b></div><button class="botao claro" data-a="comprovante" data-id="${u.id}">Mandar comprovante</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}${bichos.length ? aba('animal', 'Animais', 'sitio') : ''}</div>${cats.map(([k, nome]) => `<section data-grupo><h2 class="titulo-grupo">${nome}</h2><div class="produtos">${lista.filter((p) => categoria(p) === k).map(cartao).join('')}</div></section>`).join('')}${bichos.length ? `<section data-grupo><h2 class="titulo-grupo">Animais do sítio</h2><div class="lista">${bichos.map((a) => `<button data-a="venderAnimal" data-id="${a.aid}" ${achavel('vender', a.nome, 'animal')} class="${carrinho.has(a.aid) ? 'marcado' : ''}"><span>${esc(a.nome)}</span><span class="valor">${a.lote ? `tem ${a.qtd}` : '+'}</span></button>`).join('')}</div></section>` : ''}${nada('vender')}` };
   },
 
   estoque() {
@@ -192,6 +197,7 @@ const TELAS = {
         <div class="linha"><span>Vende por</span><b>${reais(p.preco)} / ${p.un}</b></div>
         <div class="linha"><span>Custa</span><b>${p.custo == null ? 'não informado' : `${reais(p.custo)} / ${p.un}`}</b></div>
         ${p.custo == null ? '' : `<div class="linha"><span>Ganha</span><b>${reais(p.preco - p.custo)} / ${p.un}</b></div>`}</div>
+      ${p.origem === 'sitio' ? caminho(p) : ''}
       <button class="botao" data-a="ir" data-tela="entrada" data-id="${id}">Chegou mais</button>
       <button class="botao claro" data-a="usei" data-id="${id}">Usei em casa</button>
       <div class="duas"><button class="botao claro" data-a="contar" data-id="${id}">Contei agora</button><button class="botao claro" data-a="perdeu" data-id="${id}">Estragou</button></div>
@@ -255,7 +261,7 @@ const TELAS = {
       ${fichas('periodoLucro', PERIODOS, periodoLucro)}
       <div class="carta"><h2>Lucro da loja</h2><span class="grande ${r.lucro < 0 ? 'negativo' : ''}">${reais(r.lucro)}</span>
         ${r.margem == null ? '' : `<span class="apoio">De cada R$ 100 vendidos, sobram ${reais(Math.round(r.margem * 10000))}</span>`}
-        <div class="linha"><span>Vendeu (com fiado)</span><span>${reais(r.vendeu)}</span></div>
+        <div class="linha"><span>Vendeu (com fiado)</span><span>${reais(r.vendeu - r.vendeuAnimais)}</span></div>
         <div class="linha"><span>Custo dos produtos</span><span>− ${reais(r.custo)}</span></div>
         ${r.perdas ? `<div class="linha"><span>Estragou</span><span>− ${reais(r.perdas)}</span></div>` : ''}
         <div class="linha"><span>Despesas da loja</span><span>${r.despesasLoja ? '− ' : ''}${reais(r.despesasLoja)}</span></div>
@@ -264,7 +270,7 @@ const TELAS = {
         <div class="linha"><b>Entrou</b><b>${reais(r.entrou)}</b></div>
         ${formas.map(([k, v]) => `<div class="linha apoio"><span>${nomeForma(...k.split(':'))}</span><span>${reais(v)}</span></div>`).join('')}
         <div class="linha"><b>Saiu</b><b>${reais(r.saiu)}</b></div>
-        ${r.animais ? `<div class="linha apoio"><span>Venda de animais</span><span>${reais(r.animais)}</span></div>` : ''}
+        ${r.animais || r.vendeuAnimais ? `<div class="linha apoio"><span>Venda de animais (fora do lucro da loja)</span><span>${reais((r.animais || 0) + r.vendeuAnimais)}</span></div>` : ''}
         ${r.despesasSitio ? `<div class="linha apoio"><span>Despesas do sítio</span><span>${reais(r.despesasSitio)}</span></div>` : ''}</div>
       ${r.ranking.length ? `<div class="carta"><h2>O que mais vende</h2>${r.ranking.slice(0, 8).map((x) => { const p = app.E.produtos.get(x.pid); return `<div>
         <div class="linha"><span>${esc(p?.nome || 'Produto')}</span><b>${reais(x.valor)}</b></div>
@@ -321,10 +327,24 @@ const TELAS = {
   },
 };
 
+// Do sítio até a venda, no mês.
+function caminho(p) {
+  const [de, ate] = intervalo('mes'), no = (q) => { const t = Date.parse(q); return t >= de && t < ate; };
+  const soma = (lista) => lista.reduce((s, x) => s + x, 0);
+  const passos = [
+    ['Veio do sítio', soma(app.E.producoes.filter((x) => x.pid === p.pid && no(x.quando)).map((x) => x.qtd))],
+    ['Virou queijo ou derivado', soma(app.E.producoes.filter((x) => x.usoPid === p.pid && no(x.quando)).map((x) => x.usoQtd || 0))],
+    ['Usado em casa', soma(app.E.historico.filter((l) => l.tipo === 'ajuste' && l.dados.pid === p.pid && l.dados.motivo === 'casa' && !app.E.anulados.has(l.id) && no(quandoFoi(l))).map((l) => -l.dados.delta))],
+    ['Estragou', soma(app.E.perdas.filter((x) => x.pid === p.pid && no(x.quando)).map((x) => x.qtd))],
+    ['Vendido', soma(app.E.vendas.filter((v) => no(v.quando)).flatMap((v) => v.itens).filter((i) => i.pid === p.pid).map((i) => i.qtd))],
+  ];
+  return `<div class="carta"><h2>Caminho neste mês</h2>${passos.map(([n, q]) => `<div class="linha"><span>${n}</span><b>${quantia(q, p.un)}</b></div>`).join('')}</div>`;
+}
+
 const situacaoCliente = (c) => c.deve > 0 ? reais(c.deve) : c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia';
 const ultimoFornecedor = (pid) => [...app.E.historico].reverse().find((l) => l.tipo === 'entrada' && l.dados.pid === pid && l.dados.fornecedor)?.dados.fornecedor || '';
 const nomeCliente = (cid) => app.E.clientes.get(cid)?.nome || 'cliente';
-const textoItens = (d) => d.itens.map((i) => `${quantia(i.qtd, app.E.produtos.get(i.pid)?.un || '')} ${app.E.produtos.get(i.pid)?.nome || 'produto'}`).join(', ');
+const textoItens = (d) => d.itens.map((i) => `${quantia(i.qtd, coisa(i.pid)?.un || '')} ${coisa(i.pid)?.nome || 'produto'}`).join(', ');
 
 function cartaParecido({ antes, depois }) {
   if (depois.tipo === 'animal_mov') return `<div class="carta aviso"><h2>É o mesmo lançamento?</h2>
@@ -347,7 +367,7 @@ function descrever(l) {
     case 'produto': return [`Produto: ${d.nome || p?.nome}${d.ativo === false ? ' (parou de vender)' : ''}`, d.preco != null ? reais(d.preco) : ''];
     case 'cliente': return [`Cliente: ${d.nome}`, d.deveAntes ? reais(d.deveAntes) : ''];
     case 'animal': return [`Animal: ${d.nome}`, ''];
-    case 'animal_mov': return [`${{ nasceu: 'Nasceu', comprou: 'Comprei', vendeu: 'Vendi', morreu: 'Morreu' }[d.motivo]}: ${app.E.animais.get(d.aid)?.nome || 'animal'}`, d.valor ? reais(d.valor) : String(Math.abs(d.delta))];
+    case 'animal_mov': return [`${{ nasceu: 'Nasceu', comprou: 'Comprei', vendeu: 'Vendi', morreu: 'Morreu', abateu: 'Virou carne' }[d.motivo]}: ${app.E.animais.get(d.aid)?.nome || 'animal'}`, d.valor ? reais(d.valor) : String(Math.abs(d.delta))];
     case 'tratamento': return [`Vacina ou remédio: ${d.remedio}`, ''];
     case 'lembrete': return [`Lembrete ${d.feito ? 'feito' : d.texto ? `criado: ${d.texto}` : 'adiado'}`, ''];
     case 'custos': return ['Conta do leite e queijo', ''];
@@ -405,12 +425,12 @@ function desenharCarrinho(mostra) {
   c.hidden = !mostra || !carrinho.size;
   if (c.hidden) { c.innerHTML = ''; return; }
   const itens = [...carrinho.values()];
-  c.innerHTML = `<div><div class="itens">${itens.map((i) => { const p = app.E.produtos.get(i.pid); return `<div class="item">
+  c.innerHTML = `<div><div class="itens">${itens.map((i) => { const p = coisa(i.pid); return `<div class="item">
       <button class="nome" data-a="mudarItem" data-id="${i.pid}">${esc(p.nome)}<small>${quantia(i.qtd, p.un)} × ${reais(i.preco)}</small></button>
       <button class="redondo" data-a="menos" data-id="${i.pid}" aria-label="Tirar ${esc(p.nome)}">−</button>
       ${p.un === 'kg' ? '' : `<button class="redondo" data-a="mais" data-id="${i.pid}" aria-label="Mais ${esc(p.nome)}">+</button>`}</div>`; }).join('')}</div>
-    ${sitio.carencias().length && itens.some((i) => categoria(app.E.produtos.get(i.pid)) === 'leite') ? `<p class="erro-caixa carta"><b>Cuidado: tem leite que não pode usar.</b> ${sitio.avisoCarencia()}</p>` : ''}
-    ${itens.some((i) => i.qtd > app.E.produtos.get(i.pid).estoque) ? '<p class="negativo apoio">Tem item acima do estoque. Dá para vender, depois confira.</p>' : ''}
+    ${sitio.carencias().length && itens.some((i) => categoria(coisa(i.pid)) === 'leite') ? `<p class="erro-caixa carta"><b>Cuidado: tem leite que não pode usar.</b> ${sitio.avisoCarencia()}</p>` : ''}
+    ${itens.some((i) => i.qtd > coisa(i.pid).estoque) ? '<p class="negativo apoio">Tem item acima do estoque. Dá para vender, depois confira.</p>' : ''}
     <div class="total"><button class="limpar" data-a="limpar">Limpar</button><button class="limpar" data-a="diaDaVenda">${outroDia ? `Dia ${dataBr(outroDia).slice(0, 5)}` : 'Hoje'}</button><span>Total</span><strong>${reais(totalCarrinho())}</strong></div>
     <button class="quem" data-a="quemComprou">${icone('caderno')}<span>${clienteDaVenda ? esc(nomeCliente(clienteDaVenda)) : 'Cliente (se quiser)'}</span></button>
     <div class="pagar"><button class="botao" data-a="pagar" data-forma="dinheiro">Dinheiro</button><button class="botao" data-a="pagar" data-forma="pix">Pix</button>
@@ -468,6 +488,18 @@ const ACOES = {
   todosAvisos() { verAvisos = true; desenhar(); },
   verMais() { quantos += 150; desenhar(); },
   limpar() { carrinho = new Map(); outroDia = ''; desenhar(); },
+  venderAnimal(b) {
+    const a = app.E.animais.get(b.dataset.id), no = carrinho.get(a.aid);
+    folha(`<h2>Vender ${esc(a.nome)}</h2>${a.lote ? campo(`Quantos (tem ${a.qtd})`, 'qtd', `inputmode="numeric" required value="${no ? no.qtd / 1000 : 1}"`) : ''}
+      ${campo(a.lote ? 'Preço de cada um (R$)' : 'Preço (R$)', 'preco', `${num} required value="${no ? emTexto(no.preco, 100, 2) : ''}"`)}<button class="botao">Pôr na venda</button>${no ? `<button type="button" class="botao perigo" data-a="tirarAnimal" data-id="${a.aid}">Tirar da venda</button>` : ''}`, (f) => {
+      let qtd = 1000;
+      if (a.lote) { qtd = precisaNumero(f, 'qtd', 'inteiro'); if (qtd == null) return; if (qtd > a.qtd * 1000) return torrada(`Só tem ${a.qtd}.`); }
+      const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
+      carrinho.set(a.aid, { pid: a.aid, qtd, preco, animal: true }); fechar();
+      if (aqui().tela === 'vender') desenhar(); else ir('vender');
+    });
+  },
+  tirarAnimal(b) { carrinho.delete(b.dataset.id); fechar(); desenhar(); },
   quemComprou() {
     folha(`<h2>Quem está comprando?</h2>${campo('Nome', 'nome', 'maxlength="40" class="busca" data-chave="quem" placeholder="Procurar ou escrever nome novo"')}
       ${app.E.clientes.size ? `<div class="lista rolavel">${clientesOrdenados().map((c) => `<button type="button" data-a="escolherCliente" data-id="${c.cid}" ${achavel('quem', c.nome)}><span>${esc(c.nome)}</span></button>`).join('')}</div>` : ''}
@@ -516,16 +548,17 @@ const ACOES = {
     ACOES.mais(b);
   },
   mais(b) {
-    const p = app.E.produtos.get(b.dataset.id), i = carrinho.get(p.pid);
+    const p = coisa(b.dataset.id), i = carrinho.get(p.pid);
     carrinho.set(p.pid, { pid: p.pid, qtd: (i?.qtd || 0) + 1000, preco: i?.preco ?? p.preco });
     desenhar();
   },
   menos(b) {
-    const i = carrinho.get(b.dataset.id), kg = app.E.produtos.get(b.dataset.id).un === 'kg';
+    const i = carrinho.get(b.dataset.id), kg = coisa(b.dataset.id).un === 'kg';
     if (kg || i.qtd <= 1000) carrinho.delete(b.dataset.id); else i.qtd -= 1000;
     desenhar();
   },
   mudarItem(b) {
+    if (app.E.animais.has(b.dataset.id)) return ACOES.venderAnimal(b);
     const p = app.E.produtos.get(b.dataset.id), i = carrinho.get(p.pid);
     folha(`<h2>${esc(p.nome)}</h2>${campo(p.un === 'kg' ? 'Quantos quilos' : `Quantidade (${UNIDADES[p.un]})`, 'qtd', `inputmode="decimal" required placeholder="${p.un === 'kg' ? '0,500' : '1'}" value="${i ? emTexto(i.qtd, 1000, 0) : ''}"`, p.un === 'kg' ? 'Meio quilo é 0,5' : '')}
       ${campo(`Preço por ${UNIDADES[p.un]} (R$)`, 'preco', `${num} required value="${emTexto(i?.preco ?? p.preco, 100, 2)}"`, 'Mude só se deu desconto')}<button class="botao">Pronto</button>`, (f) => {
@@ -654,7 +687,7 @@ const ACOES = {
   async cancelar(b) { const id = b.dataset.id; fechar(); await lancar('anula', { alvo: id }) && torrada('Cancelado'); },
   comprovante(b) {
     const l = banco.lancamentos.get(b.dataset.id), d = l.dados;
-    compartilhar(`COMPROVANTE\n${dia(quandoFoi(l))}${d.dia ? '' : ` às ${hora(l.criado_em)}`}\n\n${d.itens.map((i) => { const p = app.E.produtos.get(i.pid); return `${quantia(i.qtd, p.un)} ${p.nome}  ${reais(valorItem(i.preco, i.qtd))}`; }).join('\n')}\n\nTotal: ${reais(d.total)}\nPagamento: ${nomeForma(d.forma, d.maquina)}\n\nSem valor fiscal`);
+    compartilhar(`COMPROVANTE\n${dia(quandoFoi(l))}${d.dia ? '' : ` às ${hora(l.criado_em)}`}\n\n${d.itens.map((i) => { const p = coisa(i.pid); return `${quantia(i.qtd, p.un)} ${p.nome}  ${reais(valorItem(i.preco, i.qtd))}`; }).join('\n')}\n\nTotal: ${reais(d.total)}\nPagamento: ${nomeForma(d.forma, d.maquina)}\n\nSem valor fiscal`);
   },
   async mesma(b) { await lancar('anula', { alvo: b.dataset.id }) && torrada('Ficou só uma'); },
   async saoDuas(b) { await lancar('distintas', { a: b.dataset.id, b: b.dataset.outra }) && torrada('Ficaram as duas'); },
@@ -773,7 +806,7 @@ $('#folha').addEventListener('close', () => { delete app.busca.quem; });
 function aoMudar(dadosMudaram) {
   if (dadosMudaram) {
     app.E = calcular(banco.lancamentos.values());
-    for (const pid of carrinho.keys()) if (!app.E.produtos.has(pid)) carrinho.delete(pid);
+    for (const pid of carrinho.keys()) if (!coisa(pid)) carrinho.delete(pid);
   }
   // Não redesenha por cima de quem está digitando.
   const digitando = $('main form') || document.activeElement?.classList.contains('busca');

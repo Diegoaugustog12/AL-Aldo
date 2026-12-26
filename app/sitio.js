@@ -41,7 +41,7 @@ export const TELAS = {
     }
     return { titulo: 'Produção', corpo: `
       ${soma.size ? `<div class="carta"><div class="linha apoio"><span>Produção</span><span>Hoje · 7 dias</span></div>${[...soma].map(([pid, t]) => { const p = app.E.produtos.get(pid);
-        return p ? `<div class="linha"><span>${esc(p.nome)}</span><b>${quantia(t.hoje, p.un)} · ${quantia(t.semana, p.un)}</b></div>` : ''; }).join('')}</div>` : '<p class="apoio">O que você anotar aqui entra sozinho no estoque da loja.</p>'}` };
+        return p ? `<button class="linha ligacao" data-a="ir" data-tela="verProduto" data-id="${pid}"><span>${esc(p.nome)}<small>ver o caminho até a venda</small></span><b>${quantia(t.hoje, p.un)} · ${quantia(t.semana, p.un)}</b></button>` : ''; }).join('')}</div>` : '<p class="apoio">O que você anotar aqui entra sozinho no estoque da loja.</p>'}` };
   },
 
   lembretes() {
@@ -70,14 +70,14 @@ export const TELAS = {
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
       <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.sexo ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
-        <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? (a.saiu === 'morreu' ? 'Morreu' : 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
+        <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
       ${preso.map((t) => `<div class="carta urgente"><b>Não usar o leite até ${dataBr(t.carencia)}</b></div>`).join('')}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
       ${a.saiu ? '' : `<button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>`}
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
-        <button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="vendeu">Vendi</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div>`}
+        <button class="botao claro" data-a="venderAnimal" data-id="${id}">Vender</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div><button class="botao claro" data-a="virouCarne" data-id="${id}">Virou carne (vai pro estoque)</button>`}
       <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
       ${hist.length ? `<h2>Vacinas e remédios</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${dataBr(t.data)}</small></span></button>`).join('')}</div>` : ''}` };
   },
@@ -207,6 +207,33 @@ export const ACOES = {
       const d = { rid: banco.novoId(), texto: f.elements.texto.value.trim(), data: f.elements.data.value };
       if (!d.texto || !d.data) return;
       fechar(); if (await lancar('lembrete', d, 'Lembrete criado')) perguntarCalendario(d);
+    });
+  },
+  virouCarne(b) {
+    const a = app.E.animais.get(b.dataset.id), carnes = [...app.E.produtos.values()].filter((p) => p.ativo !== false && categoria(p) === 'carne' && p.un === 'kg');
+    folha(`<h2>${esc(a.nome)} virou carne</h2>${a.lote ? campo('Quantos animais', 'qtd', 'inputmode="numeric" required value="1"') : ''}
+      ${carnes.length ? grupo('Que carne', fichas('pid', [...carnes.map((p) => [p.pid, p.nome]), ['', 'Outra']], carnes[0].pid)) : ''}
+      ${campo(carnes.length ? 'Nome, se for outra' : 'Que carne', 'nome', 'maxlength="40" placeholder="Ex.: Carne de porco"')}
+      ${campo('Quantos quilos deu', 'kg', 'inputmode="decimal" required')}${campo('Preço do quilo na loja (se for vender)', 'preco', 'inputmode="decimal"')}<button class="botao">Mandar pro estoque</button>`, async (f) => {
+      let n = 1;
+      if (a.lote) { n = precisaNumero(f, 'qtd', 'inteiro'); if (n == null) return; n /= 1000; if (n > a.qtd) return torrada(`Só tem ${a.qtd}.`); }
+      const kg = precisaNumero(f, 'kg', 'peso'); if (kg == null) return;
+      let preco = 0;
+      if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
+      let pid = f.elements.pid?.value;
+      const novos = [];
+      if (!pid) {
+        const nome = f.elements.nome.value.trim(); if (!nome) return torrada('Escreva que carne é.');
+        pid = [...app.E.produtos.values()].find((p) => simples(p.nome) === simples(nome))?.pid;
+        if (!pid) { pid = banco.novoId(); novos.push({ tipo: 'produto', dados: { pid, nome, preco, un: 'kg', origem: 'sitio', cat: 'carne', ativo: true } }); }
+      }
+      const atual = app.E.produtos.get(pid);
+      if (atual && preco) {
+        const { estoque, custo, ...dados } = atual; // estoque e custo continuam os calculados
+        novos.push({ tipo: 'produto', dados: { ...dados, preco } });
+      }
+      fechar();
+      await lancarVarios([...novos, { tipo: 'animal_mov', dados: { aid: a.aid, delta: -n, motivo: 'abateu' } }, { tipo: 'producao', dados: { pid, qtd: kg } }], 'Carne no estoque.');
     });
   },
   movAnimal(b) {
