@@ -1,0 +1,35 @@
+// Ícones desenhados para o app: traço 1,75, pontas redondas e um único detalhe cheio.
+const c = (d) => `<path class="cheio" d="${d}"/>`;
+const bola = (x, y, r) => `<circle class="cheio" cx="${x}" cy="${y}" r="${r}"/>`;
+const DESENHOS = {
+  casa: `<path d="M3.5 11L12 4l8.5 7M5.5 10v10h13V10"/>${c('M10 20v-5a2 2 0 014 0v5z')}`,
+  loja: `<path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/>${c('M9.5 20v-4.5h5V20z')}`,
+  vender: `<path d="M3.5 9h17l-1.7 9.6a2 2 0 01-2 1.4H7.2a2 2 0 01-2-1.4zM8 9l3-5M16 9l-3-5"/>${bola(12, 14.5, 1.8)}`,
+  sitio: `<path d="M4 20V10l8-6 8 6v10zM9 20v-7h6v7M9 13l6 7M15 13l-6 7"/>${bola(12, 8.5, 1.2)}`,
+  compras: `<path d="M4 9h16l-2 11H6zM8 9a4 4 0 018 0"/>${c('M9 12.5h6v2H9z')}`,
+  encomenda: `<path d="M4 9h16v11H4zM12 9v11M4 13.500h16"/><path d="M12 9C9 9 7 7.500 8 5.500S12 6 12 9c0-3 3-5.500 4-3.500S15 9 12 9"/>`,
+  oferta: `<path d="M3.500 12V4.500h7.500l9.500 9.500-7.500 7.500z"/>${bola(8, 9, 1.6)}`,
+  chegou: `<path d="M4 11v9h16v-9M12 3v11M8 10l4 4 4-4"/>${c('M8 17h8v1.5H8z')}`,
+  caixa: `<path d="M3.500 8L12 4l8.500 4v8.500L12 21l-8.500-4.500zM3.500 8L12 12.500 20.500 8M12 12.500V21"/>`,
+  caderno: `<path d="M6 3.500h12.500v17H6a2 2 0 01-2-2v-13a2 2 0 012-2zM8.500 3.500v17"/>${c('M13 3.500h3V11l-1.500-1.500L13 11z')}`,
+  moeda: `<ellipse cx="12" cy="7" rx="7.500" ry="3"/><path d="M4.500 7v10c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3V7M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/>`,
+  lucro: `<path d="M4 20h16M6 16l4.500-5 3 3L19 7M14.500 7H19v4.500"/>${bola(6, 16, 1.5)}`,
+  grafico: `<path d="M4 4v16h16"/>${c('M7.500 12h3v6h-3zM13.500 8h3v10h-3z')}`,
+  margem: `<path d="M12 4v16M7 20h10M5 7h14M5 7l-2.500 6a2.700 2.700 0 005 0zM19 7l-2.500 6a2.700 2.700 0 005 0z"/>${bola(12, 5, 1.6)}`,
+  clientes: `<circle cx="9" cy="8.500" r="3.500"/><path d="M3 20c.5-4 3-6 6-6s5.500 2 6 6"/><path d="M15.500 5.500a3.200 3.200 0 010 6M17.500 14.500c2 .8 3.200 2.500 3.500 5.500"/>`,
+  relogio: `<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>`,
+  historico: `<path d="M4.500 8.500A8.500 8.500 0 113.500 12M3.500 4v5h5M12 8v4.500l3 1.500"/>`,
+  tarefa: `<circle cx="12" cy="12" r="8.500"/><path d="M8 12.500l2.700 2.700L16.500 9.500"/>`,
+  sino: `<path d="M6 16v-5.500a6 6 0 0112 0V16l1.500 2h-15z"/>${c('M10 20h4a2 2 0 01-4 0z')}`,
+  seringa: `<path d="M16 3.500l4.500 4.500M18.200 5.800L15 9M9 8l7 7-4.500 4.500h-4L5 17v-4zM6 18.500L3.500 21M9.500 12l2 2"/>`,
+  lupa: `<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>`,
+  mais: `<path d="M12 5v14M5 12h14"/>`,
+  seta: `<path d="M9 5l7 7-7 7"/>`,
+  queijo: `<path d="M3 11l11-6.500c4 .5 7 3 7 6.500v8H3zM3 11h18"/>${bola(8, 15, 1.4)}${bola(15.500, 15.500, 1.8)}`,
+  ovo: `<path d="M12 3c3.500 0 7 6.200 7 11a7 7 0 01-14 0c0-4.800 3.500-11 7-11z"/>${bola(12, 14.500, 2.6)}`,
+  leite: `<path d="M9 3h6v4l2.500 3.500V21h-11V10.500L9 7z"/>${c('M6.500 14c2-1.500 3.500 1 5.500 0s3.500-1.500 5.500 0v7h-11z')}`,
+  carne: `<path d="M5 8c3-4 9-5 13-2s3 9-2 12-11 3-13-1 0-6 2-9z"/><circle cx="10" cy="12" r="2.500"/>`,
+  outro: `<path d="M7.500 8h9M8 8V5h8v3l2 3v9.500H6V11z"/>${c('M9 13h6v4H9z')}`,
+  pata: `${bola(5.500, 10.500, 1.8)}${bola(9, 6, 1.8)}${bola(15, 6, 1.8)}${bola(18.500, 10.500, 1.8)}<path d="M12 11c-3 0-6 4.500-5 7 .8 2 3 1 5 1s4.200 1 5-1c1-2.500-2-7-5-7z"/>`,
+};
+export const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${DESENHOS[nome] || DESENHOS.outro}</svg>`;

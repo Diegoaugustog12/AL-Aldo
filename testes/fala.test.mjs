@@ -10,4 +10,9 @@ test('fala vira tarefa com dia, prioridade e lista', () => {
     { texto: 'Roçar o pasto de baixo', data: '2026-12-28', prioridade: 'media', itens: ['Gasolina', 'Óleo'] });
   assert.deepEqual(entender('limpar o chiqueiro dia 5 quando der', hoje), { texto: 'Limpar o chiqueiro', data: '2027-01-05', prioridade: 'baixa', itens: [] });
   assert.equal(entender('preciso arrumar a porteira', hoje).texto, 'Preciso arrumar a porteira');
+  assert.equal(entender('ordenhar amanhã, não é urgente', hoje).prioridade, 'baixa');
+  assert.equal(entender('preciso de comprar ração amanhã', hoje).texto, 'Preciso de comprar ração');
+  assert.equal(entender('limpar as ferramentas amanhã', hoje).texto, 'Limpar as ferramentas');
+  assert.equal(entender('roçar dia 31 de janeiro', hoje).data, '2027-01-31');
+  assert.equal(entender('vacinar daqui a 3 dias', hoje).data, '2026-12-29');
 });

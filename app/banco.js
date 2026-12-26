@@ -160,7 +160,7 @@ async function enviar() {
     // Código repetido é ignorado pela nuvem: reenviar nunca duplica.
     await comSessao('/rest/v1/lancamentos?on_conflict=id', { method: 'POST',
       headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(lote.map(({ id, tipo, dados, criado_em }) => ({ id, tipo, dados, criado_em }))) });
+      body: JSON.stringify(lote.map(({ id, tipo, dados, criado_em }) => ({ id, tipo, dados, criado_em })), (_, v) => (typeof v === 'string' && v.toWellFormed ? v.toWellFormed() : v)) });
     const certos = lote.map((l) => ({ ...l, enviado: 1 }));
     await gravar((s) => certos.forEach((l) => s.put(l)));
     certos.forEach((l) => lancamentos.set(l.id, l));

@@ -21,7 +21,7 @@ const itemAberto = (x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.
 function cartaoCliente({ c, lista }) {
   const v = lista.find((i) => i.vence)?.vence;
   return dobra(`c${c.cid}`, `<span>${esc(c.nome)}${v ? `<small class="${diasAte(v) < 0 ? 'negativo' : ''}">${prazo(v)}</small>` : ''}</span><b>${c.deve > 0 ? reais(c.deve) : c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia'}</b>`,
-    `${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}<div class="duas">${c.deve > 0 ? `<button class="botao" data-a="receber" data-id="${c.cid}">Recebi</button>` : ''}<button class="botao claro" data-a="ir" data-tela="cliente" data-id="${c.cid}">Ver histórico</button></div>`, achavel('fiado', c.nome));
+    `${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}<div class="duas">${c.deve > 0 ? `<button class="botao" data-a="receber" data-id="${c.cid}">Recebi</button>` : ''}<button class="botao claro" data-a="ir" data-tela="cliente" data-id="${c.cid}">Ver histórico</button></div>${c.deve > 0 ? `<div class="carta"><button class="botao zap" data-a="mandarConta" data-id="${c.cid}">Cobrar no WhatsApp</button></div>` : ''}`, achavel('fiado', c.nome));
 }
 // Tudo do cliente: fiado, pagamentos e compras pagas na hora. Mais recente primeiro.
 function tudoDe(c) {

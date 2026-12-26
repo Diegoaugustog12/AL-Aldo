@@ -1,4 +1,5 @@
 // Encomendas (com sinal) e mensagens prontas para o WhatsApp.
+import { precoDe, emPromo } from './promo.js';
 import { diaLocal, somarDias, diasAte, valorItem, quantia, reais, MAQUINAS } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, esc, simples, dataBr, prazo, fichas, grupo, campo, num, emTexto, folha, fechar, lancar, lancarVarios, precisaNumero, torrada, categoria, zap } from './comum.js';
@@ -37,7 +38,7 @@ export const TELAS = {
     return { titulo: 'Nova encomenda', formulario: true, corpo: `<form data-f="encomenda">
       ${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
       ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}
-      ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(p.preco)}`, `q_${p.pid}`, 'inputmode="decimal" placeholder="0"')).join('')) : ''}
+      ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(precoDe(p))}`, `q_${p.pid}`, 'inputmode="decimal" placeholder="0"')).join('')) : ''}
       ${campo('Outra coisa ou observação', 'obs', 'maxlength="100" placeholder="Ex.: 1 leitão limpo"')}
       ${campo('Valor combinado (R$)', 'total', num, 'Vazio = soma dos produtos')}
       ${campo('Entregar no dia', 'data', `type="date" required value="${somarDias(diaLocal(), 1)}" min="${diaLocal()}"`)}
@@ -54,7 +55,7 @@ export const FORMULARIOS = {
     for (const p of app.E.produtos.values()) {
       const el = f.elements[`q_${p.pid}`]; if (!el?.value.trim()) continue;
       const qtd = precisaNumero(f, `q_${p.pid}`, p.un === 'un' ? 'inteiro' : 'peso'); if (qtd == null) return;
-      itens.push({ pid: p.pid, qtd, preco: p.preco });
+      itens.push({ pid: p.pid, qtd, preco: precoDe(p) });
     }
     const obs = f.elements.obs.value.trim();
     if (!itens.length && !obs) return torrada('Escreva o que foi pedido.');
@@ -102,7 +103,7 @@ export const ACOES = {
   ofertaZap() {
     const tem = [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.preco > 0 && p.estoque > 0).sort((a, b) => categoria(a).localeCompare(categoria(b)) || a.nome.localeCompare(b.nome, 'pt-BR'));
     if (!tem.length) return torrada('Nada no estoque para oferecer.');
-    zap('', `Hoje tem na lojinha:\n\n${tem.map((p) => `• ${p.nome}: ${reais(p.preco)} / ${p.un}`).join('\n')}\n\nQuer encomendar? É só responder.`, 'Oferta do dia');
+    zap('', `Hoje tem na lojinha:\n\n${tem.map((p) => `• ${p.nome}: ${emPromo(p) ? `~${reais(p.preco)}~ *${reais(precoDe(p))}*` : reais(p.preco)} / ${p.un}`).join('\n')}\n\nQuer encomendar? É só responder.`, 'Oferta do dia');
   },
   chavePix() {
     folha(`<h2>Chave Pix de vocês</h2>${campo('Chave', 'pix', `maxlength="80" value="${esc(app.E.config.pix)}"`, 'Vai junto nas cobranças. Confira letra por letra.')}<button class="botao">Salvar</button>`, async (f) => {
