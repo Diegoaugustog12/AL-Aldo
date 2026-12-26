@@ -116,6 +116,7 @@ const TELAS = {
       <div class="resumo"><button class="vendido" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
         <button data-a="ir" data-tela="fiado"><span>A receber</span><b>${reais(aReceber())}</b></button>
         <button data-a="ir" data-tela="contas"><span>A pagar</span><b>${reais(aPagarTotal())}</b></button></div>
+      <button class="botao amarelo" data-a="ir" data-tela="calc">Vale comprar?</button>
       <div class="titulo-grupo"><h2>Meus atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
       ${avisos.lembretes}
@@ -135,6 +136,7 @@ const TELAS = {
       + blocos('Vale a pena?', [
         ['grafico', 'Margem', 'data-a="ir" data-tela="margens"'],
         ['grafico', 'Produtos', 'data-a="ir" data-tela="valer"'],
+        ['moeda', 'Vale comprar?', 'data-a="ir" data-tela="calc"'],
         ['caderno', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
   },
 
@@ -369,7 +371,7 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS);
-const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'sitio', novaLoja: 'sitio' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];

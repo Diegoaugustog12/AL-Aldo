@@ -255,3 +255,10 @@ details summary { min-height: 48px; display: flex; align-items: center; font-wei
 .caminho small, .caminho em { display: block; margin-top: 4px; font-size: .85rem; }
 .caminho.melhor { border-color: var(--pasto); }
 .caminho em { font-style: normal; font-weight: 700; color: var(--pasto); }
+.veredito { border-radius: 16px; padding: 14px; margin: 4px 0 10px; text-align: center; color: #fff; }
+.veredito strong { display: block; font-size: 1.8rem; }
+.veredito span, .veredito b { display: block; margin-top: 4px; font-size: 1.05rem; }
+.veredito.bom { background: #2f6b33; }
+.veredito.pouco { background: #e0a526; color: #2a1a0a; }
+.veredito.ruim { background: #a3261b; }
+.dobra .dentro { padding: 10px 14px; }

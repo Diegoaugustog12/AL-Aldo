@@ -1,6 +1,7 @@
 // Vale a pena? Compara os caminhos de cada produto: produzir, comprar e revender, ou fazer com leite.
 import { contaCaminho, reais } from './nucleo.js';
-import { app, esc, fichas, campo, num, emTexto, categoria, achavel, precisaNumero, lancar, lancarVarios, torrada } from './comum.js';
+import { meta } from './analise.js';
+import { app, esc, fichas, grupo, campo, num, emTexto, categoria, achavel, precisaNumero, lancar, lancarVarios, torrada, folha, fechar } from './comum.js';
 
 const CAMINHOS = {
   leite: [['produzir', 'Criar vaca'], ['comprar', 'Comprar e revender']],
@@ -10,7 +11,11 @@ const CAMINHOS = {
   outro: [['produzir', 'Fazer aqui'], ['comprar', 'Comprar e revender']],
 };
 CAMINHOS.derivado = CAMINHOS.queijo;
-const ANIMAIS = [['x-leitao', 'Leitão'], ['x-galinha', 'Galinha caipira']];
+// Ideias para comparar, mesmo sem estar no estoque.
+const IDEIAS = [['x-leitao', 'Leitão', 'animal'], ['x-porco', 'Porco gordo', 'animal'], ['x-galinha', 'Galinha caipira', 'animal'], ['x-frango', 'Frango caipira', 'animal'],
+  ['x-pato', 'Pato', 'animal'], ['x-ganso', 'Ganso', 'animal'], ['x-bezerro', 'Bezerro', 'animal'],
+  ['x-requeijao', 'Requeijão', 'derivado'], ['x-manteiga', 'Manteiga', 'derivado'], ['x-doce', 'Doce de leite', 'derivado']];
+const TIPOS = { animal: 'Animal', derivado: 'Feito de leite', outro: 'Outro' };
 
 // campo → [rótulo, tipo de número]
 const CAMPOS = {
@@ -30,7 +35,8 @@ const ativos = () => [...app.E.produtos.values()].filter((p) => p.ativo !== fals
 function itens() {
   const lista = ativos().map((p) => ({ id: p.pid, nome: p.nome, un: p.un, preco: p.preco, custo: p.custo, tipo: CAMINHOS[categoria(p)] ? categoria(p) : 'outro', p }));
   const tem = (n) => lista.some((i) => i.nome.toLowerCase().includes(n.toLowerCase()));
-  return [...lista, ...ANIMAIS.filter(([, n]) => !tem(n)).map(([id, nome]) => ({ id, nome, un: 'un', tipo: 'animal' }))];
+  const meus = Object.values(app.E.custos).filter((c) => c.chave.startsWith('novo|')).map((c) => [c.chave.slice(5), c.nome, c.tipo]);
+  return [...lista, ...[...meus, ...IDEIAS].filter(([, n]) => !tem(n)).map(([id, nome, tipo]) => ({ id, nome, un: 'un', tipo }))];
 }
 const salvo = (id, k) => app.E.custos[`${id}|${k}`];
 const leiteDaLoja = () => ativos().find((p) => categoria(p) === 'leite');
@@ -53,9 +59,19 @@ export const TELAS = {
     const lista = itens().map((i) => ({ i, m: melhor(i) })).sort((a, b) => valorDe(b.m?.r) - valorDe(a.m?.r) || a.i.nome.localeCompare(b.i.nome, 'pt-BR'));
     const botao = ({ i, m }) => `<button data-a="ir" data-tela="valerProduto" data-id="${i.id}" ${achavel('valer', i.nome)}><span>${esc(i.nome)}<small>${m ? esc(m.nome) : 'toque para preencher'}</small></span><span class="valor ${m?.r.ganho < 0 ? 'negativo' : ''}">${m ? texto(m.r) : '›'}</span></button>`;
     const prontos = lista.filter((x) => x.m), faltam = lista.filter((x) => !x.m);
-    return { titulo: 'Vale a pena?', corpo: `${fichas('ordemValer', ORDENS, ordem)}
+    return { titulo: 'Vale a pena?', corpo: `<div class="duas"><button class="botao" data-a="ir" data-tela="calc">Vale comprar?</button><button class="botao claro" data-a="novaComparacao">Outro produto</button></div>${fichas('ordemValer', ORDENS, ordem)}
       ${prontos.length ? `<h2 class="titulo-grupo">Do melhor para o pior</h2><div class="lista">${prontos.map(botao).join('')}</div>` : ''}
       ${faltam.length ? `<h2 class="titulo-grupo">Falta preencher</h2><div class="lista">${faltam.map(botao).join('')}</div>` : ''}` };
+  },
+
+  calc() {
+    const um = (n, rotulo, extra = num) => campo(rotulo, n, extra);
+    return { titulo: 'Vale comprar?', formulario: true, corpo: `<form data-f="calc" id="calc">
+      ${um('compra', 'Quanto pedem em cada um (R$)')}${um('preco', 'Por quanto você vende (R$)')}${um('qtd', 'Quantos', 'inputmode="numeric" placeholder="1"')}
+      <div id="resultado" aria-live="assertive"></div>
+      <details class="dobra" id="mais"><summary><span>Tem mais gasto?</span></summary><div class="dentro">
+        ${um('outros', 'Ração, frete, remédio: total (R$)')}${um('alvo', 'Margem que quer (%)', `inputmode="numeric" value="${meta()}"`)}</div></details>
+      <button type="button" class="botao claro" data-a="limparConta">Nova conta</button></form>` };
   },
 
   valerProduto({ id }) {
@@ -91,7 +107,30 @@ export const TELAS = {
   },
 };
 
+// Calcula enquanto digita.
+function calcularNaHora() {
+  const f = document.querySelector('#calc'), saida = f.querySelector('#resultado');
+  const ler = (n, tipo) => (f.elements[n].value.trim() ? app.ler(f.elements[n].value, tipo) || 0 : 0);
+  const d = { compra: ler('compra', 'dinheiro'), preco: ler('preco', 'dinheiro'), qtd: ler('qtd', 'peso') || 1000, outros: ler('outros', 'dinheiro') };
+  const alvo = Number(f.elements.alvo.value.replace(',', '.')) || meta(), r = d.compra > 0 ? contaCaminho(d) : null;
+  if (!r) { saida.innerHTML = ''; return; }
+  const [classe, frase] = r.sobra <= 0 ? ['ruim', 'Não vale'] : r.margem * 100 < alvo ? ['pouco', 'Ganha pouco'] : ['bom', 'Vale a pena'];
+  const teto = Math.floor(d.preco * (1 - alvo / 100) - d.outros / (d.qtd / 1000));
+  saida.innerHTML = `<div class="veredito ${classe}"><strong>${frase}</strong><span>${r.ganho < 0 ? 'perde' : 'ganha'} ${reais(Math.abs(r.ganho))} · ${Math.round(r.margem * 100)}%</span>
+    ${teto > 0 ? `<b>Pague até ${reais(teto)} cada</b>` : ''}</div>`;
+}
+document.addEventListener('input', (ev) => { if (ev.target.closest('#calc')) calcularNaHora(); });
+
 export const ACOES = {
+  limparConta() { const f = document.querySelector('#calc'); f.reset(); calcularNaHora(); scrollTo(0, 0); f.elements.compra.focus(); },
+  novaComparacao() {
+    folha(`<h2>Outro produto</h2>${campo('Nome', 'nome', 'required maxlength="40" placeholder="Ex.: mel, peixe"')}${grupo('É o quê', fichas('tipo', TIPOS, 'outro'))}<button class="botao">Adicionar</button>`, async (f) => {
+      const nome = f.elements.nome.value.trim(); if (!nome) return torrada('Escreva o nome.');
+      if (itens().some((i) => i.nome.toLowerCase() === nome.toLowerCase())) return torrada('Esse já está na lista.');
+      const id = `n${Date.now().toString(36)}`; fechar();
+      if (await lancar('custos', { chave: `novo|${id}`, nome, tipo: f.elements.tipo.value }, 'Adicionado')) app.ir('valerProduto', id);
+    });
+  },
   async usarCusto(b) {
     const [pid, k] = b.dataset.id.split('|'), p = app.E.produtos.get(pid), r = contaCaminho(salvo(pid, k));
     await lancarVarios([{ tipo: 'produto', dados: { pid, nome: p.nome, custo: r.custo } }], 'Custo atualizado');
@@ -99,6 +138,7 @@ export const ACOES = {
 };
 
 export const FORMULARIOS = {
+  calc() {}, // o Enter do teclado não recarrega a tela
   async caminho(f) {
     const chave = f.dataset.chave, d = { chave };
     for (const n of camposDe(chave.split('|')[1])) {

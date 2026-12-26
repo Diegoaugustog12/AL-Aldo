@@ -14,7 +14,7 @@ export function intervalo(qual) {
 let periodoClientes = 'mes';
 const ativos = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false);
 const pct = (x) => `${Math.round(x * 100)}%`;
-function meta() {
+export function meta() {
   try { return Number(localStorage.getItem('sitio-meta')) || 30; } catch { return 30; }
 }
 
