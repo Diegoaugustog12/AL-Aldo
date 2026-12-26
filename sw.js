@@ -1,7 +1,7 @@
 // Guarda o app no celular para abrir sem internet. A VERSAO é trocada por "npm run versao".
-const VERSAO = '2190a8416167';
+const VERSAO = '92c65695a91c';
 const ARQUIVOS = ['./', 'aldo/', 'livia/', 'aldo/manifest.webmanifest', 'livia/manifest.webmanifest',
-  'app/estilo.css', 'app/telas.js', 'app/banco.js', 'app/nucleo.js', 'app/config.js',
+  'app/estilo.css', 'app/telas.js', 'app/banco.js', 'app/nucleo.js', 'app/comum.js', 'app/sitio.js', 'app/compras.js', 'app/config.js',
   'icones/aldo-192.png', 'icones/livia-192.png'];
 const CAIXA = `sitio-app-${VERSAO}`;
 

@@ -7,7 +7,21 @@ globalThis.EXEMPLO = () => {
   };
   const prod = (pid, nome, emoji, un, preco, custo, origem, minimo = 0) => l(9, 'produto', { pid, nome, emoji, un, preco, custo, origem, minimo, ativo: true });
   const venda = (d, itens, forma, extra, autor) => l(d, 'venda', { itens: itens.map(([pid, qtd, preco]) => ({ pid, qtd: qtd * 1000, preco })), total: itens.reduce((s, [, q, p]) => s + Math.round(q * p), 0), forma, ...extra }, autor);
-  return [
+  const hoje = new Date();
+  const em = (n) => { const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const sitio = [
+    l(9, 'animal', { aid: 'm', nome: 'Mimosa', especie: 'bovino', sexo: 'f', lote: false }, 'Aldo'), l(9, 'animal', { aid: 'e', nome: 'Estrela', especie: 'bovino', sexo: 'f', lote: false }, 'Aldo'),
+    l(9, 'animal', { aid: 'g', nome: 'Galinhas do terreiro', especie: 'galinha', lote: true, qtd: 42 }, 'Aldo'), l(9, 'animal', { aid: 'p', nome: 'Leitões', especie: 'porco', lote: true, qtd: 8 }, 'Aldo'),
+    l(9, 'animal', { aid: 't', nome: 'Trovão', especie: 'cavalo', sexo: 'm', lote: false }, 'Aldo'),
+    l(5, 'tratamento', { tid: 't1', remedio: 'Vermífugo (exemplo)', aids: ['p'], data: em(-13), carencia: '' }, 'Aldo'),
+    l(5, 'lembrete', { rid: 'r1', de: 't1', texto: 'Repetir Vermífugo (exemplo)', data: em(2), aids: ['p'], remedio: 'Vermífugo (exemplo)' }, 'Aldo'),
+    l(1, 'tratamento', { tid: 't2', remedio: 'Remédio (exemplo)', aids: ['m'], data: em(-1), carencia: em(3) }, 'Aldo'),
+    l(8, 'loja', { fid: 'f1', nome: 'Agropecuária Exemplo', tel: '24 90000-0001' }), l(8, 'loja', { fid: 'f2', nome: 'Casa do Campo (exemplo)', tel: '24 90000-0002' }),
+    l(8, 'item', { iid: 'i1', nome: 'Ração de galinha', un: 'kg' }), l(8, 'item', { iid: 'i2', nome: 'Coalho', un: 'L' }), l(8, 'item', { iid: 'i3', nome: 'Sal mineral', un: 'kg' }),
+    l(3, 'preco', { iid: 'i1', fid: 'f1', tam: 25000, preco: 6800 }), l(3, 'preco', { iid: 'i1', fid: 'f2', tam: 20000, preco: 5900 }),
+    l(3, 'preco', { iid: 'i2', fid: 'f1', tam: 1000, preco: 4200 }), l(3, 'preco', { iid: 'i2', fid: 'f2', tam: 1000, preco: 3850 }), l(3, 'preco', { iid: 'i3', fid: 'f1', tam: 25000, preco: 9500 }),
+  ];
+  return [...sitio,
     prod('q', 'Queijo minas', '🧀', 'un', 3500, 1800, 'sitio', 3000), prod('o', 'Ovos caipira', '🥚', 'dz', 1500, 700, 'sitio', 4000),
     prod('l', 'Leite', '🥛', 'L', 600, 280, 'sitio'), prod('c', 'Queijo canastra', '🧀', 'kg', 7800, undefined, 'fora'), prod('m', 'Mel', '🍯', 'un', 3200, undefined, 'fora'),
     l(8, 'entrada', { pid: 'q', qtd: 14000, origem: 'sitio' }), l(8, 'entrada', { pid: 'o', qtd: 20000, origem: 'sitio' }, 'Aldo'), l(8, 'entrada', { pid: 'l', qtd: 40000, origem: 'sitio' }, 'Aldo'),

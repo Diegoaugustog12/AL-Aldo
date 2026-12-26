@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcular, resumo, lerNumero, valorItem } from '../app/nucleo.js';
+import { calcular, resumo, lerNumero, valorItem, cotar } from '../app/nucleo.js';
 
 let n = 0;
 const l = (tipo, dados, autor = 'Aldo', min = ++n) => ({ id: `id${String(++n).padStart(4, '0')}`, tipo, dados, autor, criado_em: new Date(1.8e12 + min * 60000).toISOString() });
@@ -67,4 +67,26 @@ test('números digitados', () => {
   assert.deepEqual(['12,50', '12.50', '1.234,56', '1.500', 'R$ 7', '', 'abc', '-3'].map((x) => lerNumero(x)), [1250, 1250, 123456, 150000, 700, null, null, null]);
   assert.deepEqual(['0,5', '1.500', '2'].map((x) => lerNumero(x, 'peso')), [500, 1500, 2000]);
   assert.equal(valorItem(7890, 333), 2627);
+});
+
+test('cancelar a compra cancela o pagamento dela', () => {
+  const c = l('entrada', { pid: 'q', qtd: 1000, origem: 'compra', valor: 9000, forma: 'depois' }), p = l('pagamento', { alvo: c.id, forma: 'pix' });
+  const e = calcular([queijo(), c, p, l('anula', { alvo: c.id })]);
+  assert.ok(e.anulados.has(p.id));
+  assert.equal(resumo(e, ...tudo).saiu, 0);
+});
+test('animais: grupo nasce, vende e o dinheiro conta; cancelar vacina tira o lembrete', () => {
+  const t = l('tratamento', { tid: 't', remedio: 'X', aids: ['g'], data: '2026-01-01' });
+  const ls = [l('animal', { aid: 'g', nome: 'Galinhas', lote: true, qtd: 10 }), l('animal_mov', { aid: 'g', delta: 5, motivo: 'nasceu' }),
+    l('animal_mov', { aid: 'g', delta: -3, motivo: 'vendeu', valor: 9000, forma: 'pix' }), t, l('lembrete', { rid: 'r', de: 't', data: '2026-01-16' })];
+  assert.equal(calcular(ls).animais.get('g').qtd, 12);
+  assert.equal(resumo(calcular(ls), ...tudo).entrou, 9000);
+  assert.equal(resumo(calcular(ls), ...tudo).lucro, 0);
+  assert.equal(calcular(ls).lembretes.size, 1);
+  assert.equal(calcular([...ls, l('anula', { alvo: t.id })]).lembretes.size, 0);
+});
+test('mais barato considera embalagem fechada', () => {
+  const e = calcular([l('loja', { fid: 'a', nome: 'A' }), l('loja', { fid: 'b', nome: 'B' }), l('preco', { iid: 'r', fid: 'a', tam: 25000, preco: 6800 }), l('preco', { iid: 'r', fid: 'b', tam: 20000, preco: 5900 })]);
+  assert.deepEqual(cotar(e, 'r', 20000).map((c) => [c.fid, c.total]), [['b', 5900], ['a', 6800]]);
+  assert.deepEqual(cotar(e, 'r', 50000).map((c) => [c.fid, c.total]), [['a', 13600], ['b', 17700]]);
 });

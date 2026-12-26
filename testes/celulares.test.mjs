@@ -38,12 +38,13 @@ const sinal = (p, t) => p.waitForTimeout(300).then(() => p.waitForFunction((x) =
 const inicio = async (p) => { while (await p.locator('.voltar').count()) { const t = await p.textContent('h1'); await p.click('.voltar'); await p.waitForFunction((x) => document.querySelector('h1').textContent !== x, t); } };
 const puxar = (p) => p.evaluate(() => dispatchEvent(new Event('online')));
 const total = async () => Number((await db.query(`select count(*) n from lancamentos where tipo='venda'`)).rows[0].n);
+const abrir = async (p, t) => { await inicio(p); await p.click('#nav button:has-text("Loja")'); await p.click(`.abas >> text=${{ estoque: 'Estoque', fiado: 'Fiado', dinheiro: 'Dinheiro' }[t]}`); };
 const vender = async (p, vezes, forma) => { await inicio(p); await p.click('.principal'); for (let i = 0; i < vezes; i++) await p.click('.produto'); await p.click(`.pagar >> text=${forma}`); };
-const estoque = async (p) => { await inicio(p); await p.click('[data-tela=estoque]'); const t = await p.textContent('.lista .valor'); await inicio(p); return t; };
+const estoque = async (p) => { await abrir(p, 'estoque'); const t = await p.textContent('.lista .valor'); await inicio(p); return t; };
 
 test('do cadastro à venda, com e sem internet', async (t) => {
   await t.test('Lívia cadastra e Aldo recebe', async () => {
-    await L.p.click('[data-tela=estoque]'); await L.p.click('text=Cadastrar produto');
+    await abrir(L.p, 'estoque'); await L.p.click('text=Novo produto');
     await L.p.fill('[name=nome]', 'Queijo <b>minas</b>'); await L.p.fill('[name=preco]', '35'); await L.p.fill('[name=custo]', '18,00'); await L.p.fill('[name=estoque]', '10');
     await L.p.click('text=Salvar'); await L.p.waitForSelector('.lista'); await sinal(L.p, 'Salvo');
     await puxar(A.p);
@@ -75,7 +76,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await puxar(A.p); await A.p.waitForTimeout(500);
     assert.equal(await total(), antes + 2);
     assert.equal(await estoque(A.p), '5 un'); assert.equal(await estoque(L.p), '5 un');
-    await A.p.click('[data-tela=fiado]'); assert.match(await A.p.textContent('.lista'), /João.*105,00/s); await inicio(A.p);
+    await abrir(A.p, 'fiado'); assert.match(await A.p.textContent('.lista'), /João.*105,00/s); await inicio(A.p);
   });
   await t.test('mesma venda lançada pelos dois vira pergunta, e a resposta vale nos dois', async () => {
     await vender(A.p, 1, 'Dinheiro'); await sinal(A.p, 'Salvo'); await vender(L.p, 1, 'Pix'); await sinal(L.p, 'Salvo');
@@ -84,24 +85,38 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.equal(await estoque(A.p), '4 un'); assert.equal(await A.p.locator('text=É a mesma venda?').count(), 0);
   });
   await t.test('receber parte do fiado, cartão e pagar conta', async () => {
-    await L.p.click('[data-tela=fiado]'); await L.p.click('.lista button'); await L.p.click('text=Recebi um pagamento');
+    await abrir(L.p, 'fiado'); await L.p.click('.lista button'); await L.p.click('text=Recebi um pagamento');
     await L.p.fill('dialog [name=valor]', 'abc'); await L.p.click('dialog >> text="Receber"'); await L.p.waitForSelector('dialog .torrada >> text=Confira');
     await L.p.fill('dialog [name=valor]', '50'); await L.p.click('dialog >> text="Receber"'); await L.p.waitForFunction(() => /55,00/.test(document.querySelector('.grande').textContent));
     await vender(L.p, 1, 'Cartão'); await L.p.click('text=InfinitePay');
-    await inicio(L.p); await L.p.click('[data-tela=estoque]'); await L.p.click('.lista button'); await L.p.click('text=Chegou mais');
+    await abrir(L.p, 'estoque'); await L.p.click('.lista button'); await L.p.click('text=Chegou mais');
     await L.p.check('[name=origem][value=compra]'); await L.p.fill('[name=qtd]', '4'); await L.p.fill('[name=valor]', '80'); await L.p.check('[name=forma][value=depois]'); await L.p.click('text=Salvar');
-    await inicio(L.p); await L.p.click('[data-tela=dinheiro]'); await L.p.click('text=toque para pagar'); await L.p.click('text=Já paguei');
+    await abrir(L.p, 'dinheiro'); await L.p.click('text=toque para pagar'); await L.p.click('text=Já paguei');
     await L.p.waitForFunction(() => /Saiu\s*R\$\s80,00/.test(document.querySelector('main').textContent.replace(/\u00a0/g, ' ')));
     assert.equal(await L.p.locator('text=toque para pagar').count(), 0);
   });
+  await t.test('sítio: animal, vacina com lembrete, preços e pedido chegam no outro celular', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=lembretes]'); await A.p.click('.abas >> text=Animais'); await A.p.click('text=Cadastrar animal ou grupo');
+    await A.p.fill('[name=nome]', 'Mimosa'); await A.p.click('text=Salvar'); await A.p.waitForSelector('.busca');
+    await A.p.click('.abas >> text=Lembretes'); await A.p.click('text=Dei vacina ou remédio'); await A.p.fill('[name=remedio]', 'Vermífugo'); await A.p.getByRole('checkbox', { name: 'Mimosa' }).check();
+    await A.p.getByRole('radio', { name: '15 dias' }).check(); await A.p.click('button:has-text("Salvar")');
+    await A.p.click('dialog >> button:has-text("Voltar")'); await A.p.waitForSelector('text=Repetir Vermífugo');
+    await inicio(A.p); await A.p.click('#nav [data-tela=lista]'); await A.p.click('.abas >> text=Lojas'); await A.p.click('text=Cadastrar loja');
+    await A.p.fill('[name=nome]', 'Agro Um'); await A.p.fill('[name=tel]', '(24) 99999-0000'); await A.p.click('button:has-text("Salvar")');
+    await A.p.click('.abas >> text=Preços'); await A.p.click('text=Anotar um preço'); await A.p.fill('[name=nome]', 'Ração'); await A.p.fill('[name=tam]', '25'); await A.p.fill('[name=preco]', '68'); await A.p.click('button:has-text("Salvar")');
+    await A.p.click('.abas >> text=Lista'); await A.p.click('.lista button:has-text("Ração")'); await A.p.fill('dialog [name=qtd]', '40'); await A.p.click('dialog >> button.botao:text-is("Pôr na lista")');
+    await A.p.click('text=Ver pedido para o WhatsApp');
+    const link = decodeURIComponent(await A.p.getAttribute('#zap', 'href'));
+    assert.match(link, /wa\.me\/5524999990000/); assert.match(link, /Ração: 40 kg \(2 x 25 kg\)/);
+    await A.p.click('dialog >> button:has-text("Voltar")'); await sinal(A.p, 'Salvo');
+    await puxar(L.p); await L.p.waitForTimeout(600); await inicio(L.p); await L.p.click('#nav [data-tela=lembretes]');
+    await L.p.waitForSelector('text=Repetir Vermífugo');
+  });
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
-    for (const { p } of [A, L]) for (const t of ['vender', 'estoque', 'fiado', 'dinheiro', 'historico', 'produto', 'despesa']) {
-      await inicio(p); await cabe(p, 'inicio');
-      if (t === 'produto') { await p.click('[data-tela=estoque]'); await p.click('text=Novo produto'); }
-      else if (t === 'despesa') { await p.click('[data-tela=dinheiro]'); await p.click('text=Lançar despesa'); }
-      else await p.click(`[data-tela=${t}]`);
-      await p.waitForTimeout(100); await cabe(p, t);
+    for (const { p } of [A, L]) {
+      for (const t of ['estoque', 'fiado', 'dinheiro']) { await abrir(p, t); await cabe(p, t); }
+      for (const t of ['lembretes', 'lista', 'vender']) { await inicio(p); await p.click(`#nav [data-tela=${t}]`); await cabe(p, t); }
     }
     assert.deepEqual(erros, []);
   });

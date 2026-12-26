@@ -23,6 +23,12 @@ export function calcular(lancamentos) {
     if (l.tipo === 'distintas') distintas.add(chavePar(l.dados.a, l.dados.b));
   }
 
+  // Cancelar uma compra cancela junto o pagamento dela.
+  for (const l of lista) if (l.tipo === 'pagamento' && anulados.has(l.dados.alvo)) anulados.set(l.id, anulados.get(l.dados.alvo));
+  // Cancelar uma vacina cancela o lembrete que ela criou.
+  const semEfeito = new Set(lista.filter((l) => l.tipo === 'tratamento' && anulados.has(l.id)).map((l) => l.dados.tid));
+
+  const animais = new Map(), tratamentos = [], lembretes = new Map(), lojas = new Map(), itens = new Map(), precos = new Map();
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const mov = (l, sentido, valor, forma, texto, extra = {}) =>
@@ -101,6 +107,35 @@ export function calcular(lancamentos) {
       case 'despesa':
         mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area });
         break;
+      case 'animal':
+        animais.set(d.aid, { qtd: 1, ativo: true, ...animais.get(d.aid), ...d });
+        break;
+      case 'animal_mov': {
+        const a = animais.get(d.aid);
+        if (!a) break;
+        a.qtd += d.delta;
+        if (!a.lote && a.qtd <= 0) a.saiu = d.motivo;
+        if (d.valor) {
+          if (d.motivo === 'vendeu') mov(l, 'entrou', d.valor, d.forma, `Venda de ${a.nome}`, { area: 'sitio', animal: true });
+          else mov(l, 'saiu', d.valor, d.forma, `Compra de ${a.nome}`, { despesa: true, area: 'sitio' });
+        }
+        break;
+      }
+      case 'tratamento':
+        tratamentos.push({ ...d, id: l.id, autor: l.autor });
+        break;
+      case 'lembrete':
+        if (!semEfeito.has(d.de)) lembretes.set(d.rid, { ...lembretes.get(d.rid), ...d });
+        break;
+      case 'loja':
+        lojas.set(d.fid, { ...lojas.get(d.fid), ...d });
+        break;
+      case 'item':
+        itens.set(d.iid, { ...itens.get(d.iid), ...d });
+        break;
+      case 'preco': // Vale o último preço anotado de cada item em cada loja.
+        precos.set(`${d.iid}|${d.fid}`, { ...d, quando: l.criado_em });
+        break;
     }
   }
 
@@ -109,7 +144,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { produtos, clientes, vendas, dinheiro, perdas, aPagar, anulados,
+  return { produtos, clientes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos], distintas), historico: lista };
 }
 
@@ -157,6 +192,7 @@ export function resumo(estado, desde, ate) {
   for (const m of estado.dinheiro) {
     if (!dentro(m.quando)) continue;
     r[m.sentido] += m.valor;
+    if (m.animal) r.animais = (r.animais || 0) + m.valor;
     if (m.despesa) r[m.area === 'sitio' ? 'despesasSitio' : 'despesasLoja'] += m.valor;
     if (m.sentido === 'entrou') {
       const k = m.forma === 'cartao' ? `cartao:${m.maquina || ''}` : m.forma;
@@ -181,3 +217,16 @@ export function lerNumero(texto, tipo = 'dinheiro') {
 }
 export const reais = (c) => (Math.round(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const quantia = (q, un) => `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${un}`;
+
+// Onde comprar: o total é em embalagens fechadas (10 kg em saco de 25 kg = 1 saco).
+export function cotar(estado, iid, qtd) {
+  return [...estado.precos.values()]
+    .filter((p) => p.iid === iid && p.preco > 0 && p.tam > 0 && estado.lojas.get(p.fid)?.ativo !== false && estado.lojas.has(p.fid))
+    .map((p) => ({ ...p, pacotes: Math.ceil(qtd / p.tam), total: Math.ceil(qtd / p.tam) * p.preco }))
+    .sort((a, b) => a.total - b.total || a.preco / a.tam - b.preco / b.tam);
+}
+
+// Datas sem hora ("2026-12-31") são do calendário local.
+export const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function somarDias(dia, n) { const [a, m, d] = dia.split('-').map(Number); return diaLocal(new Date(a, m - 1, d + n)); }
+export function diasAte(dia, hoje = diaLocal()) { return Math.round((Date.parse(dia) - Date.parse(hoje)) / 86400000); }

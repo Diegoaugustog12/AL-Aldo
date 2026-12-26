@@ -1,0 +1,168 @@
+// Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
+import { diaLocal, somarDias, diasAte, quantia } from './nucleo.js';
+import * as banco from './banco.js';
+import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar } from './comum.js';
+
+export const ESPECIES = { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' };
+const filtroEspecie = { '': 'Todos', ...ESPECIES };
+const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && a.qtd > 0 && !a.saiu).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
+export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito).sort((a, b) => a.data.localeCompare(b.data));
+export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0);
+
+export const abas = (atual, lista) => `<div class="abas">${Object.entries(lista).map(([k, t]) => `<button data-a="trocar" data-tela="${k}" class="${k === atual ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
+const abasSitio = (a) => abas(a, { lembretes: 'Lembretes', animais: 'Animais', vacinas: 'Vacinas' });
+
+export function cartaLembrete(l) {
+  const n = diasAte(l.data);
+  return `<div class="carta ${n <= 0 ? 'urgente' : n <= 3 ? 'aviso' : ''}"><div class="linha"><b>${esc(l.texto)}</b><span>${prazo(l.data)}</span></div>
+    <span class="apoio">${dataBr(l.data)}${l.aids?.length ? ` · ${esc(nomes(l.aids))}` : ''}</span>
+    <div class="tres"><button class="botao" data-a="feito" data-id="${l.rid}">Feito</button><button class="botao claro" data-a="adiar" data-id="${l.rid}">Adiar</button>
+    ${l.remedio ? `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>` : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div></div>`;
+}
+
+export const TELAS = {
+  lembretes() {
+    const lista = lembretesAbertos(), presos = carencias();
+    return { titulo: 'Sítio', corpo: `${abasSitio('lembretes')}
+      ${presos.map((t) => `<div class="carta urgente"><b>Não usar o leite até ${dataBr(t.carencia)}</b><span>${esc(nomes(t.aids))} · ${esc(t.remedio)}</span></div>`).join('')}
+      ${lista.length ? lista.map(cartaLembrete).join('') : '<p class="apoio">Nenhum lembrete. Eles aparecem quando você marca para repetir uma vacina.</p>'}
+      <button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
+      <button class="botao claro" data-a="novoLembrete">Novo lembrete</button>` };
+  },
+
+  animais() {
+    const lista = animais();
+    const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', filtroEspecie)}
+      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" ${achavel('animais', a.nome, a.especie)}>
+        <span>${esc(a.nome)}<small>${ESPECIES[a.especie] || ''}${a.lote ? ' · grupo' : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
+      : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
+    return { titulo: 'Sítio', corpo: `${abasSitio('animais')}<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}` };
+  },
+
+  animal({ id }) {
+    const a = app.E.animais.get(id);
+    const hist = app.E.tratamentos.filter((t) => t.aids.includes(id) && !app.E.anulados.has(t.id)).reverse();
+    const preso = carencias().filter((t) => t.aids.includes(id));
+    return { titulo: esc(a.nome), corpo: `
+      <div class="carta"><span class="apoio">${ESPECIES[a.especie] || ''}${a.sexo ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
+        <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? `Saiu (${a.saiu})` : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
+      ${preso.map((t) => `<div class="carta urgente"><b>Não usar o leite até ${dataBr(t.carencia)}</b></div>`).join('')}
+      <button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
+      <div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
+        <button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="vendeu">Vendi</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div>
+      <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
+      ${hist.length ? `<h2>Vacinas e remédios</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${dataBr(t.data)}</small></span></button>`).join('')}</div>` : ''}` };
+  },
+
+  novoAnimal({ id }) {
+    const a = app.E.animais.get(id) || { especie: 'bovino', lote: false, sexo: 'f' };
+    return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
+      ${id ? '' : grupo('É um só ou um grupo?', fichas('lote', { um: 'Um só', grupo: 'Um grupo' }, 'um'))}
+      ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
+      ${grupo('Bicho', fichas('especie', ESPECIES, a.especie))}
+      ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
+      ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
+      ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
+      <button class="botao">Salvar</button></form>` };
+  },
+
+  vacinas() {
+    const lista = app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id)).sort((a, b) => b.data.localeCompare(a.data));
+    return { titulo: 'Sítio', corpo: `${abasSitio('vacinas')}<button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
+      ${lista.length ? `${busca('vacinas', 'Procurar remédio ou animal')}<div class="lista">${lista.map((t) => `<button data-a="ver" data-id="${t.id}" ${achavel('vacinas', `${t.remedio} ${nomes(t.aids)}`)}>
+        <span>${esc(t.remedio)}<small>${dataBr(t.data)} · ${esc(nomes(t.aids))}</small></span></button>`).join('')}</div>${nada('vacinas')}` : '<p class="apoio">Nada anotado ainda.</p>'}` };
+  },
+
+  vacina({ id }) {
+    const lista = animais();
+    if (!lista.length) return { titulo: 'Vacina ou remédio', corpo: vazio('pata', 'Cadastre o animal ou o grupo primeiro.', 'Cadastrar', 'novoAnimal') };
+    return { titulo: 'Vacina ou remédio', formulario: true, corpo: `<form data-f="vacina">
+      ${campo('O que aplicou', 'remedio', 'required maxlength="60" placeholder="Nome do frasco"')}
+      <fieldset><legend>Em quem (pode marcar vários)</legend>${busca('emquem', 'Procurar animal')}<div class="fichas">${lista.map((a) =>
+        `<label ${achavel('emquem', a.nome)}><input type="checkbox" name="aid" value="${a.aid}" ${a.aid === id ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div></fieldset>
+      ${campo('Dia', 'data', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
+      ${grupo('Precisa repetir?', fichas('repetir', { '': 'Não', 15: '15 dias', 21: '21 dias', 30: '30 dias', 180: '6 meses', 365: '1 ano', outra: 'Outra data' }, ''))}
+      <div data-so="outra" hidden>${campo('Repetir no dia', 'quando', 'type="date"')}</div>
+      ${campo('Não usar o leite até', 'carencia', 'type="date"', 'Só se a bula mandar. Deixe vazio se não precisar.')}
+      <button class="botao">Salvar</button></form>` };
+  },
+};
+
+// Evento para o calendário do celular, que toca mesmo com o app fechado.
+async function calendario(l) {
+  const d = l.data.replaceAll('-', ''), limpa = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, ' ');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', 'BEGIN:VEVENT', `UID:${l.rid}@sitio`, `DTSTAMP:${d}T000000Z`,
+    `DTSTART:${d}T070000`, 'DURATION:PT30M', `SUMMARY:${limpa(l.texto)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Lembrete', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const arquivo = new File([ics], 'lembrete.ics', { type: 'text/calendar' });
+  if (navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const u = URL.createObjectURL(arquivo);
+  Object.assign(document.createElement('a'), { href: u, download: 'lembrete.ics' }).click();
+  setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+const perguntarCalendario = (l) => {
+  if (app.previa) return;
+  folha(`<h2>Avisar no celular?</h2><p>O app só mostra o lembrete quando está aberto. O calendário do celular toca mesmo com ele fechado.</p><button type="button" class="botao" id="porCalendario">Pôr no calendário</button>`);
+  $('#porCalendario').onclick = () => { fechar(); calendario(l); };
+};
+
+export const ACOES = {
+  async feito(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Marcado como feito'); },
+  apagarLembrete(b) { ACOES.feito(b); },
+  adiar(b) {
+    const rid = b.dataset.id;
+    const para = (n) => `<button type="button" class="botao claro" data-a="adiarPara" data-id="${rid}" data-n="${n}">${n === 1 ? 'Amanhã' : `Daqui a ${n} dias`}</button>`;
+    folha(`<h2>Adiar para quando?</h2>${para(1)}${para(3)}${para(7)}`);
+  },
+  async adiarPara(b) { fechar(); await lancar('lembrete', { rid: b.dataset.id, data: somarDias(diaLocal(), Number(b.dataset.n)) }, 'Lembrete adiado'); },
+  novoLembrete() {
+    folha(`<h2>Novo lembrete</h2>${campo('Lembrar de quê', 'texto', 'required maxlength="60"')}${campo('Dia', 'data', `type="date" required min="${diaLocal()}" value="${somarDias(diaLocal(), 1)}"`)}<button class="botao">Salvar</button>`, async (f) => {
+      const d = { rid: banco.novoId(), texto: f.elements.texto.value.trim(), data: f.elements.data.value };
+      if (!d.texto || !d.data) return;
+      fechar(); if (await lancar('lembrete', d, 'Lembrete criado')) perguntarCalendario(d);
+    });
+  },
+  movAnimal(b) {
+    const a = app.E.animais.get(b.dataset.id), motivo = b.dataset.motivo;
+    const titulo = { nasceu: 'Quantos nasceram?', comprou: 'Quantos comprou?', vendeu: a.lote ? 'Quantos vendeu?' : `Vendeu ${a.nome}?`, morreu: a.lote ? 'Quantos morreram?' : `${a.nome} morreu?` }[motivo];
+    const comDinheiro = motivo === 'vendeu' || motivo === 'comprou';
+    folha(`<h2>${esc(titulo)}</h2>${a.lote ? campo('Quantos', 'qtd', 'inputmode="numeric" required') : ''}
+      ${comDinheiro ? `${campo('Valor total (R$)', 'valor', num)}${grupo('Forma', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'dinheiro'))}` : ''}<button class="botao">Salvar</button>`, async (f) => {
+      let n = 1;
+      if (a.lote) { n = precisaNumero(f, 'qtd', 'inteiro'); if (n == null) return; n /= 1000; }
+      const sai = motivo === 'vendeu' || motivo === 'morreu';
+      if (sai && n > app.E.animais.get(a.aid).qtd) return torrada(`Só tem ${a.qtd}.`);
+      const d = { aid: a.aid, delta: sai ? -n : n, motivo };
+      if (comDinheiro && f.elements.valor.value.trim()) { d.valor = precisaNumero(f, 'valor', 'dinheiro'); if (d.valor == null) return; d.forma = f.elements.forma.value; }
+      fechar(); await lancar('animal_mov', d, 'Anotado');
+    });
+  },
+};
+
+export const FORMULARIOS = {
+  async animal(f, { id }) {
+    const nome = f.elements.nome.value.trim(); if (!nome) return;
+    if (animais().some((a) => a.aid !== id && a.nome.toLowerCase() === nome.toLowerCase())) return torrada('Já existe um com esse nome.');
+    const d = { aid: id || banco.novoId(), nome, especie: f.elements.especie.value, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim() };
+    if (!id) {
+      d.lote = f.elements.lote.value === 'grupo';
+      if (d.lote) { const q = precisaNumero(f, 'qtd', 'inteiro'); if (q == null) return; d.qtd = q / 1000; }
+    }
+    if (await lancar('animal', d, id ? 'Dados mudados' : `${nome} cadastrado`)) app.concluir();
+  },
+  async vacina(f) {
+    const aids = [...f.querySelectorAll('[name=aid]:checked')].map((x) => x.value);
+    const remedio = f.elements.remedio.value.trim(), data = f.elements.data.value, rep = f.elements.repetir.value;
+    if (!remedio || !data) return;
+    if (!aids.length) return torrada('Marque em quem aplicou.');
+    const volta = rep === 'outra' ? f.elements.quando.value : rep ? somarDias(data, Number(rep)) : '';
+    if (rep === 'outra' && !volta) return torrada('Escolha o dia para repetir.');
+    const tid = banco.novoId(), t = { tid, remedio, aids, data, carencia: f.elements.carencia.value };
+    const varios = [{ tipo: 'tratamento', dados: t }];
+    const l = volta && { rid: banco.novoId(), de: tid, texto: `Repetir ${remedio}`, data: volta, aids, remedio };
+    if (l) varios.push({ tipo: 'lembrete', dados: l });
+    // Uma dose nova resolve o lembrete antigo do mesmo remédio nos mesmos animais.
+    for (const a of lembretesAbertos()) if (a.remedio?.toLowerCase() === remedio.toLowerCase() && a.aids.every((x) => aids.includes(x))) varios.push({ tipo: 'lembrete', dados: { rid: a.rid, feito: true } });
+    if (await lancarVarios(varios, volta ? `Anotado. Repetir ${dataBr(volta)}` : 'Anotado')) app.concluir(l && (() => perguntarCalendario(l)));
+  },
+};

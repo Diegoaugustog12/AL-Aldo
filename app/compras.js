@@ -1,0 +1,144 @@
+// Compras: preços por fornecedor, lista do que precisa e pedido pronto para o WhatsApp.
+import { cotar, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
+import * as banco from './banco.js';
+import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples } from './comum.js';
+import { abas } from './sitio.js';
+
+const CHAVE = 'sitio-lista';
+let lista = new Map();
+if (!app.previa) try { lista = new Map(JSON.parse(localStorage.getItem(CHAVE) || '[]')); } catch { /* sem guardar */ }
+const guardar = () => { if (!app.previa) try { localStorage.setItem(CHAVE, JSON.stringify([...lista])); } catch { /* sem guardar */ } };
+const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Lojas' });
+const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const porUnidade = (p, un) => `${dinheiro((p.preco * 1000) / p.tam)}/${un}`;
+const linkZap = (tel, texto) => { const n = tel.replace(/\D/g, ''); return `https://wa.me/${n.length <= 11 ? '55' : ''}${n}?text=${encodeURIComponent(texto)}`; };
+
+function planejar() {
+  const escolhidos = [...lista].map(([iid, qtd]) => ({ item: app.E.itens.get(iid), qtd })).filter((x) => x.item);
+  const porLoja = new Map(), semPreco = [];
+  for (const x of escolhidos) {
+    const [melhor] = cotar(app.E, x.item.iid, x.qtd);
+    if (!melhor) { semPreco.push(x); continue; }
+    if (!porLoja.has(melhor.fid)) porLoja.set(melhor.fid, []);
+    porLoja.get(melhor.fid).push({ ...x, ...melhor });
+  }
+  // Também mostra quanto sairia comprando tudo num lugar só.
+  const unicas = lojas().map((l) => {
+    const achados = escolhidos.map((x) => cotar(app.E, x.item.iid, x.qtd).find((c) => c.fid === l.fid));
+    return achados.every(Boolean) ? { loja: l, total: achados.reduce((s, c) => s + c.total, 0) } : null;
+  }).filter(Boolean).sort((a, b) => a.total - b.total);
+  return { escolhidos, porLoja, semPreco, unica: unicas[0] };
+}
+const linhaPedido = (x) => `- ${x.item.nome}: ${quantia(x.qtd, x.item.un)}${x.tam !== 1000 ? ` (${x.pacotes} x ${quantia(x.tam, x.item.un)})` : ''}`;
+const textoPedido = (xs) => `Olá! Aqui é ${autor()}, do sítio. Quero pedir:\n\n${xs.map(linhaPedido).join('\n')}\n\nPode confirmar o preço e quando fica pronto? Obrigado!`;
+
+export const TELAS = {
+  lista() {
+    const todos = itens(), { escolhidos, porLoja, semPreco, unica } = planejar();
+    if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre uma loja e o que você compra nela, com o preço.', 'Anotar um preço', 'preco')}` };
+    const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
+    return { titulo: 'Compras', corpo: `${abasCompras('lista')}
+      <h2>O que precisa comprar?</h2>${busca('lista', 'Procurar item')}
+      <div class="lista">${todos.map((i) => `<button data-a="querer" data-id="${i.iid}" ${achavel('lista', i.nome)} class="${lista.has(i.iid) ? 'marcado' : ''}">
+        <span>${esc(i.nome)}<small>${lista.has(i.iid) ? 'Toque para mudar' : 'Toque para pôr na lista'}</small></span><span class="valor">${lista.has(i.iid) ? quantia(lista.get(i.iid), i.un) : '+'}</span></button>`).join('')}</div>${nada('lista')}
+      ${escolhidos.length ? `<h2>Onde sai mais barato</h2>
+        ${[...porLoja].map(([fid, xs]) => { const l = app.E.lojas.get(fid); return `<div class="carta"><div class="linha"><b>${esc(l.nome)}</b><b>${dinheiro(xs.reduce((s, x) => s + x.total, 0))}</b></div>
+          ${xs.map((x) => `<div class="linha apoio"><span>${esc(x.item.nome)} · ${quantia(x.qtd, x.item.un)}${diasAte(diaLocal(new Date(x.quando))) < -30 ? ' · preço antigo' : ` · preço de ${dia(x.quando)}`}</span><span>${dinheiro(x.total)}</span></div>`).join('')}
+          <button class="botao" data-a="pedir" data-id="${fid}">Ver pedido para o WhatsApp</button></div>`; }).join('')}
+        ${semPreco.length ? `<div class="carta aviso"><b>Sem preço anotado</b><span>${semPreco.map((x) => esc(x.item.nome)).join(', ')}</span></div>` : ''}
+        ${porLoja.size > 1 ? `<div class="carta"><div class="linha"><span>Total nas ${porLoja.size} lojas</span><b>${dinheiro(total)}</b></div>${unica ? `<div class="linha"><span>Tudo só na ${esc(unica.loja.nome)}</span><b>${dinheiro(unica.total)}</b></div>` : ''}<span class="apoio">Conte também a viagem e o frete.</span></div>` : ''}
+        <div class="duas"><button class="botao claro" data-a="comprado">Já comprei</button><button class="botao claro" data-a="limparLista">Limpar lista</button></div>` : ''}` };
+  },
+
+  precos() {
+    const todos = itens();
+    return { titulo: 'Compras', corpo: `${abasCompras('precos')}<button class="botao" data-a="ir" data-tela="preco">Anotar um preço</button>
+      ${todos.length ? `${busca('precos', 'Procurar item')}${todos.map((i) => { const c = cotar(app.E, i.iid, 1000).sort((a, b) => a.preco / a.tam - b.preco / b.tam);
+        return `<div class="carta" ${achavel('precos', i.nome)}><h2>${esc(i.nome)}</h2>${c.map((p, k) => `<div class="linha"><span>${esc(app.E.lojas.get(p.fid).nome)}<small>${quantia(p.tam, i.un)} por ${dinheiro(p.preco)} · ${dia(p.quando)}</small></span><span class="${k ? '' : 'barato'}">${porUnidade(p, i.un)}</span></div>`).join('') || '<span class="apoio">Sem preço</span>'}
+          <button class="botao claro" data-a="ir" data-tela="preco" data-id="${i.iid}">Anotar preço deste</button></div>`; }).join('')}${nada('precos')}` : '<p class="apoio">Anote quanto custa cada coisa em cada loja.</p>'}` };
+  },
+
+  preco({ id }) {
+    const i = app.E.itens.get(id);
+    if (!lojas().length) return { titulo: 'Anotar preço', corpo: vazio('loja', 'Cadastre primeiro a loja, com o WhatsApp.', 'Cadastrar loja', 'novaLoja') };
+    return { titulo: 'Anotar preço', formulario: true, corpo: `<form data-f="preco">
+      ${campo('O que é', 'nome', `required maxlength="40" list="nomes-itens" value="${esc(i?.nome)}" placeholder="Ex.: Ração de galinha, Coalho"`)}
+      <datalist id="nomes-itens">${itens().map((x) => `<option value="${esc(x.nome)}">`).join('')}</datalist>
+      ${grupo('Mede em', fichas('un', { kg: 'quilo', L: 'litro', un: 'unidade' }, i?.un || 'kg'))}
+      ${grupo('Em qual loja', fichas('fid', Object.fromEntries(lojas().map((l) => [l.fid, l.nome])), lojas().length === 1 ? lojas()[0].fid : ''))}
+      ${campo('Tamanho da embalagem', 'tam', 'inputmode="decimal" required placeholder="25"', 'Saco de 25 kg é 25. Frasco de meio litro é 0,5.')}
+      ${campo('Preço da embalagem (R$)', 'preco', `${num} required`)}
+      <button class="botao">Salvar</button></form>` };
+  },
+
+  fornecedores() {
+    return { titulo: 'Compras', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar loja</button>
+      ${lojas().length ? `${busca('lojas', 'Procurar loja')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhuma loja ainda.</p>'}` };
+  },
+
+  novaLoja({ id }) {
+    const l = app.E.lojas.get(id) || {};
+    return { titulo: id ? 'Mudar loja' : 'Nova loja', formulario: true, corpo: `<form data-f="loja">
+      ${campo('Nome da loja', 'nome', `required maxlength="40" value="${esc(l.nome)}"`)}
+      ${campo('WhatsApp com DDD', 'tel', `type="tel" required maxlength="20" value="${esc(l.tel)}" placeholder="(24) 99999-9999"`)}
+      <button class="botao">Salvar</button></form>` };
+  },
+};
+
+export const ACOES = {
+  querer(b) {
+    const i = app.E.itens.get(b.dataset.id);
+    folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : ''}"`)}<button class="botao">Pôr na lista</button>
+      ${lista.has(i.iid) ? `<button type="button" class="botao perigo" data-a="tirarDaLista" data-id="${i.iid}">Tirar da lista</button>` : ''}`, (f) => {
+      const q = precisaNumero(f, 'qtd', i.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
+      lista.set(i.iid, q); guardar(); fechar(); app.desenhar();
+    });
+  },
+  tirarDaLista(b) { lista.delete(b.dataset.id); guardar(); fechar(); app.desenhar(); },
+  limparLista() { lista.clear(); guardar(); app.desenhar(); },
+  pedir(b) {
+    const l = app.E.lojas.get(b.dataset.id), texto = textoPedido(planejar().porLoja.get(l.fid));
+    folha(`<h2>Pedido para ${esc(l.nome)}</h2><label class="campo">Pode mudar o texto<textarea name="texto" rows="9">${esc(texto)}</textarea></label>
+      <a class="botao" id="zap" target="_blank" rel="noopener" href="${esc(linkZap(l.tel, texto))}">Abrir no WhatsApp</a>`);
+    $('[name=texto]').oninput = (e) => { $('#zap').href = linkZap(l.tel, e.target.value); };
+  },
+  comprado() {
+    const { porLoja } = planejar();
+    const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
+    folha(`<h2>Quanto pagou?</h2>${campo('Valor total (R$)', 'valor', `${num} required value="${total ? emTexto(total, 100, 2) : ''}"`)}${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Lançar despesa do sítio</button>`, async (f) => {
+      const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
+      const descricao = `Compra: ${planejar().escolhidos.map((x) => x.item.nome).join(', ')}`.slice(0, 120);
+      const forma = f.elements.forma.value; fechar();
+      if (await lancar('despesa', { descricao, valor, forma, area: 'sitio' }, 'Despesa lançada')) { lista.clear(); guardar(); app.desenhar(); }
+    });
+  },
+  // Do lembrete de vacina direto para a lista de compras.
+  async comprarRemedio(b) {
+    const l = app.E.lembretes.get(b.dataset.id);
+    let i = itens().find((x) => simples(x.nome) === simples(l.remedio));
+    if (!i) { i = { iid: banco.novoId(), nome: l.remedio, un: 'un' }; if (!(await lancar('item', i))) return; }
+    if (!lista.has(i.iid)) { lista.set(i.iid, 1000); guardar(); }
+    torrada('Está na lista de compras'); app.desenhar();
+  },
+};
+
+export const FORMULARIOS = {
+  async preco(f) {
+    const nome = f.elements.nome.value.trim(), fid = f.elements.fid.value;
+    if (!nome) return;
+    if (!fid) return torrada('Escolha a loja.');
+    const tam = precisaNumero(f, 'tam', 'peso'); if (tam == null) return;
+    const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
+    const antigo = itens().find((x) => simples(x.nome) === simples(nome));
+    const i = { iid: antigo?.iid || banco.novoId(), nome, un: f.elements.un.value };
+    if (await lancarVarios([{ tipo: 'item', dados: i }, { tipo: 'preco', dados: { iid: i.iid, fid, tam, preco } }], 'Preço anotado')) app.concluir();
+  },
+  async loja(f, { id }) {
+    const nome = f.elements.nome.value.trim(), tel = f.elements.tel.value.trim();
+    if (!nome) return;
+    if (tel.replace(/\D/g, '').length < 10) return torrada('Coloque o DDD no WhatsApp.');
+    if (lojas().some((l) => l.fid !== id && simples(l.nome) === simples(nome))) return torrada('Já existe uma loja com esse nome.');
+    if (await lancar('loja', { fid: id || banco.novoId(), nome, tel }, 'Loja salva')) app.concluir();
+  },
+};

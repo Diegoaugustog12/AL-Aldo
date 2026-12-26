@@ -28,3 +28,14 @@ Um sistema só, com dois ícones: **Aldo** (Android) e **Lívia** (iPhone). Mesm
 - A inscrição estadual é de produtor rural ou de comércio?
 - Cobre a revenda de queijo e ovos comprados?
 - Já existe certificado digital?
+
+## Entregue depois da vistoria (dez/2026)
+- Loja: busca, categorias, filtros, barra de baixo, correções de cancelamento, duplicados e conferências.
+- Sítio: animais e grupos, vacina/remédio com retorno, carência do leite, lembretes, calendário do celular.
+- Compras: lojas com WhatsApp, preços, lista, mais barato e pedido pronto.
+
+## Ainda não feito
+- Aviso com o app fechado (depende do calendário do celular).
+- Leite e ovos do dia, produção de queijo, cria/prenhez, estoque de ração.
+- Venda com data anterior; contas a pagar com vencimento.
+- Teste em celulares reais e com o Supabase de verdade.
