@@ -8,7 +8,7 @@ import * as compras from './compras.js';
 const PERFIS = { aldo: { nome: 'Aldo' }, livia: { nome: 'Lívia' } };
 const CATEGORIAS = { queijo: 'Queijos', leite: 'Leite', ovo: 'Ovos', carne: 'Carnes', outro: 'Outros' };
 
-let pilha = [{ tela: 'inicio' }], carrinho = new Map(), periodo = 'hoje', periodoLucro = 'mes', quantos = 150, pendente = null, outroDia = '', ultimaVenda = null;
+let pilha = [{ tela: 'inicio' }], carrinho = new Map(), periodo = 'hoje', periodoLucro = 'mes', quantos = 150, pendente = null, outroDia = '', ultimaVenda = null, verAvisos = false;
 const aqui = () => pilha[pilha.length - 1];
 
 // ---------- Peças ----------
@@ -17,8 +17,7 @@ const nomeForma = (forma, maquina) => forma === 'cartao' && MAQUINAS[maquina] ? 
 const todosProdutos = () => [...app.E.produtos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const produtosAtivos = () => todosProdutos().filter((p) => p.ativo !== false);
 const clientesOrdenados = () => [...app.E.clientes.values()].sort((a, b) => (b.deve > 0) - (a.deve > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-const linhaItem = ([ic, nome, sub, toque]) => `<button ${toque}><span class="bola">${icone(ic)}</span><span class="nome-item">${nome}<small>${sub}</small></span><span class="seta">›</span></button>`;
-const grupoDeItens = (titulo, itens) => `<h2 class="titulo-grupo">${titulo}</h2><div class="lista icones">${itens.map(linhaItem).join('')}</div>`;
+const blocos = (titulo, itens) => `<h2 class="titulo-grupo">${titulo}</h2><div class="blocos">${itens.map(([ic, nome, toque, extra]) => `<button ${toque}>${icone(ic)}<span>${nome}</span>${extra ? `<small>${extra}</small>` : ''}</button>`).join('')}</div>`;
 
 // ---------- Atalhos de cada um (ficam no próprio celular) ----------
 const toqueIr = (tela, id = '') => `data-a="ir" data-tela="${tela}" data-id="${id}"`;
@@ -63,7 +62,7 @@ function atencao() {
     const contas = [...app.E.aPagar.values()], perto = contas.filter((c) => c.vence && diasAte(c.vence) <= 3).sort((a, b) => a.vence.localeCompare(b.vence));
     item('moeda', perto.length ? `Conta: ${esc(perto[0].texto)}` : 'Contas a pagar', perto.length ? `${reais(perto[0].valor)} · ${prazo(perto[0].vence)}` : reais(contas.reduce((s, c) => s + c.valor, 0)), 'contas', perto.some((c) => diasAte(c.vence) <= 0));
   }
-  return linhas.length ? `<h2>Precisa de atenção</h2><div class="lista icones">${linhas.join('')}</div>` : '<div class="carta"><b>Tudo em dia</b><span class="apoio">Nenhum aviso para hoje.</span></div>';
+  return linhas.length ? `<h2 class="titulo-grupo">Precisa de atenção</h2><div class="lista icones">${linhas.slice(0, verAvisos ? 99 : 2).join('')}</div>${linhas.length > 2 && !verAvisos ? `<button class="link" data-a="todosAvisos">Ver mais ${linhas.length - 2}</button>` : ''}` : '<div class="carta"><b>Tudo em dia</b><span class="apoio">Nenhum aviso para hoje.</span></div>';
 }
 
 const PERIODOS = { hoje: 'Hoje', semana: '7 dias', mes: 'Este mês', passado: 'Mês passado' };
@@ -103,38 +102,32 @@ const TELAS = {
   },
 
   areaLoja() {
-    const mes = resumo(app.E, ...intervalo('mes'));
-    const ativos = produtosAtivos(), baixos = ativos.filter((p) => p.estoque <= (p.minimo || 0)).length;
-    return { titulo: 'Loja', corpo: saldos() + grupoDeItens('Dinheiro', [
-      ['moeda', 'Extrato', 'O que entrou e saiu', 'data-a="ir" data-tela="extrato"'],
-      ['caixa', 'Lucro e mais vendidos', `Este mês: ${reais(mes.lucro)}`, 'data-a="ir" data-tela="dinheiro"'],
-      ['mais', 'Lançar despesa', 'Anotar um gasto', 'data-a="ir" data-tela="despesa" data-id="loja"']])
-      + grupoDeItens('Produtos', [
-        ['queijo', 'Estoque', `${ativos.length} ${ativos.length === 1 ? 'produto' : 'produtos'}${baixos ? ` · ${baixos} acabando` : ''}`, 'data-a="ir" data-tela="estoque"'],
-        ['caixa', 'Chegou mercadoria', 'Somar no estoque', 'data-a="chegou"'],
-        ['mais', 'Cadastrar produto', 'Nome, preço e foto', 'data-a="ir" data-tela="produto"']])
-      + grupoDeItens('Cadastros e compras', [
-        ['caderno', 'Cadastrar cliente', 'Nome, WhatsApp e dívida', 'data-a="novoCliente"'],
-        ['compras', 'Compras e fornecedores', 'Lista, preços e WhatsApp', 'data-a="ir" data-tela="lista"']]) };
+    const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0)).length;
+    return { titulo: 'Loja', corpo: saldos() + blocos('Dinheiro', [
+      ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'],
+      ['caixa', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
+      ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"']])
+      + blocos('Produtos', [
+        ['queijo', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''],
+        ['loja', 'Chegou', 'data-a="chegou"'],
+        ['compras', 'Compras', 'data-a="ir" data-tela="lista"']]) };
   },
 
   areaSitio() {
     const bichos = [...app.E.animais.values()].filter((a) => a.ativo !== false && !a.saiu).reduce((s, a) => s + (a.lote ? a.qtd : 1), 0);
     const avisos = sitio.lembretesAbertos().length;
-    return { titulo: 'Sítio', corpo: grupoDeItens('Produção de hoje', [
-      ['leite', 'Tirei leite', 'Entra no estoque', 'data-a="produzir" data-id="leite"'],
-      ['ovo', 'Colhi ovos', 'Entra no estoque', 'data-a="produzir" data-id="ovo"'],
-      ['queijo', 'Fiz queijo', 'Baixa o leite usado', 'data-a="produzir" data-id="queijo"'],
-      ['caixa', 'Ver produção', 'Hoje e 7 dias', 'data-a="ir" data-tela="producao"']])
-      + grupoDeItens('Animais e saúde', [
-        ['sitio', 'Animais', `${bichos} no sítio`, 'data-a="ir" data-tela="animais"'],
-        ['mais', 'Cadastrar animal ou grupo', 'Vaca, porco, galinha…', 'data-a="ir" data-tela="novoAnimal"'],
-        ['seringa', 'Dei vacina ou remédio', 'Com lembrete para repetir', 'data-a="ir" data-tela="vacina"'],
-        ['relogio', 'Avisos e lembretes', avisos ? `${avisos} em aberto` : 'Nenhum em aberto', 'data-a="ir" data-tela="lembretes"']])
-      + grupoDeItens('Ração, remédio e gastos', [
-        ['compras', 'Lista de compras', 'O que falta e onde é mais barato', 'data-a="ir" data-tela="lista"'],
-        ['loja', 'Fornecedores', 'WhatsApp de cada um', 'data-a="ir" data-tela="fornecedores"'],
-        ['moeda', 'Gasto do sítio', 'Anotar um gasto', 'data-a="ir" data-tela="despesa" data-id="sitio"']]) };
+    return { titulo: 'Sítio', corpo: blocos('Anotar produção', [
+      ['leite', 'Tirei leite', 'data-a="produzir" data-id="leite"'],
+      ['ovo', 'Colhi ovos', 'data-a="produzir" data-id="ovo"'],
+      ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"']])
+      + blocos('Animais', [
+        ['sitio', 'Animais', 'data-a="ir" data-tela="animais"', `${bichos}`],
+        ['seringa', 'Remédio', 'data-a="ir" data-tela="vacina"'],
+        ['relogio', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : '']])
+      + blocos('Controle', [
+        ['caixa', 'Produção', 'data-a="ir" data-tela="producao"'],
+        ['compras', 'Compras', 'data-a="ir" data-tela="lista"'],
+        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="sitio"']]) };
   },
 
   vender() {
@@ -446,6 +439,7 @@ const ACOES = {
     for (const x of b.parentElement.children) x.classList.toggle('ativo', x === b);
     filtrar();
   },
+  todosAvisos() { verAvisos = true; desenhar(); },
   verMais() { quantos += 150; desenhar(); },
   limpar() { carrinho = new Map(); outroDia = ''; desenhar(); },
   diaDaVenda() {

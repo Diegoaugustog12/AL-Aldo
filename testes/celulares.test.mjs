@@ -39,7 +39,7 @@ const inicio = async (p) => { while (await p.locator('.voltar').count()) { const
 const puxar = (p) => p.evaluate(() => dispatchEvent(new Event('online')));
 const total = async () => Number((await db.query(`select count(*) n from lancamentos where tipo='venda'`)).rows[0].n);
 const abrir = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaLoja]'); await p.click(`main [data-tela=${t}]:visible >> nth=0`); };
-const noSitio = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaSitio]'); await p.click(`main .lista [data-tela=${t}]`); };
+const noSitio = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaSitio]'); await p.click(`main [data-tela=${t}]`); };
 const vender = async (p, vezes, forma) => { await inicio(p); await p.click('.principal'); for (let i = 0; i < vezes; i++) await p.click('.produto'); await p.click(`.pagar >> text=${forma}`); };
 const estoque = async (p) => { await abrir(p, 'estoque'); const t = await p.textContent('.lista .valor'); await inicio(p); return t; };
 
@@ -103,7 +103,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await noSitio(A.p, 'lembretes'); await A.p.click('text=Dei vacina ou remédio'); await A.p.fill('[name=remedio]', 'Vermífugo'); await A.p.getByRole('checkbox', { name: 'Mimosa' }).check();
     await A.p.getByRole('radio', { name: '15 dias' }).check(); await A.p.click('button:has-text("Salvar")');
     await A.p.click('dialog >> button:has-text("Voltar")'); await A.p.waitForSelector('text=Repetir Vermífugo');
-    await noSitio(A.p, 'fornecedores'); await A.p.click('text=Cadastrar fornecedor');
+    await noSitio(A.p, 'lista'); await A.p.click('.abas >> text=Fornecedores'); await A.p.click('text=Cadastrar fornecedor');
     await A.p.fill('[name=nome]', 'Agro Um'); await A.p.fill('[name=tel]', '(24) 99999-0000'); await A.p.click('button:has-text("Salvar")');
     await A.p.click('.abas >> text=Preços'); await A.p.click('text=Anotar um preço'); await A.p.fill('[name=nome]', 'Ração'); await A.p.getByRole('radio', { name: 'quilo' }).check(); await A.p.fill('[name=tam]', '25'); await A.p.fill('[name=preco]', '68'); await A.p.click('button:has-text("Salvar")');
     await A.p.click('.abas >> text=Lista'); await A.p.click('.lista button:has-text("Ração")'); await A.p.fill('dialog [name=qtd]', '40'); await A.p.click('dialog >> button.botao:text-is("Pôr na lista")');
