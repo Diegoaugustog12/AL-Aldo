@@ -131,17 +131,17 @@ export const TELAS = {
 };
 
 // Evento para o calendário do celular, que toca mesmo com o app fechado.
-async function calendario(l) {
+export async function calendario(l) {
   const d = l.data.replaceAll('-', ''), limpa = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, ' ');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', 'BEGIN:VEVENT', `UID:${l.rid}@sitio`, `DTSTAMP:${d}T000000Z`,
-    `DTSTART:${d}T070000`, 'DURATION:PT30M', `SUMMARY:${limpa(l.texto)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Lembrete', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    `DTSTART:${d}T070000`, 'DURATION:PT30M', `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const arquivo = new File([ics], 'lembrete.ics', { type: 'text/calendar' });
   if (navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const u = URL.createObjectURL(arquivo);
   Object.assign(document.createElement('a'), { href: u, download: 'lembrete.ics' }).click();
   setTimeout(() => URL.revokeObjectURL(u), 10000);
 }
-const perguntarCalendario = (l) => {
+export const perguntarCalendario = (l) => {
   if (app.previa) return;
   folha(`<h2>Avisar no celular?</h2><p>O app só mostra o lembrete quando está aberto. O calendário do celular toca mesmo com ele fechado.</p><button type="button" class="botao" id="porCalendario">Pôr no calendário</button>`);
   $('#porCalendario').onclick = () => { fechar(); calendario(l); };

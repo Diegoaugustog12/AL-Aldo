@@ -35,6 +35,7 @@ export function calcular(lancamentos) {
   const produtos = new Map(), clientes = new Map(), aPagar = new Map();
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const encomendas = new Map();
+  const tarefas = new Map();
   const producoes = [], contado = new Map();
   let custos = {}, config = {};
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
@@ -50,6 +51,7 @@ export function calcular(lancamentos) {
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
+    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, prioridade: d.prioridade, itens: d.itens.map((nome) => ({ nome, ok: false })) });
     if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
@@ -188,6 +190,14 @@ export function calcular(lancamentos) {
       case 'lembrete':
         if (!semEfeito.has(d.de)) lembretes.set(d.rid, { ...lembretes.get(d.rid), ...d });
         break;
+      case 'tarefa': { // Cada toque muda só o seu pedaço, para um celular não desfazer o do outro.
+        const t = tarefas.get(d.tid);
+        if (!t || d.texto) break;
+        if (d.marca && t.itens[d.marca.n]) t.itens[d.marca.n].ok = d.marca.ok;
+        for (const nome of d.mais || []) t.itens.push({ nome, ok: false });
+        for (const k of ['data', 'prioridade', 'feito', 'apagada']) if (d[k] !== undefined) t[k] = d[k];
+        break;
+      }
       case 'loja':
         lojas.set(d.fid, { ...lojas.get(d.fid), ...d });
         break;
@@ -213,7 +223,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { config, encomendas, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { config, tarefas, encomendas, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos,
       ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }

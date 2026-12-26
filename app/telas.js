@@ -7,6 +7,7 @@ import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
 import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
+import * as tarefas from './tarefas.js';
 import * as analise from './analise.js';
 import { intervalo } from './analise.js';
 
@@ -35,7 +36,7 @@ const ATALHOS = {
   queijo: ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"'], vacina: ['seringa', 'Dei remédio', toqueIr('vacina')],
   fiado: ['caderno', 'Recebi fiado', toqueIr('fiado')], gastei: ['mais', 'Gastei', toqueIr('despesa')], extrato: ['moeda', 'Extrato', toqueIr('extrato')],
   fecho: ['moeda', 'Fechamento', toqueIr('fechamento')], contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
-  estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['compras', 'Encomendas', toqueIr('encomendas')], historico: ['relogio', 'Histórico', toqueIr('historico')],
+  tarefas: ['relogio', 'Tarefas', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['compras', 'Encomendas', toqueIr('encomendas')], historico: ['relogio', 'Histórico', toqueIr('historico')],
 };
 const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'vacina', 'fiado', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato', 'encomendas'] };
 const fixados = {};
@@ -75,6 +76,7 @@ function atencao() {
   for (const e of encomendas.abertas().filter((x) => diasAte(x.data) <= 1)) item('compras', `Entregar: ${esc(encomendas.nomeDe(e))}`, `${prazo(e.data)} · ${esc(encomendas.oQue(e))}`, 'encomendas', true);
   for (const t of sitio.carencias()) item('leite', `${sitio.naoUsar(t)}: ${esc(t.aids.map((i) => app.E.animais.get(i)?.nome).join(', '))}`, `até ${dataBr(t.carencia)}`, 'lembretes', true);
   for (const l of sitio.lembretesAbertos().filter((x) => diasAte(x.data) <= 7).slice(0, 4)) item('seringa', esc(l.texto), prazo(l.data), 'lembretes', diasAte(l.data) <= 0);
+  for (const t of tarefas.abertas().filter((x) => diasAte(x.data) <= 0 || (x.prioridade === 'alta' && diasAte(x.data) <= 1)).slice(0, 3)) item('relogio', esc(t.texto), `${prazo(t.data)}${tarefas.falta(t).length ? ` · falta ${esc(tarefas.falta(t).join(', '))}` : ''}`, 'tarefas', t.prioridade === 'alta' || diasAte(t.data) < 0);
   const acabando = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0));
   if (acabando.length) item('caixa', `${acabando.length} ${acabando.length === 1 ? 'produto acabando' : 'produtos acabando'}`, esc(acabando.slice(0, 3).map((p) => p.nome).join(', ')), 'estoque');
   for (const i of compras.acabando().slice(0, 3)) item('compras', `${esc(i.nome)} acabando`, compras.textoSobra(i), 'lista', false);
@@ -161,7 +163,7 @@ const TELAS = {
     // Queijo pode ser por unidade ou por quilo: não soma um com o outro.
     const queijos = ['un', 'kg'].map((un) => [app.E.producoes.filter((x) => Date.parse(x.quando) >= de && app.E.produtos.get(x.pid)?.un === un && categoria(app.E.produtos.get(x.pid)) === 'queijo').reduce((t, x) => t + x.qtd, 0), un]).filter(([q]) => q).map(([q, un]) => quantia(q, un)).join(' + ') || '0 un';
     const feitos = produtosAtivos().filter((p) => p.faz).map((p) => ['outro', `Fiz ${esc(p.nome)}`, `data-a="produzir" data-id="${p.pid}"`]);
-    return { titulo: 'Sítio', corpo: blocos('Anotar produção', [
+    return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) + blocos('Anotar produção', [
       ['leite', 'Tirei leite', 'data-a="produzir" data-id="leite"'],
       ['ovo', 'Colhi ovos', 'data-a="produzir" data-id="ovo"'],
       ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"'],
@@ -306,7 +308,7 @@ const TELAS = {
 
   historico() {
     const AREA = { encomenda: 'vendas', venda: 'vendas', recebimento: 'vendas', despesa: 'dinheiro', pagamento: 'dinheiro', conta: 'dinheiro', producao: 'sitio', entrada: 'loja', ajuste: 'loja', produto: 'loja', cliente: 'loja', animal: 'sitio', animal_mov: 'sitio', tratamento: 'sitio', lembrete: 'sitio', loja: 'compras', item: 'compras', preco: 'compras' };
-    const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'custos', 'config'].includes(l.tipo)).reverse();
+    const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'tarefa', 'custos', 'config'].includes(l.tipo)).reverse();
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
       const titulo = d === ultimo ? '' : `<h3 ${achavel('historico', '', 'tudo')} data-dia>${d}</h3>`; ultimo = d;
@@ -384,8 +386,8 @@ function descrever(l) {
 }
 
 // ---------- Desenho ----------
-Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS);
-const AREA_DA_TELA = { encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS);
+const AREA_DA_TELA = { tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'sitio', novaLoja: 'sitio' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
@@ -771,8 +773,8 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
-Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES);
-Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS);
+Object.assign(ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES);
+Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;
   if (!c.classList.contains('busca')) return;
