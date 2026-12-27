@@ -138,7 +138,7 @@ export const ACOES = {
       fechar();
       if (!para || igual(para, t)) return void lancar('tarefa', d, 'Tarefa mudada');
       await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: t.texto, data: d.data, hora: d.hora, prioridade: d.prioridade,
-        itens: [...t.itens, ...d.mais.map((nome) => ({ nome, ok: false }))], ...para, de: banco.meuId() } }], 'Tarefa mudada');
+        itens: [...t.itens, ...d.mais.map((nome) => ({ nome, ok: false }))], ...para, de: t.de || banco.meuId(), por: t.por } }], 'Tarefa mudada');
     });
   },
   apagarTarefa(b) {

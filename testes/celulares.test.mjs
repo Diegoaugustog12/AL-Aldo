@@ -196,4 +196,13 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   assert.deepEqual(erros, []);
   await ctx.close();
 });
+test('perfil: troca a senha e zera tudo nos dois celulares', async () => {
+  await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('main >> text=Perfil e ajustes'); await A.p.click('text=Meu perfil');
+  await A.p.click('text=Trocar minha senha'); await A.p.fill('dialog [name=senha]', 'nova123'); await A.p.fill('dialog [name=repete]', 'nova123');
+  await A.p.click('text=Trocar a senha'); await A.p.waitForSelector('text=Senha trocada');
+  await A.p.click('text=Zerar e começar'); await A.p.fill('dialog [name=palavra]', 'zerar'); await A.p.click('text=Zerar tudo'); await A.p.waitForSelector('text=Zerado');
+  assert.equal(await total(), 0);
+  await puxar(L.p); await inicio(L.p); await L.p.click('#nav [data-tela=historico]'); await L.p.waitForSelector('text=Nada lançado ainda');
+  await puxar(A.p); await inicio(A.p); await A.p.click('#nav [data-tela=historico]'); await A.p.waitForSelector('text=Nada lançado ainda');
+});
 test.after(async () => { await nav.close(); await nuvem.fechar(); site.closeAllConnections(); site.close(); await db.close(); });

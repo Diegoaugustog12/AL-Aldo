@@ -10,16 +10,16 @@ export function textoSobra(i) {
   if (!x) return '';
   return `Em casa: ${quantia(x.qtd, i.un)}${x.dias == null ? '' : ` · dá ${x.dias} ${x.dias === 1 ? 'dia' : 'dias'}`}`;
 }
-const CHAVE = 'sitio-lista';
-let lista = new Map();
-if (!app.previa) try { lista = new Map(JSON.parse(localStorage.getItem(CHAVE) || '[]')); } catch { /* sem guardar */ }
-const guardar = () => { if (!app.previa) try { localStorage.setItem(CHAVE, JSON.stringify([...lista])); } catch { /* sem guardar */ } };
 const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Fornecedores' });
 const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 export const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+// Vai junto no item, então os dois celulares veem a mesma lista.
+const naLista = () => new Map(itens().filter((i) => i.quer > 0).map((i) => [i.iid, i.quer]));
+const querer = (iid, quer) => ({ tipo: 'item', dados: { iid, quer } });
 const porUnidade = (p, un) => `${dinheiro((p.preco * 1000) / p.tam)}/${un}`;
 
 function planejar() {
+  const lista = naLista();
   const escolhidos = [...lista].map(([iid, qtd]) => ({ item: app.E.itens.get(iid), qtd })).filter((x) => x.item);
   const porLoja = new Map(), semPreco = [];
   for (const x of escolhidos) {
@@ -40,7 +40,7 @@ const textoPedido = (xs) => `Olá! Aqui é ${autor()}, do sítio. Quero pedir:\n
 
 export const TELAS = {
   lista() {
-    const todos = itens(), { escolhidos, porLoja, semPreco, unica } = planejar();
+    const todos = itens(), lista = naLista(), { escolhidos, porLoja, semPreco, unica } = planejar();
     if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre um fornecedor e o que você compra nela, com o preço.', 'Anotar um preço', 'preco')}` };
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
     return { titulo: 'Compras', corpo: `${abasCompras('lista')}
@@ -61,7 +61,7 @@ export const TELAS = {
     return { titulo: 'Compras', corpo: `${abasCompras('precos')}<button class="botao" data-a="ir" data-tela="preco">Anotar um preço</button>
       ${todos.length ? `${busca('precos', 'Procurar item')}${todos.map((i) => { const c = cotar(app.E, i.iid, 1000).sort((a, b) => a.preco / a.tam - b.preco / b.tam);
         return `<div class="carta" ${achavel('precos', i.nome)}><h2>${esc(i.nome)}</h2><button class="botao claro" data-a="tenho" data-id="${i.iid}">${textoSobra(i) || 'Anotar quanto tem em casa'}</button>${c.map((p, k) => `<div class="linha"><span>${esc(app.E.lojas.get(p.fid).nome)}<small>${quantia(p.tam, i.un)} por ${dinheiro(p.preco)} · ${dia(p.quando)}</small></span><span class="${k ? '' : 'barato'}">${porUnidade(p, i.un)}</span></div>`).join('') || '<span class="apoio">Sem preço</span>'}
-          <button class="botao claro" data-a="ir" data-tela="preco" data-id="${i.iid}">Anotar preço deste</button></div>`; }).join('')}${nada('precos')}` : '<p class="apoio">Anote quanto custa cada coisa em cada loja.</p>'}` };
+          <button class="botao claro" data-a="ir" data-tela="preco" data-id="${i.iid}">Anotar preço deste</button><button class="link" data-a="mudarCompra" data-id="${i.iid}">Mudar ou excluir</button></div>`; }).join('')}${nada('precos')}` : '<p class="apoio">Anote quanto custa cada coisa em cada loja.</p>'}` };
   },
 
   preco({ id }) {
@@ -98,13 +98,25 @@ export const ACOES = {
       if (await lancar('loja', { fid: l.fid, ativo: false }, 'Fornecedor excluído')) app.concluir();
     });
   },
-  querer(b) {
+  mudarCompra(b) {
     const i = app.E.itens.get(b.dataset.id);
+    folha(`<h2>Mudar item</h2>${campo('Nome', 'nome', `required maxlength="40" value="${esc(i.nome)}"`)}<button class="botao">Salvar</button><button type="button" class="botao perigo" data-a="excluirCompra" data-id="${i.iid}">Excluir item</button>`, async (f) => {
+      const nome = f.elements.nome.value.trim(); if (!nome) return;
+      if (itens().some((x) => x.iid !== i.iid && simples(x.nome) === simples(nome))) return torrada('Já existe um item com esse nome.');
+      fechar(); await lancar('item', { iid: i.iid, nome }, 'Item mudado');
+    });
+  },
+  excluirCompra(b) {
+    const i = app.E.itens.get(b.dataset.id);
+    confirmar(`Excluir ${i.nome}?`, 'Sai dos preços e da lista.', 'Excluir', () => lancar('item', { iid: i.iid, ativo: false, quer: 0 }, 'Item excluído'));
+  },
+  querer(b) {
+    const i = app.E.itens.get(b.dataset.id), lista = naLista();
     folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : ''}"`)}<button class="botao">Pôr na lista</button>
       <button type="button" class="botao claro" data-a="tenho" data-id="${i.iid}">Anotar quanto tem em casa</button>
       ${lista.has(i.iid) ? `<button type="button" class="botao perigo" data-a="tirarDaLista" data-id="${i.iid}">Tirar da lista</button>` : ''}`, (f) => {
       const q = precisaNumero(f, 'qtd', i.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
-      lista.set(i.iid, q); guardar(); fechar(); app.desenhar();
+      fechar(); return lancarVarios([querer(i.iid, q)], 'Na lista');
     });
   },
   tenho(b) {
@@ -117,8 +129,8 @@ export const ACOES = {
       fechar(); await lancar('item', { iid: i.iid, tem, porDia, contado: diaLocal() }, 'Anotado');
     });
   },
-  tirarDaLista(b) { lista.delete(b.dataset.id); guardar(); fechar(); app.desenhar(); },
-  limparLista() { lista.clear(); guardar(); app.desenhar(); },
+  async tirarDaLista(b) { fechar(); await lancarVarios([querer(b.dataset.id, 0)], 'Tirado da lista'); },
+  async limparLista() { await lancarVarios([...naLista().keys()].map((iid) => querer(iid, 0)), 'Lista limpa'); },
   pedir(b) {
     const l = app.E.lojas.get(b.dataset.id), texto = textoPedido(planejar().porLoja.get(l.fid));
     folha(`<h2>Pedido para ${esc(l.nome)}</h2><label class="campo">Pode mudar o texto<textarea name="texto" rows="9">${esc(texto)}</textarea></label>
@@ -132,17 +144,16 @@ export const ACOES = {
       const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
       const descricao = `Compra: ${[...planejar().porLoja.values()].flat().map((x) => x.item.nome).join(', ')}`.slice(0, 120);
       const forma = f.elements.forma.value, area = f.elements.area.value;
-      const { escolhidos, porLoja, semPreco } = planejar(), antes = [...lista];
+      const { escolhidos, porLoja, semPreco } = planejar();
       // O que tem estoque acompanhado já soma o que chegou.
       const chegou = [...porLoja.values()].flat().filter((x) => x.item.tem != null).map((x) => ({ iid: x.item.iid, qtd: x.pacotes * x.tam }));
       fechar();
-      const feita = await lancar('despesa', { descricao, valor, forma, area, ...(chegou.length && { chegou }) });
-      if (!feita) return;
       // Item sem preço não entrou na conta, então continua na lista.
-      lista = new Map(porLoja.size ? antes.filter(([iid]) => semPreco.some((x) => x.item.iid === iid)) : []);
-      guardar(); app.desenhar();
-      torrada(escolhidos.length > lista.size ? 'Despesa lançada' : 'Anotado', 'Desfazer', async () => {
-        if (await lancar('anula', { alvo: feita.id })) { lista = new Map(antes); guardar(); app.desenhar(); torrada('Desfeito'); }
+      const sairam = porLoja.size ? [...porLoja.values()].flat().map((x) => x.item.iid) : escolhidos.map((x) => x.item.iid);
+      const feitas = await lancarVarios([{ tipo: 'despesa', dados: { descricao, valor, forma, area, ...(chegou.length && { chegou }) } }, ...sairam.map((iid) => querer(iid, 0))]);
+      if (!feitas) return;
+      torrada(semPreco.length && porLoja.size ? 'Despesa lançada' : 'Anotado', 'Desfazer', async () => {
+        if (await lancarVarios(feitas.map((x) => ({ tipo: 'anula', dados: { alvo: x.id } })))) torrada('Desfeito');
       });
     });
   },
@@ -151,8 +162,8 @@ export const ACOES = {
     const l = app.E.lembretes.get(b.dataset.id);
     let i = itens().find((x) => simples(x.nome) === simples(l.remedio));
     if (!i) { i = { iid: banco.novoId(), nome: l.remedio, un: 'un' }; if (!(await lancar('item', i))) return; }
-    if (!lista.has(i.iid)) { lista.set(i.iid, 1000); guardar(); }
-    torrada('Está na lista de compras'); app.desenhar();
+    if (naLista().has(i.iid)) return torrada('Está na lista de compras');
+    await lancarVarios([querer(i.iid, 1000)], 'Está na lista de compras');
   },
 };
 

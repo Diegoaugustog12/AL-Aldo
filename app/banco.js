@@ -1,7 +1,10 @@
 // Guarda tudo no celular e conversa com a nuvem (Supabase) quando há internet.
 import { CONFIG } from './config.js';
 
-export const temNuvem = Boolean(CONFIG.url && CONFIG.chave);
+// Demonstração: dados inventados, só na memória.
+export const demo = (() => { try { return localStorage.getItem('sitio-demo') === '1'; } catch { return false; } })();
+export const ligarDemo = (sim) => { try { localStorage.setItem('sitio-demo', sim ? '1' : ''); } catch { /* sem guardar */ } };
+export const temNuvem = !demo && Boolean(CONFIG.url && CONFIG.chave);
 // O modo teste usa outro banco: dado de teste nunca sobe para a nuvem.
 const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
 
@@ -24,6 +27,7 @@ function gravar(fn) {
 
 export async function abrir(aoMudar) {
   avisar = aoMudar;
+  if (demo) { situacao.soMemoria = true; return; }
   try {
     const r = indexedDB.open(NOME, 1);
     r.onupgradeneeded = () => {
@@ -110,7 +114,7 @@ async function chamar(caminho, opcoes = {}, comSessao = true) {
 
 async function guardarSessao(j, extra = {}) {
   const antes = situacao.sessao?.uid === j.user.id ? situacao.sessao : {};
-  situacao.sessao = { ...antes, ...extra, acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000, uid: j.user.id };
+  situacao.sessao = { ...antes, ...extra, acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000, uid: j.user.id, email: j.user.email || antes.email };
   situacao.precisaEntrar = false;
   await gravar((_, m) => m.put(situacao.sessao, 'sessao'));
 }
@@ -168,10 +172,11 @@ async function meuAcesso() {
   if (!r.ok) throw new Error(`nuvem ${r.status}`);
   const [m] = await r.json();
   if (!m) throw new Error('Este login ainda não foi liberado para o sítio.');
-  const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS, grupos: m.grupos || [] };
+  const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS, grupos: m.grupos || [], email: m.email || s.email };
   const chave = (x) => JSON.stringify([x.ativo, x.admin, x.areas, x.grupos]);
   const mudou = s.ativo !== undefined && chave(s) !== chave(novo);
   if (mudou) await limpar();
+  await conferirZeragem();
   Object.assign(situacao.sessao, novo);
   await gravar((_, meta) => meta.put(situacao.sessao, 'sessao'));
   if (novo.ativo && m.ativo !== undefined) {
@@ -187,6 +192,40 @@ async function meuAcesso() {
     if (JSON.stringify(lista) !== JSON.stringify(convites)) { convites = lista; return true; }
   }
   return mudou;
+}
+
+// Depois de "Zerar e começar", cada celular apaga o que é de antes.
+async function conferirZeragem() {
+  const r = await chamar('/rest/v1/zeragem?select=quando');
+  if (!r.ok) return; // Banco ainda sem essa parte.
+  const [z] = await r.json();
+  if (!z || z.quando === situacao.sessao.zerado) return;
+  const fora = [...lancamentos.values()].filter((l) => Date.parse(l.criado_em) <= Date.parse(z.quando)).map((l) => l.id);
+  situacao.sessao.zerado = z.quando; ultimoSeq = 0;
+  await gravar((s, m) => { fora.forEach((id) => s.delete(id)); m.put(0, 'seq'); m.put(situacao.sessao, 'sessao'); });
+  fora.forEach((id) => lancamentos.delete(id));
+  avisar(true);
+}
+
+async function funcao(nome, dados) {
+  let r;
+  try {
+    if (situacao.sessao.vence - Date.now() < 60000) await renovar();
+    r = await chamar(`/rest/v1/rpc/${nome}`, { method: 'POST', body: JSON.stringify(dados) });
+  } catch { throw new Error('Não salvou. Confira a internet e tente de novo.'); }
+  if (r.ok) return;
+  const j = await r.json().catch(() => ({}));
+  throw new Error(/email_em_uso/.test(j.message) ? 'Esse e-mail já é de outra pessoa.' : /email_invalido/.test(j.message) ? 'Confira o e-mail.' : 'A nuvem não deixou salvar.');
+}
+export async function mudarAcesso(alvo, email, senha) {
+  await funcao('mudar_acesso', { alvo, novo_email: email, nova_senha: senha });
+  if (email && alvo === meuId()) situacao.sessao.email = email;
+  await sincronizar();
+}
+export async function zerar() {
+  if (temNuvem) { await funcao('zerar_tudo', {}); return sincronizar(); }
+  await gravar((s) => s.clear());
+  lancamentos.clear();
 }
 
 async function gravarConvite(caminho, opcoes) {

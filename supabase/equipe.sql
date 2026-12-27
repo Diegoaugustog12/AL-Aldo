@@ -126,4 +126,44 @@ create policy "le pela area" on public.lancamentos for select to authenticated
 drop policy if exists "lanca pela area" on public.lancamentos;
 create policy "lanca pela area" on public.lancamentos for insert to authenticated with check (public.posso_lancar(tipo, dados));
 
+-- Perfil: o administrador troca e-mail e senha de qualquer pessoa; cada um troca a própria senha.
+update public.membros m set email = u.email from auth.users u where u.id = m.user_id and m.email = '';
+create or replace function public.mudar_acesso(alvo uuid, novo_email text default null, nova_senha text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare mail text := lower(trim(novo_email));
+begin
+  if not exists (select 1 from public.membros where user_id = alvo) then raise exception 'sem_permissao'; end if;
+  if not coalesce(public.sou_admin() or (alvo = auth.uid() and public.sou_membro() and mail is null), false) then raise exception 'sem_permissao'; end if;
+  if mail is not null then
+    if mail !~ '^[^@ ]+@[^@ ]+[.][^@ ]+$' then raise exception 'email_invalido'; end if;
+    if exists (select 1 from auth.users where lower(email) = mail and id <> alvo) then raise exception 'email_em_uso'; end if;
+    update auth.users set email = mail, updated_at = now() where id = alvo;
+    update auth.identities set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(mail)), updated_at = now() where user_id = alvo and provider = 'email';
+    update public.membros set email = mail where user_id = alvo;
+  end if;
+  if nova_senha is not null then
+    if length(nova_senha) < 6 then raise exception 'senha_curta'; end if;
+    update auth.users set encrypted_password = extensions.crypt(nova_senha, extensions.gen_salt('bf')), updated_at = now() where id = alvo;
+    -- Quem teve a senha trocada por outra pessoa precisa entrar de novo.
+    if alvo <> auth.uid() then delete from auth.sessions where user_id = alvo; end if;
+  end if;
+end $$;
+
+-- "Zerar e começar de verdade": apaga os lançamentos e avisa os celulares.
+create table if not exists public.zeragem (id int primary key default 1 check (id = 1), quando timestamptz not null);
+alter table public.zeragem enable row level security;
+revoke all on public.zeragem from anon, authenticated;
+grant select on public.zeragem to authenticated;
+drop policy if exists "membro ve a zeragem" on public.zeragem;
+create policy "membro ve a zeragem" on public.zeragem for select to authenticated using (public.sou_membro());
+create or replace function public.zerar_tudo() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not coalesce(public.sou_admin(), false) then raise exception 'sem_permissao'; end if;
+  delete from public.lancamentos where true;
+  insert into public.zeragem (id, quando) values (1, now()) on conflict (id) do update set quando = excluded.quando;
+end $$;
+revoke all on function public.mudar_acesso(uuid, text, text), public.zerar_tudo() from public, anon;
+grant execute on function public.mudar_acesso(uuid, text, text), public.zerar_tudo() to authenticated;
+
 select nome, admin, ativo from public.membros order by ativo desc, nome;

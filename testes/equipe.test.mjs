@@ -95,3 +95,29 @@ test('tarefas: grupo, pessoa, todos e sem destino; funcionário cria só para si
   assert.equal(await ve(ALDO), 'obras,hebe,geral,antiga,minha,do-grupo');
   assert.equal(await ve(H), 'hebe,geral');
 });
+
+test('perfil: só o administrador troca o acesso dos outros, e zerar apaga tudo', async () => {
+  const db = await criarBanco();
+  const NOVO = randomUUID();
+  await db.query(`insert into auth.users (id, email) values ($1, 'joao@x.com')`, [NOVO]);
+  await como(db, ALDO, `update membros set ativo=true, areas='{vender}' where user_id=$1`, [NOVO]);
+  const mudar = (uid, alvo, email, senha) => como(db, uid, 'select mudar_acesso($1,$2,$3)', [alvo, email, senha]);
+
+  await assert.rejects(mudar(NOVO, ALDO, null, 'abcdef'), /sem_permissao/);
+  await assert.rejects(mudar(NOVO, NOVO, 'outro@x.com', null), /sem_permissao/);
+  await assert.rejects(mudar(FORA, FORA, null, 'abcdef'), /sem_permissao/);
+  await assert.rejects(mudar(ALDO, NOVO, 'aldo@exemplo.com', null), /email_em_uso/);
+  await mudar(NOVO, NOVO, null, 'minha-nova');
+  await mudar(ALDO, NOVO, 'Joao2@x.com', 'trocada1');
+  const [u] = (await db.query('select email, encrypted_password = extensions.crypt($2, encrypted_password) ok from auth.users where id=$1', [NOVO, 'trocada1'])).rows;
+  assert.deepEqual(u, { email: 'joao2@x.com', ok: true });
+
+  await lancar(db, ALDO, 'venda', { total: 1 });
+  await assert.rejects(como(db, NOVO, 'select zerar_tudo()'), /sem_permissao/);
+  await como(db, ALDO, 'select zerar_tudo()');
+  assert.deepEqual(await tipos(db, ALDO), []);
+  assert.equal((await como(db, NOVO, 'select * from zeragem')).length, 1);
+  await db.exec('begin');
+  await db.exec(readFileSync(new URL('../supabase/conferir.sql', import.meta.url), 'utf8').replace(/^begin;|^rollback;/gm, ''));
+  await db.exec('rollback');
+});

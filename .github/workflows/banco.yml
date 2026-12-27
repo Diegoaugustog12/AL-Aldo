@@ -37,3 +37,4 @@ jobs:
           echo "Conectado em $PGHOST"
           # Tudo ou nada: se um comando falhar, o banco fica como estava.
           psql -v ON_ERROR_STOP=1 --single-transaction -f supabase/esquema.sql -f supabase/equipe.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/conferir.sql

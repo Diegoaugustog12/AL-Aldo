@@ -52,7 +52,7 @@ export function calcular(lancamentos) {
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
-    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, de: d.de || '', por: autor || '', todos: !!d.todos, grupos: d.grupos || [], pessoas: d.pessoas || (d.para ? [d.para] : []), prioridade: d.prioridade, hora: d.hora || '', itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
+    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, de: d.de || '', por: d.por || autor || '', todos: !!d.todos, grupos: d.grupos || [], pessoas: d.pessoas || (d.para ? [d.para] : []), prioridade: d.prioridade, hora: d.hora || '', itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
     if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
@@ -82,7 +82,8 @@ export function calcular(lancamentos) {
         break;
       case 'encomenda': {
         const e = encomendas.get(d.eid), nome = () => clientes.get(e.cid)?.nome || 'cliente';
-        if (d.total != null) { if (d.sinal) mov(l, 'entrou', d.sinal, d.forma, `Sinal de ${nome()}`); }
+        if (d.muda) { if (e?.situacao === 'aberta') Object.assign(e, d.muda); }
+        else if (d.total != null) { if (d.sinal) mov(l, 'entrou', d.sinal, d.forma, `Sinal de ${nome()}`); }
         else if (e?.situacao === 'aberta' && d.situacao === 'cancelada') {
           e.situacao = 'cancelada';
           if (d.devolveu && e.sinal) mov(l, 'saiu', e.sinal, d.forma, `Devolvi o sinal de ${nome()}`);

@@ -14,15 +14,23 @@ export const linkDe = (c) => new URL(`../equipe/?convite=${c.codigo}`, location.
 const recado = (c) => `Olá, ${c.nome}! Toque no link, escreva o e-mail ${c.email} e crie sua senha: ${linkDe(c)}`;
 
 const OLHO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
-const senha = (nome, rotulo, extra) => `<label class="campo">${rotulo}<span class="com-olho"><input name="${nome}" type="password" required ${extra}>
+export const senha = (nome, rotulo, extra) => `<label class="campo">${rotulo}<span class="com-olho"><input name="${nome}" type="password" required ${extra}>
   <button type="button" data-a="verSenha" aria-label="Mostrar a senha" aria-pressed="false">${OLHO}</button></span></label>`;
 const email = '<label class="campo">E-mail<input name="email" type="email" autocomplete="username" autocapitalize="none" required></label>';
+
+/** Devolve a senha se as duas forem iguais. */
+export function verificarSenhas(f) {
+  const a = f.elements.senha.value;
+  if (a.length < 6) return void torrada('Use pelo menos 6 letras ou números.');
+  if (a !== f.elements.repete.value) return void torrada('As duas senhas estão diferentes.');
+  return a;
+}
 
 export function formLogin(convite, novo, aviso) {
   return `<form data-f="${novo ? 'cadastro_' : 'login'}">${email}
     ${senha('senha', novo ? 'Crie uma senha (6 ou mais)' : 'Senha', novo ? 'minlength="6" autocomplete="new-password"' : 'autocomplete="current-password"')}
     ${novo ? senha('repete', 'Escreva a senha de novo', 'minlength="6" autocomplete="new-password"') : ''}
-    <p class="negativo" role="alert">${esc(aviso)}</p><button class="botao">${novo ? 'Criar senha' : 'Entrar'}</button></form>
+    <p class="negativo" role="alert">${esc(aviso)}</p>${novo ? '' : '<p class="apoio">Esqueceu a senha? Peça ao administrador.</p>'}<button class="botao">${novo ? 'Criar senha' : 'Entrar'}</button></form>
     ${convite ? `<button class="botao claro" data-a="trocarLogin" data-novo="${novo ? '' : '1'}">${novo ? 'Já tenho senha' : 'Primeiro acesso'}</button>` : ''}`;
 }
 
@@ -85,6 +93,7 @@ export const ACOES = {
     const m = banco.equipe.find((x) => x.user_id === b.dataset.id);
     folha(`<h2>${esc(m.nome)}</h2><p class="apoio">${esc(m.email)}</p>${permissoes(m.areas, m.admin, m.grupos)}
       <button class="botao">${m.ativo ? 'Salvar' : 'Liberar'}</button>
+      <div class="duas"><button type="button" class="botao claro" data-a="senhaMembro" data-id="${m.user_id}">Trocar senha</button><button type="button" class="botao claro" data-a="emailMembro" data-id="${m.user_id}">Trocar e-mail</button></div>
       ${m.ativo ? `<button type="button" class="botao perigo" data-a="bloquearMembro" data-id="${m.user_id}">Bloquear</button>` : ''}`,
     (f) => salvar(() => banco.mudarMembro(m.user_id, { ativo: true, ...lidas(f) }), 'Salvo'));
   },

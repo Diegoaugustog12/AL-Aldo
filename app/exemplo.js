@@ -22,7 +22,13 @@ globalThis.EXEMPLO = () => {
     l(3, 'preco', { iid: 'i2', fid: 'f1', tam: 1000, preco: 4200 }), l(3, 'preco', { iid: 'i2', fid: 'f2', tam: 1000, preco: 3850 }), l(3, 'preco', { iid: 'i3', fid: 'f1', tam: 25000, preco: 9500 }),
   ];
   const conta = (chave, dados) => l(1, 'custos', { chave, ...dados });
-  return [...sitio,
+  const agenda = [
+    l(1, 'tarefa', { tid: 'x1', texto: 'Consertar a cerca do pasto', data: em(0), prioridade: 'alta', itens: ['Arame', 'Alicate'], todos: true }, 'Aldo'),
+    l(1, 'tarefa', { tid: 'x2', texto: 'Lavar as formas de queijo', data: em(1), prioridade: 'media', itens: [], todos: true }),
+    l(2, 'cliente', { cid: 'c-ex', nome: 'Seu Antônio (exemplo)', tel: '24 90000-0003' }),
+    l(1, 'encomenda', { eid: 'en1', cid: 'c-ex', itens: [{ pid: 'q', qtd: 2000, preco: 3500 }], obs: '', total: 7000, sinal: 2000, data: em(2), forma: 'pix' }),
+  ];
+  return [...sitio, ...agenda,
     conta('o|produzir', { preco: 1500, qtd: 40000, racao: 28000, remedio: 3000, horas: 20000 }),
     conta('o|comprar', { preco: 1500, qtd: 40000, compra: 1100, horas: 4000 }),
     conta('q|proprio', { preco: 3500, qtd: 40000, porUn: 5000, custoLitro: 280, insumos: 200, horas: 30000 }),

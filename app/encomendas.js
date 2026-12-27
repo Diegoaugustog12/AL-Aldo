@@ -22,6 +22,7 @@ function carta(e) {
     <span>${esc(oQue(e))}</span><span class="apoio">${dataBr(e.data)} · ${reais(e.total)}${e.sinal ? ` · falta ${reais(e.total - e.sinal)}` : ''}</span>
     <button class="botao" data-a="entregar" data-id="${e.eid}">Entreguei</button>
     <div class="duas"><button class="botao claro" data-a="avisarPedido" data-id="${e.eid}" data-qual="confirmar">Confirmar no WhatsApp</button><button class="botao claro" data-a="avisarPedido" data-id="${e.eid}" data-qual="pronto">Avisar: está pronto</button></div>
+    <button class="link" data-a="ir" data-tela="novaEncomenda" data-id="${e.eid}">Mudar pedido</button>
     <button class="link" data-a="cancelarEncomenda" data-id="${e.eid}">Cancelar encomenda</button></div>`;
 }
 
@@ -33,35 +34,44 @@ export const TELAS = {
       ${separar.size ? `<div class="carta"><h2>Para separar</h2>${[...separar].map(([pid, q]) => { const p = produto(pid); return `<div class="linha"><span>${esc(p?.nome || 'produto')}</span><b class="${p && q > p.estoque ? 'negativo' : ''}">${quantia(q, p?.un || '')} · tem ${quantia(p?.estoque || 0, p?.un || '')}</b></div>`; }).join('')}</div>` : ''}
       ${lista.length ? lista.map(carta).join('') : '<p class="apoio">Nenhuma encomenda esperando.</p>'}` };
   },
-  novaEncomenda() {
-    const lista = [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.preco > 0).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return { titulo: 'Nova encomenda', formulario: true, corpo: `<form data-f="encomenda">
-      ${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
-      ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}
-      ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(precoDe(p))}`, `q_${p.pid}`, 'inputmode="decimal" placeholder="0"')).join('')) : ''}
-      ${campo('Outra coisa ou observação', 'obs', 'maxlength="100" placeholder="Ex.: 1 leitão limpo"')}
-      ${campo('Valor combinado (R$)', 'total', num, 'Vazio = soma dos produtos')}
-      ${campo('Entregar no dia', 'data', `type="date" required value="${somarDias(diaLocal(), 1)}" min="${diaLocal()}"`)}
-      ${campo('Sinal que já pagou (R$)', 'sinal', num)}
-      ${grupo('Sinal pago em', fichas('forma', { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }, 'pix'))}
+  novaEncomenda({ id }) {
+    const e = app.E.encomendas.get(id), antes = new Map((e?.itens || []).map((i) => [i.pid, i]));
+    const soma = (e?.itens || []).reduce((s, i) => s + valorItem(i.preco, i.qtd), 0);
+    const lista = [...app.E.produtos.values()].filter((p) => antes.has(p.pid) || (p.ativo !== false && p.preco > 0)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { titulo: e ? `Pedido de ${esc(nomeDe(e))}` : 'Nova encomenda', formulario: true, corpo: `<form data-f="encomenda">
+      ${e ? '' : `${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
+      ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}`}
+      ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)).join('')) : ''}
+      ${campo('Outra coisa ou observação', 'obs', `maxlength="100" placeholder="Ex.: 1 leitão limpo" value="${esc(e?.obs || '')}"`)}
+      ${campo('Valor combinado (R$)', 'total', `${num} value="${e && e.total !== soma ? emTexto(e.total, 100, 2) : ''}"`, 'Vazio = soma dos produtos')}
+      ${campo('Entregar no dia', 'data', `type="date" required value="${e?.data || somarDias(diaLocal(), 1)}" min="${e && e.data < diaLocal() ? e.data : diaLocal()}"`)}
+      ${e ? (e.sinal ? `<p class="apoio">Sinal pago: ${reais(e.sinal)}</p>` : '') : `${campo('Sinal que já pagou (R$)', 'sinal', num)}
+      ${grupo('Sinal pago em', fichas('forma', { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }, 'pix'))}`}
       <button class="botao">Salvar encomenda</button></form>` };
   },
 };
 
 export const FORMULARIOS = {
-  async encomenda(f) {
-    const nome = f.elements.nome.value.trim(); if (!nome) return;
+  async encomenda(f, { id }) {
+    const e = app.E.encomendas.get(id);
+    const nome = e ? '' : f.elements.nome.value.trim(); if (!e && !nome) return;
     const itens = [];
     for (const p of app.E.produtos.values()) {
       const el = f.elements[`q_${p.pid}`]; if (!el?.value.trim()) continue;
       const qtd = precisaNumero(f, `q_${p.pid}`, p.un === 'un' ? 'inteiro' : 'peso'); if (qtd == null) return;
-      itens.push({ pid: p.pid, qtd, preco: precoDe(p) });
+      itens.push({ pid: p.pid, qtd, preco: e?.itens.find((i) => i.pid === p.pid)?.preco ?? precoDe(p) });
     }
     const obs = f.elements.obs.value.trim();
     if (!itens.length && !obs) return torrada('Escreva o que foi pedido.');
     let total = itens.reduce((s, i) => s + valorItem(i.preco, i.qtd), 0), sinal = 0;
     if (f.elements.total.value.trim()) { total = precisaNumero(f, 'total', 'dinheiro'); if (total == null) return; }
     if (!total) return torrada('Escreva o valor combinado.');
+    if (e) {
+      if (e.sinal > total) return torrada('O sinal está maior que o valor.');
+      const data = f.elements.data.value; if (!data) return;
+      if (await lancar('encomenda', { eid: e.eid, muda: { itens, obs, total, data } }, 'Pedido mudado')) app.concluir();
+      return;
+    }
     if (f.elements.sinal.value.trim()) { sinal = precisaNumero(f, 'sinal', 'dinheiro', 0); if (sinal == null) return; }
     if (sinal > total) return torrada('O sinal está maior que o valor.');
     const data = f.elements.data.value; if (!data) return;
