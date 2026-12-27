@@ -7,17 +7,29 @@ do $$ begin
     alter table public.membros add column admin boolean not null default false, add column areas text[] not null default '{}',
       add column ativo boolean not null default false, add column pedido text not null default '',
       add column email text not null default '';
-    update public.membros set admin = true, ativo = true, areas = '{vender,loja,sitio}';
+    update public.membros set admin = true, ativo = true, areas = '{vender,estoque,encomendas,dinheiro,producao,animais}';
   end if;
 end $$;
 
--- Cadastro novo entra bloqueado, esperando liberação.
+-- Convites: o administrador cadastra o e-mail; o código vai no link e impede que outra pessoa use o e-mail.
+create table if not exists public.convites (
+  email text primary key,
+  codigo text not null,
+  nome text not null,
+  admin boolean not null default false,
+  areas text[] not null default '{}',
+  criado_em timestamptz not null default now()
+);
+
+-- Com convite certo entra liberado; sem convite entra bloqueado.
 create or replace function public.novo_cadastro() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare c public.convites;
 begin
-  insert into public.membros (user_id, email, nome, pedido)
-  values (new.id, new.email, left(coalesce(nullif(trim(new.raw_user_meta_data->>'nome'), ''), split_part(new.email, '@', 1)), 40),
-    left(coalesce(new.raw_user_meta_data->>'pedido', ''), 60))
+  delete from public.convites x where x.email = lower(new.email) and x.codigo = new.raw_user_meta_data->>'convite' returning * into c;
+  insert into public.membros (user_id, email, nome, admin, areas, ativo)
+  values (new.id, new.email, coalesce(c.nome, left(split_part(new.email, '@', 1), 40)),
+    coalesce(c.admin, false), coalesce(c.areas, '{}'), c.email is not null)
   on conflict (user_id) do nothing;
   return new;
 end $$;
@@ -34,14 +46,17 @@ $$ select exists (select 1 from public.membros where user_id = auth.uid() and at
 create or replace function public.tenho_area(area text) returns boolean language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.membros where user_id = auth.uid() and ativo and (admin or area = any (areas))) $$;
 
--- O que cada área enxerga. Dinheiro da loja não vai para o celular de quem é só do sítio.
+-- O que cada permissão enxerga. Os valores da loja só vão para quem precisa deles.
 create or replace function public.posso_ler(tipo text, dados jsonb) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select public.tenho_area('loja')
+  select public.tenho_area('dinheiro')
     or (public.sou_membro() and (tipo = 'anula'
       or (tipo = 'tarefa' and (not dados ? 'texto' or coalesce(dados->>'para', '') in ('', auth.uid()::text)))))
     or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','encomenda','produto','categoria','ajuste','entrada','producao','config','distintas','animal','animal_mov'))
-    or (public.tenho_area('sitio') and (tipo in ('animal','animal_mov','tratamento','lembrete','producao','produto','categoria','item','preco','loja','ajuste','config','distintas')
+    or (public.tenho_area('estoque') and tipo in ('produto','categoria','entrada','ajuste','producao','venda','config','distintas','loja'))
+    or (public.tenho_area('encomendas') and tipo in ('encomenda','cliente','venda','recebimento','produto','categoria','entrada','ajuste','producao','config','distintas'))
+    or (public.tenho_area('producao') and tipo in ('producao','produto','categoria','ajuste','config','animal','animal_mov','tratamento'))
+    or (public.tenho_area('animais') and (tipo in ('animal','animal_mov','tratamento','lembrete','producao','produto','categoria','item','preco','loja','ajuste','config','distintas')
       or (tipo = 'despesa' and dados->>'area' = 'sitio')))
 $$;
 -- volatile: o Desfazer precisa enxergar o que veio no mesmo envio.
@@ -50,9 +65,20 @@ language sql volatile security definer set search_path = '' as $$
   select public.sou_admin() or (public.posso_ler(tipo, dados) and case
     when tipo = 'tarefa' then not dados ?| array['texto','data','hora','prioridade','apagada','mais']
     when tipo = 'anula' then exists (select 1 from public.lancamentos l where l.id::text = posso_lancar.dados->>'alvo' and l.autor_id = auth.uid())
-    when tipo = 'config' then public.tenho_area('loja')
-    else true end)
+    else public.tenho_area('dinheiro')
+      or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','animal_mov'))
+      or (public.tenho_area('estoque') and tipo in ('produto','categoria','entrada','ajuste','producao','loja','distintas'))
+      or (public.tenho_area('encomendas') and tipo in ('encomenda','cliente','venda','recebimento'))
+      or (public.tenho_area('producao') and tipo in ('producao','ajuste'))
+      or (public.tenho_area('animais') and tipo in ('animal','animal_mov','tratamento','lembrete','producao','item','preco','loja','ajuste','despesa'))
+    end)
 $$;
+
+alter table public.convites enable row level security;
+revoke all on public.convites from anon, authenticated;
+grant select, insert, update, delete on public.convites to authenticated;
+drop policy if exists "admin cuida dos convites" on public.convites;
+create policy "admin cuida dos convites" on public.convites for all to authenticated using (public.sou_admin()) with check (public.sou_admin());
 
 drop policy if exists "ver o proprio cadastro" on public.membros;
 create policy "ver o proprio cadastro" on public.membros for select to authenticated

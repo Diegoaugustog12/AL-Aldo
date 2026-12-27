@@ -32,7 +32,7 @@ let ouvindo = null;
 export const TELAS = {
   tarefas() {
     const lista = abertas();
-    return { titulo: 'Tarefas', corpo: `${banco.pode('sitio') ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) : ''}
+    return { titulo: 'Tarefas', corpo: `${(banco.pode('producao') || banco.pode('animais')) ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) : ''}
       ${banco.admin() ? '<button class="botao" data-a="ir" data-tela="novaTarefa">Adicionar tarefa</button>' : ''}
       ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo prio ${p}">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
         || '<p class="apoio">Nenhuma tarefa esperando.</p>'}` };

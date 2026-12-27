@@ -538,3 +538,8 @@ main > h2:not(.titulo-grupo) { font-size: 15px; font-weight: 600; color: var(--a
 /* Equipe */
 .linha-fixa { padding: 12px 16px; }
 .linha-fixa small { display: block; opacity: .6; }
+
+.com-olho { position: relative; display: block; }
+.com-olho input { width: 100%; padding-right: 56px; }
+.com-olho button { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; color: inherit; opacity: .5; }
+.com-olho button[aria-pressed=true] { opacity: 1; }

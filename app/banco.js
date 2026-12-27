@@ -6,8 +6,8 @@ export const temNuvem = Boolean(CONFIG.url && CONFIG.chave);
 const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
 
 export const lancamentos = new Map();
-export const AREAS = ['vender', 'loja', 'sitio'];
-export let equipe = [];
+export const AREAS = ['vender', 'estoque', 'encomendas', 'dinheiro', 'producao', 'animais'];
+export let equipe = [], convites = [];
 export const situacao = { recusados: 0, sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
 let bd = null, avisar = () => {}, rodando = null, repetir = false, ultimoSeq = 0;
 
@@ -126,15 +126,16 @@ export async function entrar(email, senha) {
   await comecar(await r.json());
 }
 
-export async function cadastrar({ nome, email, senha, pedido }) {
-  const r = await auth('/auth/v1/signup', { email, password: senha, data: { nome, pedido } }, 'Sem internet. Para criar o cadastro, precisa de internet.');
+export async function cadastrar({ email, senha, convite }) {
+  const r = await auth('/auth/v1/signup', { email, password: senha, data: { convite } }, 'Sem internet. Para criar o cadastro, precisa de internet.');
   const j = await r.json().catch(() => ({}));
   const codigo = j.error_code || j.code;
-  if (codigo === 'user_already_exists') throw new Error('Este e-mail já tem cadastro. Toque em Entrar.');
+  if (codigo === 'user_already_exists') throw new Error('Este e-mail já tem senha. Toque em Já tenho senha.');
   if (codigo === 'weak_password') throw new Error('Senha fraca. Use pelo menos 6 letras ou números.');
   if (codigo === 'signup_disabled') throw new Error('O cadastro pelo app ainda não foi ligado.');
   if (!r.ok || !j.access_token) throw new Error('Não deu para criar o cadastro. Fale com o administrador.');
-  await comecar(j);
+  try { await comecar(j); } catch (e) { await sair(); throw e; }
+  if (!ativo()) { await sair(); throw new Error('E-mail ou link não conferem. Confira o e-mail ou peça um link novo.'); }
 }
 
 async function comecar(j) {
@@ -148,7 +149,7 @@ async function comecar(j) {
 // Apaga o que veio da nuvem; o que ainda não foi enviado fica.
 async function limpar() {
   const fora = [...lancamentos.values()].filter((l) => l.enviado === 1).map((l) => l.id);
-  equipe = []; ultimoSeq = 0;
+  equipe = []; convites = []; ultimoSeq = 0;
   await gravar((s, m) => { fora.forEach((id) => s.delete(id)); m.put(0, 'seq'); m.put([], 'equipe'); });
   fora.forEach((id) => lancamentos.delete(id));
 }
@@ -180,8 +181,22 @@ async function meuAcesso() {
       if (JSON.stringify(lista) !== JSON.stringify(equipe)) { equipe = lista; await gravar((_, meta) => meta.put(equipe, 'equipe')); return true; }
     }
   }
+  if (novo.ativo && novo.admin && m.ativo !== undefined) {
+    const c = await chamar('/rest/v1/convites?select=*&order=nome.asc');
+    const lista = c.ok ? await c.json() : [];
+    if (JSON.stringify(lista) !== JSON.stringify(convites)) { convites = lista; return true; }
+  }
   return mudou;
 }
+
+async function gravarConvite(caminho, opcoes) {
+  try { await comSessao(caminho, opcoes); }
+  catch (e) { throw new Error(e.message === 'nuvem 404' ? 'Falta rodar o código novo no Supabase.' : 'Não salvou. Confira a internet e tente de novo.'); }
+  await sincronizar();
+}
+export const convidar = (c) => gravarConvite('/rest/v1/convites?on_conflict=email', { method: 'POST',
+  headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(c) });
+export const cancelarConvite = (email) => gravarConvite(`/rest/v1/convites?email=eq.${encodeURIComponent(email)}`, { method: 'DELETE' });
 
 export async function mudarMembro(uid, dados) {
   let r;

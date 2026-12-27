@@ -52,6 +52,12 @@ export async function servidor(db, porta) {
         }
         return fim(200, await como(db, uid, `select * from membros ${alvo ? 'where user_id=$1' : 'order by nome'}`, alvo ? [alvo] : []));
       }
+      if (u.pathname === '/rest/v1/convites') {
+        if (q.method === 'POST') await como(db, uid, 'insert into convites(email,codigo,nome,admin,areas) values($1,$2,$3,$4,$5) on conflict(email) do update set nome=excluded.nome, admin=excluded.admin, areas=excluded.areas', [j.email, j.codigo, j.nome, j.admin, j.areas]);
+        else if (q.method === 'DELETE') await como(db, uid, 'delete from convites where email=$1', [u.searchParams.get('email').slice(3)]);
+        else return fim(200, await como(db, uid, 'select * from convites order by nome'));
+        return fim(204);
+      }
       if (q.method === 'POST') {
         for (const l of j) await como(db, uid, 'insert into lancamentos(id,tipo,dados,criado_em) values($1,$2,$3,$4) on conflict(id) do nothing', [l.id, l.tipo, l.dados, l.criado_em]);
         if (estado.perderResposta-- > 0) return q.socket.destroy();

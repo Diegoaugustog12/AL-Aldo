@@ -155,23 +155,30 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.deepEqual(erros, []);
   });
 });
-test('funcionário cria cadastro, é liberado e recebe a tarefa dele', async () => {
+test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe a tarefa', async () => {
+  await inicio(A.p); await puxar(A.p);
+  await A.p.click('text=Cadastro de funcionários'); await A.p.click('text=Cadastrar funcionário');
+  await A.p.fill('[name=nome]', 'João'); await A.p.fill('[name=email]', 'joao@exemplo.com');
+  await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
+  const link = (await A.p.textContent('dialog .copiar')).trim();
+  assert.match(link, /\/equipe\/\?convite=/);
+  await A.p.click('dialog >> text=Voltar'); await A.p.waitForSelector('text=Falta criar a senha');
+
   const { defaultBrowserType, ...d } = devices['Pixel 7'];
   const ctx = await nav.newContext({ ...d, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
   const J = await ctx.newPage(); J.setDefaultTimeout(8000);
   J.on('pageerror', (e) => erros.push(`joao: ${e}`));
-  await J.goto('http://localhost:5600/aldo/');
-  await J.click('text=Criar cadastro'); await J.fill('[name=nome]', 'João'); await J.fill('[name=email]', 'joao@exemplo.com'); await J.fill('[name=senha]', 'senha1');
-  await J.click('.fichas label:has-text("Sítio")'); await J.click('form >> text=Criar cadastro');
-  await J.waitForSelector('text=Aguardando liberação');
-
-  await inicio(A.p); await puxar(A.p);
-  await A.p.click('text=Liberar cadastro (1)'); await A.p.click('button:has-text("joao@exemplo.com")'); await A.p.click('dialog >> button:text-is("Liberar")');
-  await A.p.waitForSelector('text=Sítio · ', { timeout: 500 }).catch(() => {});
-  await A.p.waitForSelector('h2:text("Liberados")');
-
-  await J.click('text=Já liberaram'); await J.waitForSelector('text=Suas tarefas de hoje');
+  await J.goto(link);
+  await J.fill('[name=email]', 'joao@exemplo.com'); await J.fill('[name=senha]', 'senha1'); await J.fill('[name=repete]', 'senha2');
+  await J.click('[aria-label="Mostrar a senha"] >> nth=0'); assert.equal(await J.getAttribute('[name=senha]', 'type'), 'text');
+  await J.click('text=Criar senha'); await J.waitForSelector('text=As duas senhas não são iguais');
+  await J.fill('[name=repete]', 'senha1'); await J.click('text=Criar senha');
+  await J.waitForSelector('text=Suas tarefas de hoje');
   assert.deepEqual(await J.locator('#nav button span').allTextContents(), ['Início', 'Sítio']);
+  await J.click('#nav [data-tela=areaSitio]'); await J.waitForSelector('h2:text("Animais")');
+  assert.equal(await J.locator('main >> text=Gastei').count(), 0);
+  await J.click('#nav [data-tela=inicio]');
+  await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Animais');
 
   await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
   await A.p.click('.fichas label:has-text("João")'); await A.p.click('form >> text=Salvar');

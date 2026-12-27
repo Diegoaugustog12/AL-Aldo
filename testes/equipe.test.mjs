@@ -12,9 +12,9 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   const db = await criarBanco();
   await db.exec(equipe); await db.exec(equipe);
   const NOVO = randomUUID();
-  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'joao@x.com', '{"nome":"João","admin":true}')`, [NOVO]);
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'joao@x.com', '{"nome":"João","admin":true,"convite":"chute"}')`, [NOVO]);
   const [novo] = await como(db, NOVO, 'select nome, ativo, admin from membros where user_id=$1', [NOVO]);
-  assert.deepEqual(novo, { nome: 'João', ativo: false, admin: false });
+  assert.deepEqual(novo, { nome: 'joao', ativo: false, admin: false });
 
   const venda = randomUUID();
   await lancar(db, ALDO, 'venda', { total: 100 }, venda);
@@ -27,7 +27,7 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   await como(db, NOVO, 'update membros set ativo=true, admin=true where user_id=$1', [NOVO]);
   assert.deepEqual(await tipos(db, NOVO), []);
 
-  await como(db, ALDO, `update membros set ativo=true, areas='{sitio}' where user_id=$1`, [NOVO]);
+  await como(db, ALDO, `update membros set ativo=true, areas='{animais}' where user_id=$1`, [NOVO]);
   assert.deepEqual(await tipos(db, NOVO), ['tarefa']);
   await lancar(db, NOVO, 'producao', { qtd: 1 });
   await lancar(db, NOVO, 'tarefa', { tid: 'a', feito: true });
@@ -38,7 +38,7 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   // Lançar e desfazer no mesmo envio (sem internet) tem de passar.
   const p = randomUUID();
   await como(db, NOVO, `insert into lancamentos(id,tipo,dados,criado_em) values($1,'producao','{}',now()), ($2,'anula',$3,now())`, [p, randomUUID(), { alvo: p }]);
-  await como(db, NOVO, `update membros set areas='{loja}' where user_id=$1`, [NOVO]);
+  await como(db, NOVO, `update membros set areas='{dinheiro}' where user_id=$1`, [NOVO]);
   await assert.rejects(lancar(db, NOVO, 'venda', { total: 1 }));
 
   // Bloqueado de novo: não vê mais nada. E o admin não se tranca para fora.
@@ -47,4 +47,23 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   await como(db, ALDO, 'update membros set ativo=false where user_id=$1', [ALDO]);
   assert.ok((await tipos(db, ALDO)).length);
   assert.equal((await tipos(db, FORA)).length, 0);
+});
+
+test('convite: só o e-mail certo com o código do link entra liberado', async () => {
+  const db = await criarBanco();
+  await como(db, ALDO, `insert into convites(email,codigo,nome,areas) values('ana@x.com','abc','Ana','{estoque}')`);
+  const entrar = async (email, convite) => {
+    const id = randomUUID();
+    await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1,$2,$3)', [id, email, { convite }]);
+    return (await como(db, id, 'select nome, ativo, admin, areas from membros where user_id=$1', [id]))[0];
+  };
+  assert.equal((await entrar('outra@x.com', 'abc')).ativo, false);
+  assert.equal((await entrar('ANA@x.com', 'errado')).ativo, false);
+  await db.query(`delete from auth.users where email='ANA@x.com'`);
+  assert.deepEqual(await entrar('ana@x.com', 'abc'), { nome: 'Ana', ativo: true, admin: false, areas: ['estoque'] });
+  assert.equal((await db.query('select * from convites')).rows.length, 0);
+  const [ana] = await como(db, ALDO, `select user_id from membros where nome='Ana'`);
+  await assert.rejects(como(db, ana.user_id, `insert into convites(email,codigo,nome) values('x@x.com','1','X')`));
+  await assert.rejects(lancar(db, ana.user_id, 'venda', { total: 1 }));
+  await lancar(db, ana.user_id, 'entrada', { qtd: 1 });
 });
