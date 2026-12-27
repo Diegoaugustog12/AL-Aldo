@@ -24,9 +24,16 @@ jobs:
           PGCONNECT_TIMEOUT: '15'
         run: |
           if [ -z "$PGPASSWORD" ]; then echo "::error::Falta o segredo SUPABASE_SENHA"; exit 1; fi
-          for n in 0 1; do
-            if psql -h aws-$n-us-east-1.pooler.supabase.com -c 'select 1' >/dev/null; then export PGHOST=aws-$n-us-east-1.pooler.supabase.com; break; fi
+          # A região do projeto muda o endereço: tenta todas até uma reconhecer o projeto.
+          for r in us-east-1 us-east-2 sa-east-1 us-west-1 us-west-2 ca-central-1 eu-west-1 eu-west-2 eu-west-3 eu-central-1 eu-central-2 eu-north-1 ap-south-1 ap-southeast-1 ap-southeast-2 ap-northeast-1 ap-northeast-2; do
+            for n in 0 1; do
+              h=aws-$n-$r.pooler.supabase.com
+              if erro=$(psql -h $h -c 'select 1' 2>&1 >/dev/null); then PGHOST=$h; break 2; fi
+              case "$erro" in *"password authentication failed"*) echo "::error::A senha do banco não confere."; exit 1;; esac
+            done
           done
-          if [ -z "$PGHOST" ]; then echo "::error::Não conectou. Confira a senha do banco."; exit 1; fi
+          if [ -z "$PGHOST" ]; then echo "::error::Não achei o servidor do banco: $erro"; exit 1; fi
+          export PGHOST
+          echo "Conectado em $PGHOST"
           # Tudo ou nada: se um comando falhar, o banco fica como estava.
           psql -v ON_ERROR_STOP=1 --single-transaction -f supabase/esquema.sql -f supabase/equipe.sql
