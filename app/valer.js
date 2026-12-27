@@ -59,14 +59,14 @@ export const TELAS = {
     const lista = itens().map((i) => ({ i, m: melhor(i) })).sort((a, b) => valorDe(b.m?.r) - valorDe(a.m?.r) || a.i.nome.localeCompare(b.i.nome, 'pt-BR'));
     const botao = ({ i, m }) => `<button data-a="ir" data-tela="valerProduto" data-id="${i.id}" ${achavel('valer', i.nome)}><span>${esc(i.nome)}<small>${m ? esc(m.nome) : 'toque para preencher'}</small></span><span class="valor ${m?.r.ganho < 0 ? 'negativo' : ''}">${m ? texto(m.r) : '›'}</span></button>`;
     const prontos = lista.filter((x) => x.m), faltam = lista.filter((x) => !x.m);
-    return { titulo: 'Vale a pena?', corpo: `<div class="duas"><button class="botao" data-a="ir" data-tela="calc">Vale comprar?</button><button class="botao claro" data-a="novaComparacao">Outro produto</button></div>${fichas('ordemValer', ORDENS, ordem)}
+    return { titulo: 'Vale a pena?', corpo: `<div class="duas"><button class="botao" data-a="ir" data-tela="calc">Quanto pagar</button><button class="botao claro" data-a="novaComparacao">Outro produto</button></div>${fichas('ordemValer', ORDENS, ordem)}
       ${prontos.length ? `<h2 class="titulo-grupo">Do melhor para o pior</h2><div class="lista">${prontos.map(botao).join('')}</div>` : ''}
       ${faltam.length ? `<h2 class="titulo-grupo">Falta preencher</h2><div class="lista">${faltam.map(botao).join('')}</div>` : ''}` };
   },
 
   calc() {
     const um = (n, rotulo, extra = num) => campo(rotulo, n, extra);
-    return { titulo: 'Vale comprar?', formulario: true, corpo: `<form data-f="calc" id="calc">
+    return { titulo: 'Quanto pagar', formulario: true, corpo: `<form data-f="calc" id="calc">
       ${um('compra', 'Quanto pedem em cada um (R$)')}${um('preco', 'Por quanto você vende (R$)')}${um('qtd', 'Quantos', 'inputmode="numeric" placeholder="1"')}
       <div id="resultado" aria-live="assertive"></div>
       <details class="dobra" id="mais"><summary><span>Tem mais gasto?</span></summary><div class="dentro">

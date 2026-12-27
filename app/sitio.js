@@ -1,13 +1,14 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
+import { opcoes, criarCategoria } from './cadastro.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples } from './comum.js';
 
 export const ESPECIES = { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' };
 const CHOCO = { galinha: 21, pato: 28, ganso: 30 }; // dias, aproximado
-const nomeEspecie = (e) => ESPECIES[e] || e || '';
+const nomeEspecie = (e) => app.E.categorias.get(`bicho:${e}`)?.nome || ESPECIES[e] || e || '';
 const chave = (e) => simples(e || '').replace(/\s+/g, '-');
-const especies = () => ({ ...ESPECIES, ...Object.fromEntries([...app.E.animais.values()].filter((a) => a.especie && !ESPECIES[a.especie]).map((a) => [a.especie, a.especie])) });
+const especies = () => opcoes('bicho');
 const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito).sort((a, b) => a.data.localeCompare(b.data));
@@ -91,6 +92,7 @@ export const TELAS = {
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
         <button class="botao claro" data-a="venderAnimal" data-id="${id}">Vender</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div><button class="botao claro" data-a="virouCarne" data-id="${id}">Virou carne (vai pro estoque)</button>`}
       <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
+      <button class="link perigo" data-a="excluirAnimal" data-id="${id}">Excluir o cadastro</button>
       ${hist.length ? `<h2>Vacinas e remédios</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${dataBr(t.data)}</small></span></button>`).join('')}</div>` : ''}` };
   },
 
@@ -153,6 +155,12 @@ const fimDaPrenhez = (aid, extra, texto) => {
 };
 
 export const ACOES = {
+  excluirAnimal(b) {
+    const a = app.E.animais.get(b.dataset.id);
+    confirmar(`Excluir “${a.nome}”?`, 'Use se não trabalham mais com ele. O histórico continua guardado.', 'Excluir', async () => {
+      if (await lancar('animal', { aid: a.aid, ativo: false }, `${a.nome} excluído`)) app.concluir();
+    });
+  },
   produzir(b) {
     const um = app.E.produtos.get(b.dataset.id);
     const tipo = um ? 'outro' : b.dataset.id, lista = um ? [um] : daCategoria(tipo);
@@ -284,7 +292,7 @@ export const FORMULARIOS = {
     let especie = f.elements.especie.value;
     if (especie === 'novo') {
       const bicho = f.elements.bicho.value.trim(); if (!bicho) return torrada('Escreva que bicho é.');
-      especie = Object.entries(especies()).find(([, n]) => simples(n) === simples(bicho))?.[0] || bicho;
+      especie = await criarCategoria('bicho', bicho); if (!especie) return;
     }
     const d = { aid: id || banco.novoId(), nome, especie, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim() };
     if (!id) {

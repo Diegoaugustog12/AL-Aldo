@@ -1,4 +1,5 @@
 // Prazo do fiado, conta do cliente e fechamento do mês do sítio.
+import { cartaoBonus } from './cadastro.js';
 import { emAberto, pontualidade, ciclo, maisDias, diaLocal, diasAte, valorItem, quantia, reais, FORMAS } from './nucleo.js';
 import { app, esc, fichas, grupo, campo, dia, dataBr, prazo, busca, achavel, nada, folha, fechar, lancar, torrada, compartilhar } from './comum.js';
 import { pix, oQue } from './encomendas.js';
@@ -113,6 +114,7 @@ export const TELAS = {
         ${linha('Já pagou', reais(soma(linhas, (x) => x.tipo === 'recebimento' || x.pagoNaHora)), 'barato')}
         ${p.emDia + p.atrasou ? linha('Pagou no prazo', `${p.emDia} de ${p.emDia + p.atrasou}`, p.atrasou > p.emDia ? 'negativo' : '') : ''}</div>
       ${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}
+      ${cartaoBonus(id)}
       <button class="botao" data-a="receber" data-id="${id}">Recebi um pagamento</button>
       <div class="duas"><button class="botao claro" data-a="mandarConta" data-id="${id}">Mandar a conta</button><button class="botao claro" data-a="mudarCliente" data-id="${id}">Mudar dados</button></div>
       ${meses.size ? '<h2 class="titulo-grupo">Histórico</h2>' : ''}${[...meses].map(([mes, l]) => dobra(`m${id}${mes}`, `<span>${nomeMes(mes)}<small>pagou ${reais(soma(l, (x) => x.tipo === 'recebimento' || x.pagoNaHora))}</small></span><b>${reais(soma(l, compra))}</b>`,

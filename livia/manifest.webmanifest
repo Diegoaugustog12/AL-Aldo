@@ -11,19 +11,19 @@
   "theme_color": "#111111",
   "icons": [
     {
-      "src": "../icones/livia-192.png",
+      "src": "../icones/al-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "../icones/livia-512.png",
+      "src": "../icones/al-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "../icones/livia-512.png",
+      "src": "../icones/al-mascara-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

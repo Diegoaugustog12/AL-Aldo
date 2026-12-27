@@ -36,6 +36,7 @@ export function calcular(lancamentos) {
   const vendas = [], dinheiro = [], perdas = [], recebimentos = [];
   const encomendas = new Map();
   const tarefas = new Map();
+  const categorias = new Map(), bonus = [];
   const producoes = [], contado = new Map();
   let custos = {}, config = {};
   // Venda ou produção de um dia anterior à última contagem já está dentro dela.
@@ -143,6 +144,8 @@ export function calcular(lancamentos) {
       case 'conta':
         aPagar.set(l.id, { id: l.id, quando: l.criado_em, valor: d.valor, texto: d.descricao, vence: d.vence, despesa: true, area: d.area });
         break;
+      case 'categoria': categorias.set(`${d.grupo}:${d.chave}`, { ...categorias.get(`${d.grupo}:${d.chave}`), ...d }); break;
+      case 'bonus': bonus.push({ ...d, id: l.id, quando: quandoFoi(l) }); break;
       case 'custos': if (d.chave) custos[d.chave] = d; break;
       case 'config': config = { ...config, ...d }; break;
       case 'producao': {
@@ -223,7 +226,7 @@ export function calcular(lancamentos) {
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
 
-  return { config, tarefas, encomendas, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
+  return { categorias, bonus, config, tarefas, encomendas, custos, produtos, clientes, producoes, vendas, dinheiro, perdas, aPagar, anulados, animais, tratamentos, lembretes, lojas, itens, precos,
     parecidos: acharParecidos([...vendas, ...recebimentos,
       ...lista.filter((l) => l.tipo === 'animal_mov' && !anulados.has(l.id) && animais.get(l.dados.aid)?.lote)], distintas), historico: lista };
 }
@@ -282,7 +285,10 @@ export function resumo(estado, desde, ate) {
     }
   }
   r.custo = Math.round(r.custo); r.perdas = Math.round(r.perdas);
-  r.lucro = r.vendeu - r.vendeuAnimais - r.custo - r.perdas - r.despesasLoja;
+  // Taxa da maquininha em centésimos de por cento (2,49% = 249). Sem taxa cadastrada, não desconta.
+  r.taxas = Math.round(estado.dinheiro.filter((m) => dentro(m.quando) && m.sentido === 'entrou' && m.forma === 'cartao' && !m.animal)
+    .reduce((s, m) => s + (m.valor * (estado.config.taxas?.[m.maquina] || 0)) / 10000, 0));
+  r.lucro = r.vendeu - r.vendeuAnimais - r.custo - r.perdas - r.despesasLoja - r.taxas;
   r.margem = r.vendeu > r.vendeuAnimais ? r.lucro / (r.vendeu - r.vendeuAnimais) : null;
   r.ranking = [...rank.values()].sort((a, b) => b.valor - a.valor);
   return r;

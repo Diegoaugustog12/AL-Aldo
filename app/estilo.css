@@ -395,3 +395,11 @@ main.entrando .blocos > :nth-child(n+3), main.entrando .atalhos > :nth-child(n+3
   .resumo strong { font-size: 34px; }
   .anel { width: 82px; right: 12px; }
 }
+.mais-um { border-style: dashed !important; }
+.linha-cadastro { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 60px; border-bottom: 1px solid var(--linha); }
+.linha-cadastro span { flex: 1; font-weight: 700; }
+.linha-cadastro small { display: block; font-weight: 400; color: var(--apoio); }
+.link.perigo { color: var(--urgente); min-height: 44px; background: none; border: 0; }
+.carta.beneficio { background: var(--beneficio-fundo); color: var(--beneficio); }
+.carta.beneficio progress { width: 100%; accent-color: var(--beneficio); }
+.botao.beneficio { background: var(--beneficio); color: #fff; }
