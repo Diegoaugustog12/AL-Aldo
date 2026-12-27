@@ -1,0 +1,32 @@
+# Aplica o SQL no Supabase sozinho quando a pasta supabase muda.
+# Precisa só do segredo SUPABASE_SENHA (senha do banco) em Settings > Secrets > Actions.
+name: Atualizar banco
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/banco.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: banco
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar o SQL
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_SENHA }}
+          PGUSER: postgres.nlselukfwqhltduodmlk
+          PGDATABASE: postgres
+          PGPORT: '5432'
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          if [ -z "$PGPASSWORD" ]; then echo "::error::Falta o segredo SUPABASE_SENHA"; exit 1; fi
+          for n in 0 1; do
+            if psql -h aws-$n-us-east-1.pooler.supabase.com -c 'select 1' >/dev/null; then export PGHOST=aws-$n-us-east-1.pooler.supabase.com; break; fi
+          done
+          if [ -z "$PGHOST" ]; then echo "::error::Não conectou. Confira a senha do banco."; exit 1; fi
+          # Tudo ou nada: se um comando falhar, o banco fica como estava.
+          psql -v ON_ERROR_STOP=1 --single-transaction -f supabase/esquema.sql -f supabase/equipe.sql
