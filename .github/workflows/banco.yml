@@ -29,7 +29,7 @@ jobs:
             for n in 0 1; do
               h=aws-$n-$r.pooler.supabase.com
               if erro=$(psql -h $h -c 'select 1' 2>&1 >/dev/null); then PGHOST=$h; break 2; fi
-              case "$erro" in *"password authentication failed"*) echo "::error::A senha do banco não confere."; exit 1;; esac
+              case "$erro" in *ENOTFOUND*|*"could not translate"*) ;; *) echo "::error::$h respondeu: $erro"; exit 1;; esac
             done
           done
           if [ -z "$PGHOST" ]; then echo "::error::Não achei o servidor do banco: $erro"; exit 1; fi
