@@ -1,10 +1,15 @@
 // Cadastro de funcionários: o administrador convida, a pessoa cria a senha.
 import * as banco from './banco.js';
-import { app, esc, fichas, grupo, campo, folha, fechar, torrada, compartilhar, linkZap } from './comum.js';
+import { app, esc, simples, fichas, grupo, campo, folha, fechar, torrada, compartilhar, linkZap } from './comum.js';
 
 export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção do sítio', animais: 'Animais' };
 export const colegas = () => banco.equipe.filter((m) => m.ativo);
-const funcao = (m) => (m.admin ? 'Administrador' : m.areas.map((a) => NOMES[a]).filter(Boolean).join(', ') || 'Só tarefas');
+export const GRUPOS = ['Obras', 'Curral', 'Queijaria', 'Loja'];
+export const grupos = () => [...new Set([...GRUPOS, ...[...banco.equipe, ...banco.convites].flatMap((m) => m.grupos || [])])];
+export const meusGrupos = () => banco.situacao.sessao?.grupos || [];
+export const marcas = (nome, opcoes, marcadas = []) => `<div class="fichas">${opcoes.map(([v, t]) => `<label><input type="checkbox" name="${nome}" value="${esc(v)}" ${marcadas.includes(v) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+export const marcadas = (f, nome) => [...f.querySelectorAll(`[name=${nome}]:checked`)].map((c) => c.value);
+const funcao = (m) => esc([...(m.grupos || []), m.admin ? 'Administrador' : m.areas.map((a) => NOMES[a]).filter(Boolean).join(', ') || 'Só tarefas'].join(' · '));
 export const linkDe = (c) => new URL(`../equipe/?convite=${c.codigo}`, location.href).href;
 const recado = (c) => `Olá, ${c.nome}! Toque no link, escreva o e-mail ${c.email} e crie sua senha: ${linkDe(c)}`;
 
@@ -22,10 +27,12 @@ export function formLogin(convite, novo, aviso) {
 }
 
 // "Tudo" marca todas; "É administrador" também libera a Equipe.
-const permissoes = (areas, admin) => `${grupo('Pode usar', `<div class="fichas"><label><input type="checkbox" data-a="marcarTudo" ${banco.AREAS.every((a) => areas.includes(a)) ? 'checked' : ''}><span>Tudo</span></label>
+const permissoes = (areas, admin, dele = []) => `${grupo('Trabalha em (recebe as tarefas)', marcas('grupo', grupos().map((g) => [g, g]), dele))}${campo('Outro grupo (se quiser)', 'novoGrupo', 'maxlength="20" placeholder="Ex.: Horta"')}
+  ${grupo('Pode abrir no app', `<div class="fichas"><label><input type="checkbox" data-a="marcarTudo" ${banco.AREAS.every((a) => areas.includes(a)) ? 'checked' : ''}><span>Tudo</span></label>
   ${banco.AREAS.map((k) => `<label><input type="checkbox" name="area" value="${k}" ${areas.includes(k) ? 'checked' : ''}><span>${NOMES[k]}</span></label>`).join('')}</div>`)}
   <p class="apoio">Tarefas todos têm.</p>${grupo('É administrador?', fichas('adm', { nao: 'Não', sim: 'Sim (cadastra pessoas)' }, admin ? 'sim' : 'nao'))}`;
-const lidas = (f) => { const admin = f.elements.adm.value === 'sim'; return { admin, areas: admin ? [...banco.AREAS] : [...f.querySelectorAll('[name=area]:checked')].map((c) => c.value) }; };
+const lidas = (f) => { const admin = f.elements.adm.value === 'sim'; const novo = f.elements.novoGrupo.value.trim();
+  return { admin, areas: admin ? [...banco.AREAS] : marcadas(f, 'area'), grupos: [...new Set([...marcadas(f, 'grupo'), ...(novo ? [grupos().find((g) => simples(g) === simples(novo)) || novo] : [])])] }; };
 const salvar = async (fn, texto, depois) => {
   try { await fn(); fechar(); app.desenhar(); if (texto) torrada(texto); depois?.(); } catch (e) { torrada(e.message); }
 };
@@ -67,7 +74,7 @@ export const ACOES = {
   copiarConvite(b) { compartilhar(recado(convite(b.dataset.id))); },
   abrirConvite(b) {
     const c = convite(b.dataset.id);
-    folha(`<h2>${esc(c.nome)}</h2><p class="apoio">${esc(c.email)}</p>${permissoes(c.areas, c.admin)}<button class="botao">Salvar e mandar o link</button>
+    folha(`<h2>${esc(c.nome)}</h2><p class="apoio">${esc(c.email)}</p>${permissoes(c.areas, c.admin, c.grupos)}<button class="botao">Salvar e mandar o link</button>
       <button type="button" class="botao perigo" data-a="apagarConvite" data-id="${esc(c.email)}">Cancelar convite</button>`, (f) => {
       const novo = { email: c.email, nome: c.nome, codigo: c.codigo, ...lidas(f) };
       salvar(() => banco.convidar(novo), '', () => mandar(novo));
@@ -76,10 +83,10 @@ export const ACOES = {
   apagarConvite(b) { salvar(() => banco.cancelarConvite(b.dataset.id), 'Convite cancelado'); },
   mudarMembro(b) {
     const m = banco.equipe.find((x) => x.user_id === b.dataset.id);
-    folha(`<h2>${esc(m.nome)}</h2><p class="apoio">${esc(m.email)}</p>${permissoes(m.areas, m.admin)}
+    folha(`<h2>${esc(m.nome)}</h2><p class="apoio">${esc(m.email)}</p>${permissoes(m.areas, m.admin, m.grupos)}
       <button class="botao">${m.ativo ? 'Salvar' : 'Liberar'}</button>
       ${m.ativo ? `<button type="button" class="botao perigo" data-a="bloquearMembro" data-id="${m.user_id}">Bloquear</button>` : ''}`,
     (f) => salvar(() => banco.mudarMembro(m.user_id, { ativo: true, ...lidas(f) }), 'Salvo'));
   },
-  bloquearMembro(b) { salvar(() => banco.mudarMembro(b.dataset.id, { ativo: false, admin: false, areas: [] }), 'Bloqueado'); },
+  bloquearMembro(b) { salvar(() => banco.mudarMembro(b.dataset.id, { ativo: false, admin: false, areas: [], grupos: [] }), 'Bloqueado'); },
 };

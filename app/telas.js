@@ -410,7 +410,7 @@ Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS
 const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
-const LIVRES = ['inicio', 'tarefas', 'ajustes'];
+const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'ajustes'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],

@@ -53,7 +53,7 @@ export async function servidor(db, porta) {
         return fim(200, await como(db, uid, `select * from membros ${alvo ? 'where user_id=$1' : 'order by nome'}`, alvo ? [alvo] : []));
       }
       if (u.pathname === '/rest/v1/convites') {
-        if (q.method === 'POST') await como(db, uid, 'insert into convites(email,codigo,nome,admin,areas) values($1,$2,$3,$4,$5) on conflict(email) do update set nome=excluded.nome, admin=excluded.admin, areas=excluded.areas', [j.email, j.codigo, j.nome, j.admin, j.areas]);
+        if (q.method === 'POST') await como(db, uid, 'insert into convites(email,codigo,nome,admin,areas,grupos) values($1,$2,$3,$4,$5,$6) on conflict(email) do update set nome=excluded.nome, admin=excluded.admin, areas=excluded.areas, grupos=excluded.grupos', [j.email, j.codigo, j.nome, j.admin, j.areas, j.grupos]);
         else if (q.method === 'DELETE') await como(db, uid, 'delete from convites where email=$1', [u.searchParams.get('email').slice(3)]);
         else return fim(200, await como(db, uid, 'select * from convites order by nome'));
         return fim(204);

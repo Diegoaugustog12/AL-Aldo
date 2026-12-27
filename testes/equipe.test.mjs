@@ -18,8 +18,8 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
 
   const venda = randomUUID();
   await lancar(db, ALDO, 'venda', { total: 100 }, venda);
-  await lancar(db, ALDO, 'tarefa', { tid: 'a', texto: 'do João', para: NOVO });
-  await lancar(db, ALDO, 'tarefa', { tid: 'b', texto: 'da Lívia', para: LIVIA });
+  await lancar(db, ALDO, 'tarefa', { tid: 'a', texto: 'do João', pessoas: [NOVO] });
+  await lancar(db, ALDO, 'tarefa', { tid: 'b', texto: 'da Lívia', pessoas: [LIVIA] });
   assert.deepEqual(await tipos(db, NOVO), []);
   await assert.rejects(lancar(db, NOVO, 'producao', { qtd: 1 }));
 
@@ -33,7 +33,7 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   await lancar(db, NOVO, 'tarefa', { tid: 'a', feito: true });
   await assert.rejects(lancar(db, NOVO, 'venda', { total: 1 }));
   await assert.rejects(lancar(db, NOVO, 'despesa', { area: 'loja', valor: 1 }));
-  await assert.rejects(lancar(db, NOVO, 'tarefa', { tid: 'c', texto: 'nova' }));
+  await assert.rejects(lancar(db, NOVO, 'tarefa', { tid: 'c', texto: 'nova', pessoas: [LIVIA] }));
   await assert.rejects(lancar(db, NOVO, 'anula', { alvo: venda }));
   // Lançar e desfazer no mesmo envio (sem internet) tem de passar.
   const p = randomUUID();
@@ -66,4 +66,32 @@ test('convite: só o e-mail certo com o código do link entra liberado', async (
   await assert.rejects(como(db, ana.user_id, `insert into convites(email,codigo,nome) values('x@x.com','1','X')`));
   await assert.rejects(lancar(db, ana.user_id, 'venda', { total: 1 }));
   await lancar(db, ana.user_id, 'entrada', { qtd: 1 });
+});
+
+test('tarefas: grupo, pessoa, todos e sem destino; funcionário cria só para si ou para o grupo', async () => {
+  const db = await criarBanco(), J = randomUUID(), H = randomUUID();
+  for (const [id, mail] of [[J, 'j@x.com'], [H, 'h@x.com']]) await db.query('insert into auth.users (id,email) values ($1,$2)', [id, mail]);
+  await como(db, ALDO, `update membros set ativo=true, areas='{dinheiro}', grupos='{Obras}' where user_id=$1`, [J]);
+  await como(db, ALDO, `update membros set ativo=true, areas='{vender}', grupos='{Queijaria}' where user_id=$1`, [H]);
+  const t = (uid, dados) => lancar(db, uid, 'tarefa', dados);
+  const ve = async (uid) => (await como(db, uid, `select dados->>'tid' t from lancamentos where tipo='tarefa' and dados ? 'texto' order by seq`)).map((r) => r.t).join();
+  await t(ALDO, { tid: 'obras', texto: 'cerca', grupos: ['Obras'] });
+  await t(ALDO, { tid: 'hebe', texto: 'embalar', pessoas: [H] });
+  await t(ALDO, { tid: 'geral', texto: 'reunião', todos: true });
+  await t(ALDO, { tid: 'antiga', texto: 'sem destino' });
+  assert.equal(await ve(J), 'obras,geral'); // nem com a permissão Dinheiro vê a dos outros
+  assert.equal(await ve(H), 'hebe,geral');
+  await t(J, { tid: 'obras', feito: true });
+  await t(H, { tid: 'hebe', marca: { n: 0, ok: true } });
+  await assert.rejects(t(H, { tid: 'obras', feito: true }));
+  await assert.rejects(t(J, { tid: 'obras', apagada: true }));
+  await t(J, { tid: 'minha', texto: 'x', pessoas: [J] });
+  await t(J, { tid: 'do-grupo', texto: 'y', grupos: ['Obras'] });
+  await t(J, { tid: 'minha', apagada: true });
+  await assert.rejects(t(J, { tid: 'z', texto: 'z', pessoas: [H] }));
+  await assert.rejects(t(J, { tid: 'z', texto: 'z', grupos: ['Queijaria'] }));
+  await assert.rejects(t(J, { tid: 'z', texto: 'z', todos: true }));
+  await assert.rejects(t(J, { tid: 'hebe', texto: 'roubada', pessoas: [J] }));
+  assert.equal(await ve(ALDO), 'obras,hebe,geral,antiga,minha,do-grupo');
+  assert.equal(await ve(H), 'hebe,geral');
 });

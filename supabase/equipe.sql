@@ -21,15 +21,21 @@ create table if not exists public.convites (
   criado_em timestamptz not null default now()
 );
 
+-- Grupos de trabalho (Obras, Queijaria…): só servem para receber tarefas.
+alter table public.membros add column if not exists grupos text[] not null default '{}';
+alter table public.convites add column if not exists grupos text[] not null default '{}';
+grant update (grupos) on public.membros to authenticated;
+create index if not exists lancamentos_tarefa on public.lancamentos ((dados->>'tid'), seq) where tipo = 'tarefa';
+
 -- Com convite certo entra liberado; sem convite entra bloqueado.
 create or replace function public.novo_cadastro() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare c public.convites;
 begin
   delete from public.convites x where x.email = lower(new.email) and x.codigo = new.raw_user_meta_data->>'convite' returning * into c;
-  insert into public.membros (user_id, email, nome, admin, areas, ativo)
+  insert into public.membros (user_id, email, nome, admin, areas, grupos, ativo)
   values (new.id, new.email, coalesce(c.nome, left(split_part(new.email, '@', 1), 40)),
-    coalesce(c.admin, false), coalesce(c.areas, '{}'), c.email is not null)
+    coalesce(c.admin, false), coalesce(c.areas, '{}'), coalesce(c.grupos, '{}'), c.email is not null)
   on conflict (user_id) do nothing;
   return new;
 end $$;
@@ -46,24 +52,48 @@ $$ select exists (select 1 from public.membros where user_id = auth.uid() and at
 create or replace function public.tenho_area(area text) returns boolean language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.membros where user_id = auth.uid() and ativo and (admin or area = any (areas))) $$;
 
+-- Tarefa é para quem foi marcado: eu, um grupo meu ou todos.
+create or replace function public.para_mim(dados jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.membros m where m.user_id = auth.uid() and m.ativo
+    and (dados->>'todos' = 'true' or dados->'pessoas' ? m.user_id::text or dados->>'para' = m.user_id::text or dados->'grupos' ?| m.grupos))
+$$;
+-- Marcar "feito" não repete o destino: vale o da primeira vez que a tarefa foi lançada.
+create or replace function public.minha_tarefa(tid text) returns boolean
+language sql volatile security definer set search_path = '' as $$
+  select coalesce((select l.autor_id = auth.uid() or public.para_mim(l.dados) from public.lancamentos l
+    where l.tipo = 'tarefa' and l.dados->>'tid' = tid and l.dados ? 'texto' order by l.seq limit 1), false) and public.sou_membro()
+$$;
 -- O que cada permissão enxerga. Os valores da loja só vão para quem precisa deles.
 create or replace function public.posso_ler(tipo text, dados jsonb) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select public.tenho_area('dinheiro')
-    or (public.sou_membro() and (tipo = 'anula'
-      or (tipo = 'tarefa' and (not dados ? 'texto' or coalesce(dados->>'para', '') in ('', auth.uid()::text)))))
+language sql volatile security definer set search_path = '' as $$
+  select case when tipo = 'tarefa' then
+    public.sou_admin() or (case when dados ? 'texto' then public.para_mim(dados) else public.minha_tarefa(dados->>'tid') end)
+  else public.tenho_area('dinheiro')
+    or (public.sou_membro() and tipo = 'anula')
     or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','encomenda','produto','categoria','ajuste','entrada','producao','config','distintas','animal','animal_mov'))
     or (public.tenho_area('estoque') and tipo in ('produto','categoria','entrada','ajuste','producao','venda','config','distintas','loja'))
     or (public.tenho_area('encomendas') and tipo in ('encomenda','cliente','venda','recebimento','produto','categoria','entrada','ajuste','producao','config','distintas'))
     or (public.tenho_area('producao') and tipo in ('producao','produto','categoria','ajuste','config','animal','animal_mov','tratamento'))
     or (public.tenho_area('animais') and (tipo in ('animal','animal_mov','tratamento','lembrete','producao','produto','categoria','item','preco','loja','ajuste','config','distintas')
       or (tipo = 'despesa' and dados->>'area' = 'sitio')))
+  end
 $$;
 -- volatile: o Desfazer precisa enxergar o que veio no mesmo envio.
 create or replace function public.posso_lancar(tipo text, dados jsonb) returns boolean
 language sql volatile security definer set search_path = '' as $$
-  select public.sou_admin() or (public.posso_ler(tipo, dados) and case
-    when tipo = 'tarefa' then not dados ?| array['texto','data','hora','prioridade','apagada','mais']
+  select public.sou_admin() or (public.sou_membro() and case
+    -- Funcionário cria tarefa só para si ou para o próprio grupo.
+    when tipo = 'tarefa' and dados ? 'texto' then
+      coalesce(dados->>'todos', '') <> 'true' and not dados ? 'para'
+      and coalesce(dados->'pessoas', '[]') <@ jsonb_build_array(auth.uid()::text)
+      and coalesce(dados->'grupos', '[]') <@ (select to_jsonb(m.grupos) from public.membros m where m.user_id = auth.uid())
+      and not exists (select 1 from public.lancamentos l where l.tipo = 'tarefa' and l.dados->>'tid' = posso_lancar.dados->>'tid' and l.autor_id <> auth.uid())
+    -- Nas dos outros, só marca; nas que criou, também muda e apaga.
+    when tipo = 'tarefa' then public.minha_tarefa(dados->>'tid') and
+      (dados - array['tid','feito','marca'] = '{}'::jsonb or exists (select 1 from public.lancamentos l
+        where l.tipo = 'tarefa' and l.dados->>'tid' = posso_lancar.dados->>'tid' and l.dados ? 'texto' and l.autor_id = auth.uid()))
+    when not public.posso_ler(tipo, dados) then false
     when tipo = 'anula' then exists (select 1 from public.lancamentos l where l.id::text = posso_lancar.dados->>'alvo' and l.autor_id = auth.uid())
     else public.tenho_area('dinheiro')
       or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','animal_mov'))
@@ -91,7 +121,8 @@ grant update (nome, admin, areas, ativo, pedido) on public.membros to authentica
 drop policy if exists "membro le" on public.lancamentos;
 drop policy if exists "membro lanca" on public.lancamentos;
 drop policy if exists "le pela area" on public.lancamentos;
-create policy "le pela area" on public.lancamentos for select to authenticated using (public.posso_ler(tipo, dados));
+create policy "le pela area" on public.lancamentos for select to authenticated
+  using (public.posso_ler(tipo, dados) or (autor_id = (select auth.uid()) and public.sou_membro()));
 drop policy if exists "lanca pela area" on public.lancamentos;
 create policy "lanca pela area" on public.lancamentos for insert to authenticated with check (public.posso_lancar(tipo, dados));
 

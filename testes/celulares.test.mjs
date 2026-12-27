@@ -159,7 +159,7 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await inicio(A.p); await puxar(A.p);
   await A.p.click('text=Cadastro de funcionários'); await A.p.click('text=Cadastrar funcionário');
   await A.p.fill('[name=nome]', 'João'); await A.p.fill('[name=email]', 'joao@exemplo.com');
-  await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
+  await A.p.click('.fichas label:has-text("Obras")'); await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
   const link = (await A.p.textContent('dialog .copiar')).trim();
   assert.match(link, /\/equipe\/\?convite=/);
   await A.p.click('dialog >> text=Voltar'); await A.p.waitForSelector('text=Falta criar a senha');
@@ -178,15 +178,21 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await J.click('#nav [data-tela=areaSitio]'); await J.waitForSelector('h2:text("Animais")');
   assert.equal(await J.locator('main >> text=Gastei').count(), 0);
   await J.click('#nav [data-tela=inicio]');
-  await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Animais');
+  await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Obras · Animais');
 
   await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
-  await A.p.click('.fichas label:has-text("João")'); await A.p.click('form >> text=Salvar');
-  await A.p.waitForSelector('text=para João'); await sinal(A.p, 'Salvo');
+  await A.p.click('form >> text=Salvar'); await A.p.waitForSelector('text=Escolha para quem');
+  await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> text=Salvar');
+  await A.p.waitForSelector('text=para Obras');
+  await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
+  await A.p.waitForSelector('text=para Lívia'); await sinal(A.p, 'Salvo');
 
   await puxar(J); await J.waitForSelector('text=Limpar o chiqueiro');
+  assert.equal(await J.locator('text=Só da Lívia').count(), 0);
   await J.click('[aria-label="Feito: Limpar o chiqueiro"]'); await sinal(J, 'Salvo');
-  await puxar(A.p); await A.p.waitForFunction(() => !document.querySelector('main').textContent.includes('Limpar o chiqueiro'));
+  await J.click('text=Todas as tarefas'); await J.click('text=Adicionar tarefa'); await J.fill('[name=texto]', 'Arrumar o refletor'); await J.click('form >> text=Salvar');
+  await J.waitForSelector('text=Arrumar o refletor'); await sinal(J, 'Salvo');
+  await puxar(A.p); await A.p.waitForSelector('text=para João · por João'); await A.p.click('text=Feitas (1)'); await A.p.waitForSelector('text=feita por João');
   assert.deepEqual(erros, []);
   await ctx.close();
 });

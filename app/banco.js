@@ -168,8 +168,8 @@ async function meuAcesso() {
   if (!r.ok) throw new Error(`nuvem ${r.status}`);
   const [m] = await r.json();
   if (!m) throw new Error('Este login ainda não foi liberado para o sítio.');
-  const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS };
-  const chave = (x) => JSON.stringify([x.ativo, x.admin, x.areas]);
+  const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS, grupos: m.grupos || [] };
+  const chave = (x) => JSON.stringify([x.ativo, x.admin, x.areas, x.grupos]);
   const mudou = s.ativo !== undefined && chave(s) !== chave(novo);
   if (mudou) await limpar();
   Object.assign(situacao.sessao, novo);

@@ -1,15 +1,37 @@
 // Tarefas do sítio: agenda por dia, prioridade e o que precisa ter em mãos.
 import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, esc, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, torrada, icone } from './comum.js';
+import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone } from './comum.js';
 import { entender } from './fala.js';
 import { abas, calendario, perguntarCalendario } from './sitio.js';
-import { colegas } from './equipe.js';
+import { colegas, grupos, meusGrupos, marcas, marcadas } from './equipe.js';
 
 export const PRIORIDADES = { baixa: 'Pequena', media: 'Média', alta: 'Urgente' };
 const PESO = { alta: 0, media: 1, baixa: 2 };
-export const abertas = () => [...app.E.tarefas.values()].filter((t) => !t.feito && !t.apagada && (banco.admin() || !t.para || t.para === banco.meuId()))
+const minha = (t) => t.todos || t.de === banco.meuId() || t.pessoas.includes(banco.meuId()) || t.grupos.some((g) => meusGrupos().includes(g));
+const visiveis = () => [...app.E.tarefas.values()].filter((t) => !t.apagada && (banco.admin() || minha(t)));
+export const abertas = () => visiveis().filter((t) => !t.feito)
   .sort((a, b) => PESO[a.prioridade] - PESO[b.prioridade] || (a.data || '9').localeCompare(b.data || '9'));
+const nomeDe = (uid) => (uid === banco.meuId() ? 'você' : colegas().find((m) => m.user_id === uid)?.nome);
+const destino = (t) => (t.todos ? ['Todos'] : [...t.grupos, ...t.pessoas.map(nomeDe).filter(Boolean)]);
+const chave = (s) => simples(s).replace(/\s+/g, '-');
+// Só há o que escolher quando existe equipe.
+const comEquipe = () => banco.temNuvem && colegas().length > 0;
+const podeMudar = (t) => banco.admin() || t.de === banco.meuId();
+function paraQuem(t) {
+  const n = (g) => colegas().filter((m) => m.grupos?.includes(g)).length;
+  if (!banco.admin()) return grupo('Para quem', marcas('grupo', meusGrupos().map((g) => [g, g]), t?.grupos)) + '<p class="apoio">Sem marcar, fica só para você. O administrador vê.</p>';
+  return grupo('Para qual grupo', marcas('grupo', grupos().map((g) => [g, `${g} (${n(g)})`]), t?.grupos))
+    + grupo('Ou para quem', marcas('pessoa', colegas().map((m) => [m.user_id, m.nome]), t?.pessoas))
+    + marcas('todos', [['sim', 'Todos']], t?.todos ? ['sim'] : []);
+}
+// Devolve o destino marcado, ou null se o administrador não escolheu ninguém.
+function lerDestino(f) {
+  const d = { todos: marcadas(f, 'todos').length > 0, grupos: marcadas(f, 'grupo'), pessoas: marcadas(f, 'pessoa') };
+  if (d.todos) return { todos: true, grupos: [], pessoas: [] };
+  if (!banco.admin()) return { ...d, pessoas: d.grupos.length ? [] : [banco.meuId()] };
+  return d.grupos.length || d.pessoas.length ? d : null;
+}
 export const falta = (t) => t.itens.filter((i) => !i.ok).map((i) => i.nome);
 const tarefa = (tid) => app.E.tarefas.get(tid);
 const naAgenda = (t) => ({ rid: t.tid, data: t.data, hora: t.hora, texto: t.texto, nota: t.itens.map((i) => i.nome).join(', ') });
@@ -19,12 +41,24 @@ function juntar(f, texto) { f.querySelector('.precisos').insertAdjacentHTML('bef
 const linhas = (texto) => texto.split(/[\n,;]+/).map((s) => s.trim().slice(0, 40)).filter(Boolean);
 
 export function linha(t) {
-  const quem = t.para && t.para !== banco.meuId() ? colegas().find((m) => m.user_id === t.para)?.nome : '';
-  const quando = [quem ? `para ${esc(quem)}` : '', t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
+  const para = comEquipe() ? destino(t) : [];
+  const quem = !comEquipe() ? '' : `${para.length ? `para ${esc(para.join(', '))}` : 'sem destino'}${t.de && t.de !== banco.meuId() ? ` · por ${esc(t.por)}` : ''}`;
+  const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
   const n = falta(t).length;
-  return `<div class="tarefa ${t.prioridade}"><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
-    <div class="corpo"><button class="nome" ${banco.admin() ? `data-a="mudarTarefa" data-id="${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}</button>
+  return `<div class="tarefa ${t.prioridade}" ${achavel('tarefas', t.texto, [...t.grupos, ...t.pessoas].map(chave).join(' '))}><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
+    <div class="corpo"><button class="nome" ${podeMudar(t) ? `data-a="mudarTarefa" data-id="${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}${quem ? `<small>${quem}</small>` : ''}</button>
     ${t.itens.length ? `<div class="precisos">${t.itens.map((i, n) => `<button class="preciso" data-a="marcarItem" data-id="${t.tid}" data-n="${n}" aria-pressed="${i.ok}">${esc(i.nome)}</button>`).join('')}</div>` : ''}</div></div>`;
+}
+// Quem fez o quê nos últimos 7 dias.
+function feitas() {
+  const lista = visiveis().filter((t) => t.feito && t.feitoEm && diasAte(diaLocal(new Date(t.feitoEm))) >= -7).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm));
+  return lista.length ? `<details class="dias"><summary>Feitas (${lista.length})</summary><div class="lista">${lista.map((t) => `<button data-a="reabrirTarefa" data-id="${t.tid}"><span>${esc(t.texto)}<small>feita por ${esc(t.feitoPor)} · ${dia(t.feitoEm)}</small></span><span class="valor">Voltar</span></button>`).join('')}</div></details>` : '';
+}
+function filtroDestino(lista) {
+  if (!banco.admin() || !comEquipe()) return '';
+  const usados = new Map(lista.flatMap((t) => [...t.grupos.map((g) => [chave(g), esc(g)]), ...t.pessoas.map((u) => [chave(u), esc(nomeDe(u) || '?')])]));
+  if (app.filtro.tarefas && !usados.has(app.filtro.tarefas)) app.filtro.tarefas = '';
+  return usados.size ? filtros('tarefas', { '': 'Todas', ...Object.fromEntries(usados) }) : '';
 }
 
 const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
@@ -33,14 +67,14 @@ export const TELAS = {
   tarefas() {
     const lista = abertas();
     return { titulo: 'Tarefas', corpo: `${(banco.pode('producao') || banco.pode('animais')) ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) : ''}
-      ${banco.admin() ? '<button class="botao" data-a="ir" data-tela="novaTarefa">Adicionar tarefa</button>' : ''}
+      <button class="botao" data-a="ir" data-tela="novaTarefa">Adicionar tarefa</button>${filtroDestino(lista)}
       ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo prio ${p}">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
-        || '<p class="apoio">Nenhuma tarefa esperando.</p>'}` };
+        || '<p class="apoio">Nenhuma tarefa esperando.</p>'}${nada('tarefas')}${feitas()}` };
   },
   novaTarefa() {
     return { titulo: 'Adicionar tarefa', formulario: true, corpo: `<form data-f="tarefa">
       <div class="com-mic">${campo('O que fazer', 'texto', `required maxlength="60" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
-      ${colegas().length > 1 ? grupo('Para quem', fichas('para', [['', 'Qualquer um'], ...colegas().map((m) => [m.user_id, m.nome])], '')) : ''}
+      ${comEquipe() ? paraQuem() : ''}
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, 'media'))}
       <div class="duas">${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}${campo('Hora', 'hora', 'type="time"')}</div>
       <div class="com-mic">${campo('O que preciso', 'novoItem', 'maxlength="40" placeholder="Ex.: martelo" enterkeyhint="done"')}<button type="button" class="mic" data-a="porItem" aria-label="Pôr na lista">${icone('mais')}</button></div>
@@ -53,7 +87,9 @@ export const FORMULARIOS = {
   async tarefa(f) {
     const texto = f.elements.texto.value.trim(), data = f.elements.data.value;
     if (!texto) return;
-    const d = { tid: banco.novoId(), texto, data, para: f.elements.para?.value || '', prioridade: f.elements.prioridade.value, hora: data ? f.elements.hora.value : '', itens: [...naTela(f), ...linhas(f.elements.novoItem.value).map((nome) => ({ nome, ok: false }))] };
+    const para = comEquipe() ? lerDestino(f) : {};
+    if (!para) return torrada('Escolha para quem é a tarefa.');
+    const d = { tid: banco.novoId(), texto, data, ...para, de: banco.meuId(), prioridade: f.elements.prioridade.value, hora: data ? f.elements.hora.value : '', itens: [...naTela(f), ...linhas(f.elements.novoItem.value).map((nome) => ({ nome, ok: false }))] };
     if (await lancar('tarefa', d, 'Tarefa anotada')) app.concluir(data ? () => perguntarCalendario(naAgenda(d)) : undefined);
   },
 };
@@ -83,6 +119,7 @@ export const ACOES = {
     await lancar('tarefa', { tid: b.dataset.id, marca: { n, ok: !tarefa(b.dataset.id).itens[n].ok } });
   },
   async tarefaFeita(b) { await lancar('tarefa', { tid: b.dataset.id, feito: true }, 'Tarefa feita'); },
+  async reabrirTarefa(b) { await lancar('tarefa', { tid: b.dataset.id, feito: false }, 'Voltou para a lista'); },
   agendarTarefa(b) {
     if (app.previa) return torrada('Na prévia a agenda não abre.');
     calendario(naAgenda(tarefa(b.dataset.id)));
@@ -91,10 +128,17 @@ export const ACOES = {
     const t = tarefa(b.dataset.id);
     folha(`<h2>${esc(t.texto)}</h2><div class="duas">${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${campo('Hora', 'hora', `type="time" value="${t.hora || ''}"`)}</div>
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, t.prioridade))}
+      ${comEquipe() ? paraQuem(t) : ''}
       ${campo('Colocar mais coisas na lista', 'mais', 'maxlength="120" placeholder="Ex.: serrote, luva"')}<button class="botao">Salvar</button>
       <div class="duas">${t.data ? `<button type="button" class="botao claro" data-a="agendarTarefa" data-id="${t.tid}">Pôr na agenda</button>` : ''}<button type="button" class="botao claro" data-a="apagarTarefa" data-id="${t.tid}">Apagar</button></div>`, async (f) => {
       const d = { tid: t.tid, data: f.elements.data.value, hora: f.elements.data.value ? f.elements.hora.value : '', prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
-      fechar(); await lancar('tarefa', d, 'Tarefa mudada');
+      const para = comEquipe() ? lerDestino(f) : null;
+      if (comEquipe() && !para) return torrada('Escolha para quem é a tarefa.');
+      const igual = (a, b) => JSON.stringify([a.todos, [...a.grupos].sort(), [...a.pessoas].sort()]) === JSON.stringify([b.todos, [...b.grupos].sort(), [...b.pessoas].sort()]);
+      fechar();
+      if (!para || igual(para, t)) return void lancar('tarefa', d, 'Tarefa mudada');
+      await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: t.texto, data: d.data, hora: d.hora, prioridade: d.prioridade,
+        itens: [...t.itens, ...d.mais.map((nome) => ({ nome, ok: false }))], ...para, de: banco.meuId() } }], 'Tarefa mudada');
     });
   },
   apagarTarefa(b) {

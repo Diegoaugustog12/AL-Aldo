@@ -46,13 +46,13 @@ export function calcular(lancamentos) {
 
   // Relógios de dois celulares nunca batem: os cadastros entram antes, para nada
   // que foi lançado "antes" do cadastro se perder.
-  for (const { id, tipo, dados: d } of lista) {
+  for (const { id, tipo, dados: d, autor } of lista) {
     if (anulados.has(id)) continue;
     if (tipo === 'produto' && !produtos.has(d.pid)) produtos.set(d.pid, { estoque: 0, custo: null, ativo: true, ...d });
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
-    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, para: d.para || '', prioridade: d.prioridade, hora: d.hora || '', itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
+    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, de: d.de || '', por: autor || '', todos: !!d.todos, grupos: d.grupos || [], pessoas: d.pessoas || (d.para ? [d.para] : []), prioridade: d.prioridade, hora: d.hora || '', itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
     if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
@@ -198,6 +198,7 @@ export function calcular(lancamentos) {
         if (!t || d.texto) break;
         if (d.marca && t.itens[d.marca.n]) t.itens[d.marca.n].ok = d.marca.ok;
         for (const nome of d.mais || []) t.itens.push({ nome, ok: false });
+        if (d.feito !== undefined) { t.feitoPor = l.autor; t.feitoEm = l.criado_em; }
         for (const k of ['data', 'hora', 'prioridade', 'feito', 'apagada']) if (d[k] !== undefined) t[k] = d[k];
         break;
       }
