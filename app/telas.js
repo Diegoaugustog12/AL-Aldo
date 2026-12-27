@@ -33,6 +33,7 @@ const nomeForma = (forma, maquina) => forma === 'cartao' && MAQUINAS[maquina] ? 
 const todosProdutos = () => [...app.E.produtos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const produtosAtivos = () => todosProdutos().filter((p) => p.ativo !== false);
 const clientesOrdenados = () => [...app.E.clientes.values()].sort((a, b) => (b.deve > 0) - (a.deve > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+const rapidos = (titulo, itens) => blocos(titulo, itens).replace('class="blocos"', 'class="rapidos"');
 const blocos = (titulo, itens) => `${titulo ? `<h2 class="titulo-grupo">${titulo}</h2>` : ''}<div class="blocos">${itens.map(([ic, nome, toque, extra]) => `<button ${toque}>${icone(ic)}<span>${nome}</span>${extra ? `<small>${extra}</small>` : ''}</button>`).join('')}</div>`;
 
 // ---------- Atalhos de cada um (ficam no próprio celular) ----------
@@ -93,7 +94,7 @@ function atencao() {
   }
   return {
     urgente: urgentes.length ? `<section class="alertas" aria-label="Urgente"><h2>Urgente <b>${urgentes.length}</b></h2>${urgentes.slice(0, verAvisos ? 99 : 3).join('')}${urgentes.length > 3 && !verAvisos ? `<button class="link" data-a="todosAvisos">Ver mais ${urgentes.length - 3}</button>` : ''}</section>` : '',
-    lembretes: linhas.length ? `<section class="lembretes"><h2 class="titulo-grupo">Para os próximos dias</h2><div class="lista icones">${linhas.slice(0, verAvisos ? 99 : 2).join('')}</div>${linhas.length > 2 && !verAvisos ? `<button class="link" data-a="todosAvisos">Ver mais ${linhas.length - 2}</button>` : ''}</section>` : '',
+    lembretes: linhas.length ? `<details class="dias" ${verAvisos ? 'open' : ''}><summary>Próximos dias (${linhas.length})</summary><div class="lista icones">${linhas.join('')}</div></details>` : '',
   };
 }
 
@@ -129,15 +130,9 @@ const TELAS = {
 
   inicio() {
     const hoje = resumo(app.E, ...intervalo('hoje')), avisos = atencao();
-    // O anel do selo se completa conforme o dia chega na média dos últimos 7 dias.
-    const media = resumo(app.E, ...intervalo('semana')).vendeu / 7, parte = media ? Math.min(100, Math.round((hoje.vendeu / media) * 100)) : 0;
     return { titulo: `Olá, ${esc(autor())}`, corpo: `
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
-      <div class="resumo"><button class="vendido" data-a="ir" data-tela="extrato">
-          <svg class="anel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="fino" cx="50" cy="50" r="38"/><circle class="feito" cx="50" cy="50" r="38" pathLength="100" style="stroke-dasharray:${parte} 100"/><text x="50" y="57">AL</text></svg>
-          <span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}${media ? ` · ${parte}% de um dia normal` : ''}</small></button>
-        <button class="receber" data-a="ir" data-tela="fiado"><span>A receber</span><b>${reais(aReceber())}</b></button>
-        <button class="pagar-hoje" data-a="ir" data-tela="contas"><span>A pagar</span><b>${reais(aPagarTotal())}</b></button></div>
+      <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
       ${avisos.urgente}
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
@@ -148,32 +143,19 @@ const TELAS = {
   areaLoja() {
     const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0)).length;
     const pedidos = encomendas.abertas().length, promos = produtosAtivos().filter(emPromo).length;
-    const porta = (tela, classe, ic, nome, detalhe) => `<button class="porta ${classe}" data-a="ir" data-tela="${tela}">${icone(ic)}<b>${nome}</b><span>${detalhe}</span></button>`;
     const devem = [...app.E.clientes.values()].filter((c) => c.deve > 0).sort((a, b) => b.deve - a.deve);
-    const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 4).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 4 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
-    return { titulo: 'Loja', corpo: saldos() + quemDeve + `<div class="portas">
-      ${porta('lojaDinheiro', 'larga escura', 'moeda', 'Dinheiro', `Lucro do mês ${reais(mes.lucro)}`)}
-      ${porta('lojaProdutos', '', 'caixa', 'Produtos', baixos ? `<em class="selo importante">${baixos} acabando</em>` : 'Estoque')}
-      ${porta('lojaPedidos', 'promo', 'encomenda', 'Pedidos e ofertas', pedidos ? `${pedidos} para entregar` : promos ? `${promos} em promoção` : 'WhatsApp')}
-      ${porta('lojaVale', 'larga', 'margem', 'Vale a pena?', 'Margem, produtos e melhores clientes')}</div>` };
-  },
-  lojaDinheiro() {
-    return { titulo: 'Dinheiro', corpo: blocos('', [
-      ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"'],
-      ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechar o mês', 'data-a="ir" data-tela="fechamento"']]) };
-  },
-  lojaProdutos() {
-    return { titulo: 'Produtos', corpo: blocos('', [
-      ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"'], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']]) };
-  },
-  lojaPedidos() {
-    return { titulo: 'Pedidos e ofertas', corpo: blocos('', [
-      ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"'], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"'], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']]) };
-  },
-  lojaVale() {
-    return { titulo: 'Vale a pena?', corpo: blocos('', [
-      ['margem', 'Margem', 'data-a="ir" data-tela="margens"'], ['grafico', 'Produzir ou comprar', 'data-a="ir" data-tela="valer"'],
-      ['moeda', 'Quanto pagar', 'data-a="ir" data-tela="calc"'], ['clientes', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
+    const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 3).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 3 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
+    return { titulo: 'Loja', corpo: saldos() + quemDeve
+      + blocos('Dinheiro', [
+        ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
+        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechar o mês', 'data-a="ir" data-tela="fechamento"']])
+      + blocos('Produtos', [
+        ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']])
+      + blocos('Pedidos e ofertas', [
+        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
+      + blocos('Vale a pena?', [
+        ['margem', 'Margem', 'data-a="ir" data-tela="margens"'], ['grafico', 'Produzir ou comprar', 'data-a="ir" data-tela="valer"'],
+        ['moeda', 'Quanto pagar', 'data-a="ir" data-tela="calc"'], ['clientes', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
   },
 
   areaSitio() {
@@ -184,7 +166,7 @@ const TELAS = {
     // Queijo pode ser por unidade ou por quilo: não soma um com o outro.
     const queijos = ['un', 'kg'].map((un) => [app.E.producoes.filter((x) => Date.parse(x.quando) >= de && app.E.produtos.get(x.pid)?.un === un && categoria(app.E.produtos.get(x.pid)) === 'queijo').reduce((t, x) => t + x.qtd, 0), un]).filter(([q]) => q).map(([q, un]) => quantia(q, un)).join(' + ') || '0 un';
     const feitos = produtosAtivos().filter((p) => p.faz).map((p) => ['outro', `Fiz ${esc(p.nome)}`, `data-a="produzir" data-id="${p.pid}"`]);
-    return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) + blocos('Anotar produção', [
+    return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) + rapidos('Anotar produção', [
       ...[['leite', 'Tirei leite'], ['ovo', 'Colhi ovos'], ['queijo', 'Fiz queijo']].filter(([c]) => cadastro.temCategoria(c)).map(([c, nome]) => [c, nome, `data-a="produzir" data-id="${c}"`]),
       ...feitos, ['mais', 'Mais', 'data-a="novaProducao"']])
       + sitio.anotadoHoje()
@@ -413,7 +395,7 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', lojaDinheiro: 'loja', lojaProdutos: 'loja', lojaPedidos: 'loja', lojaVale: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
@@ -440,7 +422,7 @@ function desenhar(rolarTopo) {
   desenharNav();
   $('#nav').hidden = Boolean(t.formulario || (t.carrinho && carrinho.size && cestaAberta));
   desenharSinal();
-  if (rolarTopo) scrollTo(0, 0);
+  if (rolarTopo) { scrollTo(0, 0); $('#topo').classList.remove('rolou'); }
 }
 
 function desenharSinal() {
@@ -934,3 +916,6 @@ document.addEventListener('input', (e) => {
   const radio = f.querySelector(`[name=cat][value="${cadastro.adivinhar(c.value)}"]`);
   if (radio) radio.checked = true;
 });
+
+// Título grande, que encolhe quando a tela rola (como no iPhone).
+addEventListener('scroll', () => $('#topo')?.classList.toggle('rolou', scrollY > (($('#topo').classList.contains('rolou')) ? 8 : 56)), { passive: true });

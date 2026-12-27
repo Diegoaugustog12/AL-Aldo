@@ -38,8 +38,7 @@ const sinal = (p, t) => p.waitForTimeout(300).then(() => p.waitForFunction((x) =
 const inicio = async (p) => { while (await p.locator('.voltar').count()) { const t = await p.textContent('h1'); await p.click('.voltar'); await p.waitForFunction((x) => document.querySelector('h1').textContent !== x, t); } };
 const puxar = (p) => p.evaluate(() => dispatchEvent(new Event('online')));
 const total = async () => Number((await db.query(`select count(*) n from lancamentos where tipo='venda'`)).rows[0].n);
-const abrir = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaLoja]'); const porta = { estoque: 'lojaProdutos', dinheiro: 'lojaDinheiro', extrato: 'lojaDinheiro' }[t];
-  if (porta) await p.click(`main [data-tela=${porta}]`);
+const abrir = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaLoja]'); 
   if (t === 'fiado' || t === 'contas') await p.click(`main .saldo[data-tela=${t}]`); else await p.click(`main [data-tela=${t}]:visible >> nth=0`); };
 const noSitio = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaSitio]'); await p.click(`main [data-tela=${t}]`); };
 const vender = async (p, vezes, forma) => { await inicio(p); await p.click('.principal'); for (let i = 0; i < vezes; i++) await p.locator('.produto .tocar').first().click(); await p.click('.cobrar'); await p.click(`.pagar >> text=${forma}`); if (forma === 'Dinheiro') await p.click('text=Valor exato'); };
