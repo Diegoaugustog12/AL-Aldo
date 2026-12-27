@@ -6,7 +6,9 @@ export const temNuvem = Boolean(CONFIG.url && CONFIG.chave);
 const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
 
 export const lancamentos = new Map();
-export const situacao = { sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
+export const AREAS = ['vender', 'loja', 'sitio'];
+export let equipe = [];
+export const situacao = { recusados: 0, sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
 let bd = null, avisar = () => {}, rodando = null, repetir = false, ultimoSeq = 0;
 
 const pedido = (r) => new Promise((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
@@ -30,13 +32,15 @@ export async function abrir(aoMudar) {
     };
     bd = await pedido(r);
     const t = bd.transaction(['lancamentos', 'meta']);
-    const [lista, sessao, seq] = await Promise.all([
+    const [lista, sessao, seq, gente] = await Promise.all([
       pedido(t.objectStore('lancamentos').getAll()),
       pedido(t.objectStore('meta').get('sessao')),
-      pedido(t.objectStore('meta').get('seq'))]);
+      pedido(t.objectStore('meta').get('seq')),
+      pedido(t.objectStore('meta').get('equipe'))]);
     for (const l of lista) lancamentos.set(l.id, l);
     situacao.sessao = sessao || null;
     ultimoSeq = seq || 0;
+    equipe = gente || [];
     navigator.storage?.persist?.().catch(() => {});
   } catch (e) {
     if (temNuvem) throw e; // Com dados de verdade, não finge que está salvando.
@@ -52,6 +56,12 @@ export async function abrir(aoMudar) {
 }
 
 export const pendentes = () => [...lancamentos.values()].filter((l) => !l.enviado).length;
+
+// Sem nuvem (ou banco ainda sem equipe.sql) quem está no aparelho pode tudo.
+export const ativo = () => situacao.sessao?.ativo !== false;
+export const admin = () => !temNuvem || situacao.sessao?.admin !== false;
+export const pode = (area) => admin() || (situacao.sessao?.areas || AREAS).includes(area);
+export const meuId = () => situacao.sessao?.uid || '';
 
 export function novoId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -98,28 +108,87 @@ async function chamar(caminho, opcoes = {}, comSessao = true) {
   } finally { clearTimeout(relogio); }
 }
 
-async function guardarSessao(j, nome) {
-  situacao.sessao = { acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000,
-    uid: j.user.id, nome: nome ?? situacao.sessao?.nome };
+async function guardarSessao(j, extra = {}) {
+  const antes = situacao.sessao?.uid === j.user.id ? situacao.sessao : {};
+  situacao.sessao = { ...antes, ...extra, acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000, uid: j.user.id };
   situacao.precisaEntrar = false;
   await gravar((_, m) => m.put(situacao.sessao, 'sessao'));
 }
 
+async function auth(caminho, corpo, semRede) {
+  try { return await chamar(caminho, { method: 'POST', body: JSON.stringify(corpo) }, false); } catch { throw new Error(semRede); }
+}
+
 export async function entrar(email, senha) {
-  let r;
-  try {
-    r = await chamar('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: senha }) }, false);
-  } catch { throw new Error('Sem internet. Para entrar pela primeira vez, precisa de internet.'); }
+  const r = await auth('/auth/v1/token?grant_type=password', { email, password: senha }, 'Sem internet. Para entrar pela primeira vez, precisa de internet.');
   if (r.status === 400) throw new Error('E-mail ou senha não conferem.');
   if (!r.ok) throw new Error('A nuvem não respondeu. Tente de novo daqui a pouco.');
-  const j = await r.json();
-  const m = await fetch(`${CONFIG.url.replace(/\/$/, '')}/rest/v1/membros?select=nome&user_id=eq.${j.user.id}`,
-    { headers: { apikey: CONFIG.chave, Authorization: `Bearer ${j.access_token}` } });
-  const [membro] = m.ok ? await m.json() : [];
-  if (!membro) throw new Error('Este login ainda não foi liberado para o sítio.');
-  await guardarSessao(j, membro.nome);
+  await comecar(await r.json());
+}
+
+export async function cadastrar({ nome, email, senha, pedido }) {
+  const r = await auth('/auth/v1/signup', { email, password: senha, data: { nome, pedido } }, 'Sem internet. Para criar o cadastro, precisa de internet.');
+  const j = await r.json().catch(() => ({}));
+  const codigo = j.error_code || j.code;
+  if (codigo === 'user_already_exists') throw new Error('Este e-mail já tem cadastro. Toque em Entrar.');
+  if (codigo === 'weak_password') throw new Error('Senha fraca. Use pelo menos 6 letras ou números.');
+  if (codigo === 'signup_disabled') throw new Error('O cadastro pelo app ainda não foi ligado.');
+  if (!r.ok || !j.access_token) throw new Error('Não deu para criar o cadastro. Fale com o administrador.');
+  await comecar(j);
+}
+
+async function comecar(j) {
+  if (situacao.sessao && situacao.sessao.uid !== j.user.id) await limpar(); // Outra pessoa neste celular.
+  await guardarSessao(j);
+  try { await meuAcesso(); } catch (e) { await sair(); throw e; }
   avisar(true);
   sincronizar();
+}
+
+// Apaga o que veio da nuvem; o que ainda não foi enviado fica.
+async function limpar() {
+  const fora = [...lancamentos.values()].filter((l) => l.enviado === 1).map((l) => l.id);
+  equipe = []; ultimoSeq = 0;
+  await gravar((s, m) => { fora.forEach((id) => s.delete(id)); m.put(0, 'seq'); m.put([], 'equipe'); });
+  fora.forEach((id) => lancamentos.delete(id));
+}
+
+export async function sair() {
+  await limpar();
+  situacao.sessao = null;
+  await gravar((_, m) => m.delete('sessao'));
+}
+
+// Confere o que este login pode fazer. Se mudou, baixa tudo de novo.
+async function meuAcesso() {
+  const s = situacao.sessao;
+  let r = await chamar(`/rest/v1/membros?select=*&user_id=eq.${s.uid}`);
+  if (r.status === 401) { await renovar(); r = await chamar(`/rest/v1/membros?select=*&user_id=eq.${s.uid}`); }
+  if (!r.ok) throw new Error(`nuvem ${r.status}`);
+  const [m] = await r.json();
+  if (!m) throw new Error('Este login ainda não foi liberado para o sítio.');
+  const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS };
+  const chave = (x) => JSON.stringify([x.ativo, x.admin, x.areas]);
+  const mudou = s.ativo !== undefined && chave(s) !== chave(novo);
+  if (mudou) await limpar();
+  Object.assign(situacao.sessao, novo);
+  await gravar((_, meta) => meta.put(situacao.sessao, 'sessao'));
+  if (novo.ativo && m.ativo !== undefined) {
+    const t = await chamar('/rest/v1/membros?select=*&order=nome.asc');
+    if (t.ok) {
+      const lista = await t.json();
+      if (JSON.stringify(lista) !== JSON.stringify(equipe)) { equipe = lista; await gravar((_, meta) => meta.put(equipe, 'equipe')); return true; }
+    }
+  }
+  return mudou;
+}
+
+export async function mudarMembro(uid, dados) {
+  let r;
+  try { r = await comSessao(`/rest/v1/membros?user_id=eq.${uid}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(dados) }); }
+  catch { throw new Error('Não salvou. Confira a internet e tente de novo.'); }
+  await sincronizar();
+  return r;
 }
 
 async function renovar() {
@@ -144,7 +213,8 @@ export function sincronizar() {
     situacao.enviando = true;
     let mudou = false;
     try {
-      do { repetir = false; await enviar(); mudou = (await receber()) || mudou; } while (repetir);
+      mudou = await meuAcesso();
+      if (ativo()) do { repetir = false; await enviar(); mudou = (await receber()) || mudou; } while (repetir);
       situacao.erro = null;
     } catch (e) {
       situacao.erro = e.name === 'TypeError' || e.name === 'AbortError' ? 'internet' : e.message;
@@ -153,17 +223,31 @@ export function sincronizar() {
   return rodando;
 }
 
+const subir = (lote) => comSessao('/rest/v1/lancamentos?on_conflict=id', { method: 'POST',
+  // Código repetido é ignorado pela nuvem: reenviar nunca duplica.
+  headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+  body: JSON.stringify(lote.map(({ id, tipo, dados, criado_em }) => ({ id, tipo, dados, criado_em })), (_, v) => (typeof v === 'string' && v.toWellFormed ? v.toWellFormed() : v)) });
+
+async function marcar(lista, enviado) {
+  const certos = lista.map((l) => ({ ...l, enviado }));
+  await gravar((s) => certos.forEach((l) => s.put(l)));
+  certos.forEach((l) => lancamentos.set(l.id, l));
+}
+
 async function enviar() {
   const fila = [...lancamentos.values()].filter((l) => !l.enviado);
   for (let i = 0; i < fila.length; i += 50) {
     const lote = fila.slice(i, i + 50);
-    // Código repetido é ignorado pela nuvem: reenviar nunca duplica.
-    await comSessao('/rest/v1/lancamentos?on_conflict=id', { method: 'POST',
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(lote.map(({ id, tipo, dados, criado_em }) => ({ id, tipo, dados, criado_em })), (_, v) => (typeof v === 'string' && v.toWellFormed ? v.toWellFormed() : v)) });
-    const certos = lote.map((l) => ({ ...l, enviado: 1 }));
-    await gravar((s) => certos.forEach((l) => s.put(l)));
-    certos.forEach((l) => lancamentos.set(l.id, l));
+    try { await subir(lote); await marcar(lote, 1); } catch (e) {
+      if (e.message !== 'nuvem 403') throw e;
+      // Um item sem permissão não pode travar os outros.
+      for (const l of lote) {
+        try { await subir([l]); await marcar([l], 1); } catch (x) {
+          if (x.message !== 'nuvem 403') throw x;
+          await marcar([l], 2); situacao.recusados++;
+        }
+      }
+    }
   }
 }
 

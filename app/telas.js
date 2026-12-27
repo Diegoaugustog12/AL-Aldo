@@ -8,6 +8,7 @@ import * as prazoFiado from './prazo.js';
 import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
 import * as tarefas from './tarefas.js';
+import * as equipe from './equipe.js';
 import * as analise from './analise.js';
 import { intervalo } from './analise.js';
 import { MARCA } from './marca.js';
@@ -120,6 +121,15 @@ function extratoDoPeriodo() {
 const sinalDe = { entrou: '+', saiu: '−', fiado: '' };
 const corDe = { entrou: 'barato', saiu: 'negativo', fiado: '' };
 
+function inicioEquipe() {
+  const minhas = tarefas.abertas().filter((t) => !t.data || diasAte(t.data) <= 0);
+  return { titulo: `Olá, ${esc(autor())}`, corpo: `${cartaInstalar()}
+    <h2 class="titulo-grupo">Suas tarefas de hoje</h2>${minhas.length ? `<div class="lista">${minhas.map(tarefas.linha).join('')}</div>` : '<p class="apoio">Nada para hoje.</p>'}
+    ${banco.pode('vender') ? '<button class="botao" data-a="ir" data-tela="vender">Vender</button>' : ''}
+    <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>` };
+}
+const cartaEquipe = () => { const n = equipe.esperando().length; return n ? `<button class="botao" data-a="ir" data-tela="equipe">Liberar cadastro (${n})</button>` : ''; };
+
 const TELAS = {
   contas() {
     const contas = listaContas();
@@ -129,6 +139,7 @@ const TELAS = {
   },
 
   inicio() {
+    if (!banco.admin()) return inicioEquipe();
     const hoje = resumo(app.E, ...intervalo('hoje')), avisos = atencao();
     return { titulo: `Olá, ${esc(autor())}`, corpo: `
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
@@ -137,6 +148,7 @@ const TELAS = {
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
       ${avisos.lembretes}
+      ${banco.temNuvem ? `${cartaEquipe()}<button class="botao claro" data-a="ir" data-tela="equipe">Equipe</button>` : ''}
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
@@ -331,7 +343,8 @@ const TELAS = {
       <div class="carta"><h2>${!banco.temNuvem ? 'Modo teste' : n ? `${n} esperando para enviar` : 'Tudo salvo na nuvem'}</h2>
         <p>${s.soMemoria ? 'Aqui na prévia nada fica guardado: ao fechar, some tudo.' : !banco.temNuvem ? 'Tudo fica só neste aparelho. A nuvem ainda não foi ligada.' : n ? 'Está guardado neste celular. Vai sozinho quando tiver internet com o app aberto.' : 'O outro celular já pode receber.'}</p>
         ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>
-      ${banco.temNuvem ? `<button class="botao" data-a="sincronizar">Enviar agora</button>` : ''}
+      ${s.recusados ? `<p class="negativo">${s.recusados} lançamento(s) sem permissão não foram enviados.</p>` : ''}
+      ${banco.temNuvem ? `<button class="botao" data-a="sincronizar">Enviar agora</button><button class="botao claro" data-a="sairApp">Sair deste login</button>` : ''}
       ${app.previa ? '' : `<button class="botao claro" data-a="copia">Guardar uma cópia de tudo</button>
       <label class="campo">Trazer uma cópia guardada<input type="file" accept=".json,application/json" data-a="restaurar"></label>`}` };
   },
@@ -397,14 +410,29 @@ function descrever(l) {
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS);
 const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
+// Funcionário só abre o que foi liberado. Tarefas é de todos.
+const LIVRES = ['inicio', 'tarefas', 'ajustes'];
+function podeTela(tela) {
+  if (banco.admin() || LIVRES.includes(tela)) return true;
+  if (tela === 'equipe') return false;
+  if (['vender', 'cliente', 'fiado'].includes(tela) && banco.pode('vender')) return true;
+  const area = AREA_DA_TELA[tela];
+  return banco.pode(area === 'historico' ? 'loja' : area || 'loja');
+}
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
   const b = (area, tela, ic, nome, extra = '') => `<button data-a="aba" data-tela="${tela}" class="${extra} ${area === atual ? 'ativo' : ''}" ${area === atual ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></button>`;
-  $('#nav').innerHTML = b('inicio', 'inicio', 'casa', 'Início') + b('loja', 'areaLoja', 'loja', 'Loja') + b('vender', 'vender', 'vender', 'Vender', 'principal') + b('sitio', 'areaSitio', 'sitio', 'Sítio') + b('historico', 'historico', 'historico', 'Histórico');
+  const itens = [['inicio', 'inicio', 'casa', 'Início'], ['loja', 'areaLoja', 'loja', 'Loja'], ['vender', 'vender', 'vender', 'Vender', 'principal'],
+    ['sitio', 'areaSitio', 'sitio', 'Sítio'], ['historico', 'historico', 'historico', 'Histórico']].filter(([, tela]) => podeTela(tela));
+  if (!banco.pode('sitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Tarefas']);
+  $('#nav').style.gridTemplateColumns = `repeat(${itens.length}, 1fr)`;
+  $('#nav').innerHTML = itens.map((i) => b(...i)).join('');
 }
 
 function desenhar(rolarTopo) {
   if (banco.temNuvem && !banco.situacao.sessao) return desenharLogin();
+  if (!banco.ativo()) return desenharEspera();
+  if (!podeTela(aqui().tela)) pilha = [{ tela: 'inicio' }];
   const { tela, id } = aqui();
   // Desfizeram o cadastro que estava aberto: volta uma tela.
   const de = { animal: app.E.animais, verProduto: app.E.produtos, entrada: app.E.produtos, cliente: app.E.clientes }[tela];
@@ -469,14 +497,20 @@ function retomarCarrinho() {
 }
 const totalCarrinho = () => [...carrinho.values()].reduce((s, i) => s + valorItem(i.preco, i.qtd), 0);
 
+let cadastrando = false;
 function desenharLogin(aviso = '') {
-  $('#topo').innerHTML = `<h1>${PERFIS[app.perfil].nome}, entre no app</h1>`;
+  $('#topo').innerHTML = `<h1>${cadastrando ? 'Criar cadastro' : 'Entre no app'}</h1>`;
   $('#carrinho').hidden = true;
   $('#nav').hidden = true;
-  $('main').innerHTML = `${cartaInstalar()}<form data-f="login"><p>Só precisa fazer isso uma vez, com internet.</p>
-    <label class="campo">E-mail<input name="email" type="email" autocomplete="username" required></label>
-    <label class="campo">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-    <p class="negativo" role="alert">${esc(aviso)}</p><button class="botao">Entrar</button></form>${banco.situacao.sessao ? '<button class="botao claro" data-a="agoraNao">Agora não</button>' : ''}`;
+  $('main').innerHTML = `${cartaInstalar()}${equipe.formLogin(cadastrando, aviso)}${banco.situacao.sessao ? '<button class="botao claro" data-a="agoraNao">Agora não</button>' : ''}`;
+}
+
+function desenharEspera() {
+  $('#topo').innerHTML = `<h1>Olá, ${esc(autor())}</h1>`;
+  $('#carrinho').hidden = true;
+  $('#nav').hidden = true;
+  $('main').innerHTML = `<div class="carta aviso"><h2>Aguardando liberação</h2><p>Peça ao Aldo ou à Lívia para liberar você em <b>Equipe</b>.</p></div>
+    <button class="botao" data-a="sincronizar">Já liberaram</button><button class="botao claro" data-a="sairApp">Sair</button>`;
 }
 
 // ---------- Caminho entre as telas ----------
@@ -486,7 +520,7 @@ const subir = (n = 1) => {
   if (depois) { const f = depois; depois = null; f(); }
   if (pendente) { const t = pendente; pendente = null; if (t !== 'inicio') ir(t); }
 };
-const ir = (tela, id) => { calarTorrada(); aqui().y = scrollY; pilha.push({ tela, id }); if (!app.previa) history.pushState(null, ''); desenhar(true); };
+const ir = (tela, id) => { if (!podeTela(tela)) return torrada('Seu cadastro não abre essa parte.'); calarTorrada(); aqui().y = scrollY; pilha.push({ tela, id }); if (!app.previa) history.pushState(null, ''); desenhar(true); };
 // No celular, o botão Voltar do Android e a seta da tela fazem o mesmo caminho.
 let descer = 1, depois = null;
 const voltar = (n) => { descer = typeof n === 'number' ? n : 1; if (app.previa) subir(descer); else history.go(-descer); };
@@ -573,6 +607,12 @@ const ACOES = {
   situacao: () => { if (aqui().tela !== 'ajustes') ir('ajustes'); },
   sincronizar: () => banco.sincronizar().then(() => desenhar()),
   reentrar: () => desenharLogin(),
+  trocarLogin(b) { cadastrando = Boolean(b.dataset.novo); desenharLogin(); },
+  sairApp() {
+    const n = banco.pendentes();
+    confirmar('Sair deste login?', n ? `Há ${n} lançamento(s) sem enviar. Envie antes de sair.` : 'Para voltar, precisa de internet.', n ? 'Entendi' : 'Sair',
+      async () => { if (n) return; await banco.sair(); app.E = calcular([]); carrinho = new Map(); pilha = [{ tela: 'inicio' }]; desenharLogin(); });
+  },
   agoraNao: () => desenhar(true),
   async instalar() { const c = convite; convite = null; await c?.prompt(); desenhar(); },
 
@@ -776,6 +816,11 @@ async function acharOuCriarCliente(nome) {
 
 const FORMULARIOS = {
   folha: (f) => enviarFolha(f),
+  async cadastro_(f) {
+    const v = (n) => f.elements[n].value;
+    try { await banco.cadastrar({ nome: v('nome').trim(), email: v('email').trim(), senha: v('senha'), pedido: v('pedido') }); cadastrando = false; desenhar(true); }
+    catch (e) { $('[role=alert]', f).textContent = e.message; }
+  },
   async login(f) {
     try { await banco.entrar(f.elements.email.value.trim(), f.elements.senha.value); desenhar(true); }
     catch (e) { $('[role=alert]', f).textContent = e.message; }
@@ -837,9 +882,9 @@ document.addEventListener('click', (ev) => {
 });
 Object.assign(TELAS, promo.TELAS, cadastro.TELAS);
 Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES);
-Object.assign(TELAS, rebanho.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS);
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
-Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES);
+Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;

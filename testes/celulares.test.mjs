@@ -155,4 +155,32 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.deepEqual(erros, []);
   });
 });
+test('funcionário cria cadastro, é liberado e recebe a tarefa dele', async () => {
+  const { defaultBrowserType, ...d } = devices['Pixel 7'];
+  const ctx = await nav.newContext({ ...d, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  const J = await ctx.newPage(); J.setDefaultTimeout(8000);
+  J.on('pageerror', (e) => erros.push(`joao: ${e}`));
+  await J.goto('http://localhost:5600/aldo/');
+  await J.click('text=Criar cadastro'); await J.fill('[name=nome]', 'João'); await J.fill('[name=email]', 'joao@exemplo.com'); await J.fill('[name=senha]', 'senha1');
+  await J.click('.fichas label:has-text("Sítio")'); await J.click('form >> text=Criar cadastro');
+  await J.waitForSelector('text=Aguardando liberação');
+
+  await inicio(A.p); await puxar(A.p);
+  await A.p.click('text=Liberar cadastro (1)'); await A.p.click('button:has-text("joao@exemplo.com")'); await A.p.click('dialog >> button:text-is("Liberar")');
+  await A.p.waitForSelector('text=Sítio · ', { timeout: 500 }).catch(() => {});
+  await A.p.waitForSelector('h2:text("Liberados")');
+
+  await J.click('text=Já liberaram'); await J.waitForSelector('text=Suas tarefas de hoje');
+  assert.deepEqual(await J.locator('#nav button span').allTextContents(), ['Início', 'Sítio']);
+
+  await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
+  await A.p.click('.fichas label:has-text("João")'); await A.p.click('form >> text=Salvar');
+  await A.p.waitForSelector('text=para João'); await sinal(A.p, 'Salvo');
+
+  await puxar(J); await J.waitForSelector('text=Limpar o chiqueiro');
+  await J.click('[aria-label="Feito: Limpar o chiqueiro"]'); await sinal(J, 'Salvo');
+  await puxar(A.p); await A.p.waitForFunction(() => !document.querySelector('main').textContent.includes('Limpar o chiqueiro'));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
 test.after(async () => { await nav.close(); await nuvem.fechar(); site.closeAllConnections(); site.close(); await db.close(); });

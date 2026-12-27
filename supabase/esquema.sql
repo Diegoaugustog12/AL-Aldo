@@ -44,9 +44,14 @@ grant select, insert on public.lancamentos to authenticated;
 drop policy if exists "ver o proprio cadastro" on public.membros;
 create policy "ver o proprio cadastro" on public.membros for select to authenticated
   using (user_id = (select auth.uid()));
+-- Depois do equipe.sql, as regras por área é que valem.
+do $regras$ begin
+  if to_regprocedure('public.posso_ler(text,jsonb)') is null then
 drop policy if exists "membro le" on public.lancamentos;
 create policy "membro le" on public.lancamentos for select to authenticated
   using (exists (select 1 from public.membros m where m.user_id = (select auth.uid())));
 drop policy if exists "membro lanca" on public.lancamentos;
 create policy "membro lanca" on public.lancamentos for insert to authenticated
   with check (exists (select 1 from public.membros m where m.user_id = (select auth.uid())));
+  end if;
+end $regras$;

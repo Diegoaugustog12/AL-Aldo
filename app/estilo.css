@@ -534,3 +534,7 @@ main > h2:not(.titulo-grupo) { font-size: 15px; font-weight: 600; color: var(--a
 .chaves button[aria-pressed=true] { border-color: var(--tinta); }
 .vaca .chaves { justify-content: flex-end; }
 .mic { border: 0; background: #e5e5ea; }
+
+/* Equipe */
+.linha-fixa { padding: 12px 16px; }
+.linha-fixa small { display: block; opacity: .6; }
