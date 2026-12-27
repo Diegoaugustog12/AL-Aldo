@@ -144,10 +144,10 @@ const TELAS = {
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
       ${avisos.urgente}
+      ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
       ${avisos.lembretes}
-      ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
