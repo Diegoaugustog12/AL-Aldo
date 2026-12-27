@@ -15,7 +15,7 @@ export function ordenar(lista) {
 }
 
 // Quem lança atrasado informa o dia; vale o meio-dia daquele dia.
-export const quandoFoi = (l) => l.dados.dia ? new Date(`${l.dados.dia}T12:00:00`).toISOString() : l.criado_em;
+export const quandoFoi = (l) => l.dados.dia ? new Date(`${l.dados.dia}T${l.dados.hora || '12:00'}:00`).toISOString() : l.criado_em;
 
 export function calcular(lancamentos) {
   const lista = ordenar(lancamentos);
@@ -52,7 +52,7 @@ export function calcular(lancamentos) {
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
-    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, prioridade: d.prioridade, itens: d.itens.map((nome) => ({ nome, ok: false })) });
+    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, prioridade: d.prioridade, hora: d.hora || '', itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
     if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
@@ -198,7 +198,7 @@ export function calcular(lancamentos) {
         if (!t || d.texto) break;
         if (d.marca && t.itens[d.marca.n]) t.itens[d.marca.n].ok = d.marca.ok;
         for (const nome of d.mais || []) t.itens.push({ nome, ok: false });
-        for (const k of ['data', 'prioridade', 'feito', 'apagada']) if (d[k] !== undefined) t[k] = d[k];
+        for (const k of ['data', 'hora', 'prioridade', 'feito', 'apagada']) if (d[k] !== undefined) t[k] = d[k];
         break;
       }
       case 'loja':
@@ -217,6 +217,7 @@ export function calcular(lancamentos) {
   for (const [rid, x] of lembretes) {
     if (!x.texto) { lembretes.delete(rid); continue; } // Sobrou de uma vacina cancelada.
     // Parto de quem saiu do sítio, ou de uma cobertura que foi substituída.
+    if (x.secar) { const a = animais.get(x.aids[0]); if (!a || a.saiu || a.fase === 'seca' || a.prenhe?.secarRid !== rid) x.feito = true; }
     if (x.parto) { const a = animais.get(x.aids[0]); if (!a || a.saiu || a.prenhe?.rid !== rid) x.feito = true; }
   }
   for (const a of animais.values()) if (a.saiu) a.prenhe = null;

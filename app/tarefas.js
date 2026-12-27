@@ -7,23 +7,22 @@ import { abas, calendario, perguntarCalendario } from './sitio.js';
 
 export const PRIORIDADES = { baixa: 'Pequena', media: 'Média', alta: 'Urgente' };
 const PESO = { alta: 0, media: 1, baixa: 2 };
-const MODELOS = {
-  rocar: ['Roçar', 'Roçadeira\nGasolina\nÓleo 2 tempos\nFio ou lâmina\nÓculos de proteção'],
-  cerca: ['Arrumar a cerca', 'Arame\nPrego ou grampo\nMartelo\nAlicate\nMourão'],
-};
-
 export const abertas = () => [...app.E.tarefas.values()].filter((t) => !t.feito && !t.apagada)
   .sort((a, b) => PESO[a.prioridade] - PESO[b.prioridade] || (a.data || '9').localeCompare(b.data || '9'));
 export const falta = (t) => t.itens.filter((i) => !i.ok).map((i) => i.nome);
 const tarefa = (tid) => app.E.tarefas.get(tid);
-const naAgenda = (t) => ({ rid: t.tid, data: t.data, texto: t.texto, nota: t.itens.map((i) => i.nome).join(', ') });
+const naAgenda = (t) => ({ rid: t.tid, data: t.data, hora: t.hora, texto: t.texto, nota: t.itens.map((i) => i.nome).join(', ') });
+const item = (nome, ok = false) => `<button type="button" class="preciso" data-a="tenho_" data-nome="${esc(nome)}" aria-pressed="${ok}">${esc(nome)}</button>`;
+const naTela = (f) => [...f.querySelectorAll('.preciso')].map((b) => ({ nome: b.dataset.nome, ok: b.getAttribute('aria-pressed') === 'true' }));
+function juntar(f, texto) { f.querySelector('.precisos').insertAdjacentHTML('beforeend', linhas(texto).map((n) => item(n)).join('')); }
 const linhas = (texto) => texto.split(/[\n,;]+/).map((s) => s.trim().slice(0, 40)).filter(Boolean);
 
 function linha(t) {
-  const quando = t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '';
+  const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
+  const n = falta(t).length;
   return `<div class="tarefa ${t.prioridade}"><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
-    <div class="corpo"><button class="nome" data-a="mudarTarefa" data-id="${t.tid}">${esc(t.texto)}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}</button>
-    ${t.itens.length ? `<div class="marcar">${t.itens.map((i, n) => `<button data-a="marcarItem" data-id="${t.tid}" data-n="${n}" aria-pressed="${i.ok}">${i.ok ? '☑' : '☐'} ${esc(i.nome)}</button>`).join('')}</div>` : ''}</div></div>`;
+    <div class="corpo"><button class="nome" data-a="mudarTarefa" data-id="${t.tid}">${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}</button>
+    ${t.itens.length ? `<div class="precisos">${t.itens.map((i, n) => `<button class="preciso" data-a="marcarItem" data-id="${t.tid}" data-n="${n}" aria-pressed="${i.ok}">${esc(i.nome)}</button>`).join('')}</div>` : ''}</div></div>`;
 }
 
 const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
@@ -33,18 +32,16 @@ export const TELAS = {
     const lista = abertas();
     return { titulo: 'Tarefas', corpo: `${abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' })}
       <button class="botao" data-a="ir" data-tela="novaTarefa">Adicionar tarefa</button>
-      ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
+      ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo prio ${p}">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
         || '<p class="apoio">Nenhuma tarefa esperando.</p>'}` };
   },
-  novaTarefa({ id }) {
-    const [texto, itens] = MODELOS[id] || ['', ''];
-    const pronta = (m, nome) => `<button type="button" class="botao claro" data-a="modelo" data-id="${m}">${nome}</button>`;
+  novaTarefa() {
     return { titulo: 'Adicionar tarefa', formulario: true, corpo: `<form data-f="tarefa">
-      <div class="com-mic">${campo('O que fazer', 'texto', `required maxlength="60" value="${esc(texto)}" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
-      <div class="duas">${pronta('rocar', 'Roçar')}${pronta('cerca', 'Arrumar cerca')}</div>
+      <div class="com-mic">${campo('O que fazer', 'texto', `required maxlength="60" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, 'media'))}
-      ${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}
-      <label class="campo">Ferramentas (se quiser)<small>Um em cada linha</small><textarea name="itens" rows="3" placeholder="Martelo&#10;Prego">${esc(itens)}</textarea></label>
+      <div class="duas">${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}${campo('Hora', 'hora', 'type="time"')}</div>
+      <div class="com-mic">${campo('O que preciso', 'novoItem', 'maxlength="40" placeholder="Ex.: martelo" enterkeyhint="done"')}<button type="button" class="mic" data-a="porItem" aria-label="Pôr na lista">${icone('mais')}</button></div>
+      <div class="precisos"></div>
       <button class="botao">Salvar</button></form>` };
   },
 };
@@ -53,16 +50,14 @@ export const FORMULARIOS = {
   async tarefa(f) {
     const texto = f.elements.texto.value.trim(), data = f.elements.data.value;
     if (!texto) return;
-    const d = { tid: banco.novoId(), texto, data, prioridade: f.elements.prioridade.value, itens: linhas(f.elements.itens.value) };
+    const d = { tid: banco.novoId(), texto, data, prioridade: f.elements.prioridade.value, hora: data ? f.elements.hora.value : '', itens: [...naTela(f), ...linhas(f.elements.novoItem.value).map((nome) => ({ nome, ok: false }))] };
     if (await lancar('tarefa', d, 'Tarefa anotada')) app.concluir(data ? () => perguntarCalendario(naAgenda(d)) : undefined);
   },
 };
 
 export const ACOES = {
-  modelo(b) {
-    const [texto, itens] = MODELOS[b.dataset.id];
-    b.form.elements.texto.value = texto; b.form.elements.itens.value = itens;
-  },
+  porItem(b) { const c = b.form.elements.novoItem; juntar(b.form, c.value); c.value = ''; c.focus(); },
+  tenho_(b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); },
   falarTarefa(b) {
     if (ouvindo) return ouvindo.stop();
     const f = b.form, rec = new Ouvido(), parar = () => { ouvindo = null; b.setAttribute('aria-pressed', 'false'); };
@@ -73,7 +68,7 @@ export const ACOES = {
       f.elements.texto.value = t.texto;
       f.elements.data.value = t.data === diaLocal() && !/\bhoje\b/i.test(dito) ? '' : t.data;
       f.querySelector(`[name=prioridade][value=${t.prioridade}]`).checked = true;
-      if (t.itens.length) f.elements.itens.value = t.itens.join('\n');
+      if (t.itens.length) juntar(f, t.itens.join('\n'));
       torrada('Confira e toque em Salvar.');
     };
     rec.onerror = (e) => torrada(e.error === 'not-allowed' ? 'Libere o microfone para o app.' : e.error === 'network' ? 'Para falar precisa de internet.' : 'Não entendi. Tente de novo ou use o microfone do teclado.');
@@ -91,11 +86,11 @@ export const ACOES = {
   },
   mudarTarefa(b) {
     const t = tarefa(b.dataset.id);
-    folha(`<h2>${esc(t.texto)}</h2>${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}
+    folha(`<h2>${esc(t.texto)}</h2><div class="duas">${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${campo('Hora', 'hora', `type="time" value="${t.hora || ''}"`)}</div>
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, t.prioridade))}
       ${campo('Colocar mais coisas na lista', 'mais', 'maxlength="120" placeholder="Ex.: serrote, luva"')}<button class="botao">Salvar</button>
       <div class="duas">${t.data ? `<button type="button" class="botao claro" data-a="agendarTarefa" data-id="${t.tid}">Pôr na agenda</button>` : ''}<button type="button" class="botao claro" data-a="apagarTarefa" data-id="${t.tid}">Apagar</button></div>`, async (f) => {
-      const d = { tid: t.tid, data: f.elements.data.value, prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
+      const d = { tid: t.tid, data: f.elements.data.value, hora: f.elements.data.value ? f.elements.hora.value : '', prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
       fechar(); await lancar('tarefa', d, 'Tarefa mudada');
     });
   },
@@ -104,3 +99,9 @@ export const ACOES = {
     confirmar(`Apagar ${esc(t.texto)}?`, 'Ela sai da lista.', 'Apagar', () => lancar('tarefa', { tid: t.tid, apagada: true }, 'Tarefa apagada'));
   },
 };
+
+// Enter no "O que preciso" põe na lista em vez de salvar a tarefa.
+globalThis.document?.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.target.name !== 'novoItem') return;
+  e.preventDefault(); juntar(e.target.form, e.target.value); e.target.value = '';
+});

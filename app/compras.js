@@ -16,7 +16,7 @@ if (!app.previa) try { lista = new Map(JSON.parse(localStorage.getItem(CHAVE) ||
 const guardar = () => { if (!app.previa) try { localStorage.setItem(CHAVE, JSON.stringify([...lista])); } catch { /* sem guardar */ } };
 const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Fornecedores' });
 const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const porUnidade = (p, un) => `${dinheiro((p.preco * 1000) / p.tam)}/${un}`;
 
 function planejar() {

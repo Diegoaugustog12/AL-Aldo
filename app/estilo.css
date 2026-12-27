@@ -434,3 +434,23 @@ main.entrando .blocos > :nth-child(n+3), main.entrando .atalhos > :nth-child(n+3
 .mic { flex: none; width: 52px; height: 52px; border-radius: 99px; border: 2px solid var(--tinta); background: none; display: grid; place-items: center; }
 .mic[aria-pressed=true] { background: var(--urgente); border-color: var(--urgente); color: #fff; }
 .passo button { min-width: 44px; padding: 0; }
+/* precisos, prioridade e vacas */
+.precisos { display: flex; flex-wrap: wrap; gap: 8px; }
+.precisos:not(:empty) { margin: 6px 0; }
+.preciso { min-height: 44px; padding: 0 16px; border-radius: 99px; border: 2px solid var(--importante); background: #ffe58a; color: var(--tinta); font-weight: 700; }
+.preciso[aria-pressed=true] { background: none; border-color: var(--linha); color: var(--apoio); text-decoration: line-through; }
+.titulo-grupo.prio { padding-left: 10px; border-left: 8px solid; }
+.prio.alta { color: var(--urgente); }
+.prio.media { color: #8a6400; border-color: var(--importante); }
+.prio.baixa { color: var(--beneficio); }
+.tarefa.alta { border-left: 6px solid var(--urgente); }
+.tarefa.media { border-left: 6px solid var(--importante); }
+.tarefa.baixa { border-left: 6px solid var(--beneficio); }
+.tarefa.baixa .marca { border-color: var(--beneficio); }
+.vaca { padding: 10px 12px; border-bottom: 1px solid var(--linha); display: grid; gap: 6px; }
+.vaca .nome { all: unset; cursor: pointer; min-height: 32px; font-weight: 700; }
+.vaca .nome small { display: block; font-weight: 400; color: var(--urgente); }
+.chaves { display: flex; flex-wrap: wrap; gap: 8px; }
+.chaves button { flex: 1; min-height: 44px; border-radius: 10px; border: 2px solid var(--tinta); background: none; font-weight: 700; color: var(--tinta); }
+.chaves button[aria-pressed=true] { background: var(--tinta); color: #fff; }
+.chaves button[aria-pressed=false] { border-style: dashed; color: var(--apoio); }

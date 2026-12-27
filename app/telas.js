@@ -13,6 +13,7 @@ import { intervalo } from './analise.js';
 import { MARCA } from './marca.js';
 import * as promo from './promo.js';
 import * as cadastro from './cadastro.js';
+import * as rebanho from './rebanho.js';
 const { precoDe, emPromo, etiquetaPreco } = promo;
 
 const PERFIS = { aldo: { nome: 'Aldo' }, livia: { nome: 'Lívia' } };
@@ -163,7 +164,7 @@ const TELAS = {
   },
   lojaProdutos() {
     return { titulo: 'Produtos', corpo: blocos('', [
-      ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"'], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']]) };
+      ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"'], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']]) };
   },
   lojaPedidos() {
     return { titulo: 'Pedidos e ofertas', corpo: blocos('', [
@@ -188,9 +189,10 @@ const TELAS = {
       ...feitos, ['mais', 'Mais', 'data-a="novaProducao"']])
       + sitio.anotadoHoje()
       + blocos('Animais', [
+        ['leite', 'Vacas de leite', 'data-a="ir" data-tela="ordenha"'],
         ['sitio', 'Animais', 'data-a="ir" data-tela="animais"', `${bichos}`],
         ['seringa', 'Remédio', 'data-a="ir" data-tela="vacina"'],
-        ['sino', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']])
+        ['sino', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastroSitio"']])
       + `<h2 class="titulo-grupo">Este mês no sítio</h2><button class="mes" data-a="ir" data-tela="producao">
         ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Queijo', queijos], ['Gastos', reais(mes.despesasSitio)]].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>`
       + blocos('Controle', [
@@ -253,6 +255,8 @@ const TELAS = {
       <div data-so="cat" hidden>${campo('Nome da categoria', 'catNova', 'maxlength="30" placeholder="Ex.: Mel, Hortaliças"')}</div>
       <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
       ${grupo('De onde vem', fichas('origem', { sitio: 'Do nosso sítio', fora: 'Comprado de fora' }, p.origem))}
+      <div data-so="origem" ${p.origem === 'fora' ? '' : 'hidden'}>${grupo('Fornecedor', fichas('fid', [...compras.lojas().map((l) => [l.fid, l.nome]), ['novo', '+ Novo']], p.fid || ''))}
+        <div data-so="fid" hidden>${campo('Nome do fornecedor', 'fnome', 'maxlength="40"')}${campo('WhatsApp com DDD (se tiver)', 'ftel', 'type="tel" maxlength="20"')}</div></div>
       ${grupo('Vende por', fichas('un', UNIDADES, p.un))}
       ${campo('Preço de venda (R$)', 'preco', `${num} value="${p.preco ? emTexto(p.preco, 100, 2) : ''}"`, 'Deixe vazio se é só para casa.')}
       ${campo('Quanto custa para vocês (R$)', 'custo', `${num} value="${p.custo == null ? '' : emTexto(Math.round(p.custo), 100, 2)}"`, 'Sem isso, o lucro não sai certo. Pode preencher depois.')}
@@ -269,7 +273,7 @@ const TELAS = {
       ${grupo('De onde veio', fichas('origem', { sitio: 'Do nosso sítio', compra: 'Comprei' }, sitio ? 'sitio' : 'compra'))}
       <div data-so="compra" ${sitio ? 'hidden' : ''} style="display:grid;gap:14px">
         ${campo('Quanto pagou no total (R$)', 'valor', num)}
-        ${campo('De quem comprou', 'fornecedor', `maxlength="40" value="${esc(ultimoFornecedor(id))}"`)}
+        ${campo('De quem comprou', 'fornecedor', `maxlength="40" list="fornecedores" value="${esc(ultimoFornecedor(id) || app.E.lojas.get(p.fid)?.nome || '')}"`)}<datalist id="fornecedores">${compras.lojas().map((l) => `<option value="${esc(l.nome)}">`).join('')}</datalist>
         ${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', depois: 'Pagar depois' }, 'dinheiro'))}
         ${campo('Se for pagar depois: vence quando?', 'vence', 'type="date"')}
       </div>
@@ -409,8 +413,8 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS);
-const AREA_DA_TELA = { tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', lojaDinheiro: 'loja', lojaProdutos: 'loja', lojaPedidos: 'loja', lojaVale: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'loja', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
-  vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'sitio', novaLoja: 'sitio' };
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', lojaDinheiro: 'loja', lojaProdutos: 'loja', lojaPedidos: 'loja', lojaVale: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+  vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 function desenharNav() {
   const atual = AREA_DA_TELA[aqui().tela];
   const b = (area, tela, ic, nome, extra = '') => `<button data-a="aba" data-tela="${tela}" class="${extra} ${area === atual ? 'ativo' : ''}" ${area === atual ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></button>`;
@@ -803,6 +807,8 @@ const FORMULARIOS = {
     const d = { pid: id || banco.novoId(), nome, preco, un: f.elements.un.value, origem: f.elements.origem.value, cat: f.elements.cat.value, ativo: true };
     const catNova = f.elements.catNova.value.trim();
     if (d.cat === 'nova' && !catNova) return torrada('Escreva o nome da categoria.');
+    const fid = d.origem === 'fora' ? f.querySelector('[name=fid]:checked')?.value : '', fnome = f.elements.fnome.value.trim();
+    if (fid === 'novo' && !fnome) return torrada('Escreva o nome do fornecedor.');
     for (const [n, tipo] of [['custo', 'dinheiro'], ['minimo', 'peso']]) {
       if (!f.elements[n].value.trim()) { if (n === 'minimo') d.minimo = 0; continue; }
       const v = precisaNumero(f, n, tipo, 0); if (v == null) return;
@@ -814,6 +820,10 @@ const FORMULARIOS = {
     const foto = f.elements.foto.files[0];
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
     if (d.cat === 'nova' && !(d.cat = await cadastro.criarCategoria('produto', catNova))) return;
+    if (fid === 'novo') {
+      d.fid = compras.lojas().find((l) => simples(l.nome) === simples(fnome))?.fid || banco.novoId();
+      if (!app.E.lojas.has(d.fid) && !(await lancar('loja', { fid: d.fid, nome: fnome, tel: f.elements.ftel.value.trim() }))) return;
+    } else if (fid) d.fid = fid;
     if (!(await lancar('produto', d))) return;
     if (estoque) await lancar('ajuste', { pid: d.pid, delta: estoque, total: estoque, motivo: 'contagem' });
     torrada(id ? 'Produto atualizado' : 'Produto cadastrado'); concluir();
@@ -825,6 +835,8 @@ const FORMULARIOS = {
     if (d.origem === 'compra') {
       d.valor = precisaNumero(f, 'valor', 'dinheiro'); if (d.valor == null) return;
       d.forma = f.elements.forma.value; d.fornecedor = f.elements.fornecedor.value.trim();
+      // Nome novo vira fornecedor cadastrado.
+      if (d.fornecedor && !compras.lojas().some((l) => simples(l.nome) === simples(d.fornecedor))) await lancar('loja', { fid: banco.novoId(), nome: d.fornecedor, tel: '' });
       if (d.forma === 'depois' && f.elements.vence.value) d.vence = f.elements.vence.value;
     }
     if (await lancar('entrada', d, `Entrou ${quantia(qtd, p.un)}`)) concluir();
@@ -842,7 +854,8 @@ document.addEventListener('click', (ev) => {
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
 Object.assign(TELAS, promo.TELAS, cadastro.TELAS);
-Object.assign(ACOES, cadastro.ACOES);
+Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES);
+Object.assign(TELAS, rebanho.TELAS);
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
 Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS);
@@ -870,6 +883,9 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'ordemValer') { valer.escolherOrdem(c.value); desenhar(); }
   if (c.name === 'qualFecho') { prazoFiado.escolherFecho(c.value); desenhar(); }
   if (c.name === 'periodoLucro') { periodoLucro = c.value; desenhar(); }
+  if (c.name === 'cat' && c.form) c.form.dataset.escolheu = '1';
+  if (c.name === 'origem' && $('[data-so=origem]')) $('[data-so=origem]').hidden = c.value !== 'fora';
+  if (c.name === 'fid' && $('[data-so=fid]')) $('[data-so=fid]').hidden = c.value !== 'novo';
   if (c.name === 'cat' && $('[data-so=cat]')) $('[data-so=cat]').hidden = c.value !== 'nova';
   if (c.name === 'especie' && $('[data-so=especie]')) $('[data-so=especie]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
@@ -910,3 +926,11 @@ try {
 if ('serviceWorker' in navigator && raiz) {
   navigator.serviceWorker.register(`${raiz}sw.js`).catch(console.error);
 }
+
+// Nome do produto novo já marca a categoria; quem escolher outra, fica a escolhida.
+document.addEventListener('input', (e) => {
+  const c = e.target, f = c.form;
+  if (c.name !== 'nome' || f?.dataset.f !== 'produto' || f.dataset.escolheu || aqui().id) return;
+  const radio = f.querySelector(`[name=cat][value="${cadastro.adivinhar(c.value)}"]`);
+  if (radio) radio.checked = true;
+});

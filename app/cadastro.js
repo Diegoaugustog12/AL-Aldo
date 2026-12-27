@@ -22,6 +22,14 @@ export function opcoes(tipo) {
   const { outro, ...resto } = o;
   return { ...resto, outro };
 }
+const PISTAS = [['derivado', /doce|manteiga|geleia|iogurte|nata|compota|rapadura/], ['queijo', /queijo|mussarela|mucarela|ricota|requeij|parmesao|coalho|minas|canastra/], ['ovo', /\bovos?\b|caipira/], ['leite', /leite/], ['carne', /carne|linguica|frango|toucinho|torresmo|banha|lombo|pernil|costela/]];
+/** Palpite pelo nome: primeiro as categorias cadastradas, depois palavras conhecidas. */
+export function adivinhar(nome) {
+  const n = simples(nome), tem = opcoes('produto');
+  const pelaLista = Object.entries(tem).find(([k, t]) => k !== 'outro' && n.includes(simples(t).replace(/s$/, '')));
+  const pista = PISTAS.find(([k, re]) => tem[k] && re.test(n));
+  return (pista?.[0] === 'derivado' ? pista[0] : pelaLista?.[0] || pista?.[0]) || 'outro';
+}
 export const temCategoria = (k) => Boolean(opcoes('produto')[k]);
 
 /** Cria (ou recupera) pelo nome e devolve a chave. */
@@ -64,9 +72,12 @@ export const TELAS = {
     const bloco = (tela, ic, nome) => `<button data-a="ir" data-tela="${tela}">${icone(ic)}<span>${nome}</span></button>`;
     return { titulo: 'Cadastro', corpo: `<div class="blocos">
       <button data-a="ir" data-tela="produto">${icone('caixa')}<span>Novo produto</span></button>
-      <button data-a="ir" data-tela="novoAnimal">${icone('pata')}<span>Novo animal</span></button>
-      ${bloco('tiposProduto', 'queijo', 'Categorias')}${bloco('tiposBicho', 'sitio', 'Tipos de animal')}
+      ${bloco('tiposProduto', 'queijo', 'Categorias')}${bloco('fornecedores', 'loja', 'Fornecedores')}
       ${bloco('taxas', 'moeda', 'Maquininha')}${bloco('bonus', 'oferta', 'Bônus do cliente')}</div>` };
+  },
+  cadastroSitio() {
+    const bloco = (tela, ic, nome) => `<button data-a="ir" data-tela="${tela}">${icone(ic)}<span>${nome}</span></button>`;
+    return { titulo: 'Cadastro do sítio', corpo: `<div class="blocos">${bloco('novoAnimal', 'pata', 'Novo animal')}${bloco('tiposBicho', 'sitio', 'Tipos de animal')}</div>` };
   },
   tiposProduto() {
     return { titulo: 'Categorias', corpo: `<button class="botao" data-a="novaCategoria" data-id="produto">Nova categoria</button><div class="lista">${Object.entries(opcoes('produto')).map((x) => linha('produto', x)).join('')}</div>` };
