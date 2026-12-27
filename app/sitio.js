@@ -33,7 +33,8 @@ export function cartaLembrete(l) {
   return `<div class="carta ${n <= 0 ? 'urgente' : n <= 3 ? 'aviso' : ''}"><div class="linha"><b>${esc(l.texto)}</b><span>${prazo(l.data)}</span></div>
     <span class="apoio">${dataBr(l.data)}${l.aids?.length ? ` · ${esc(nomes(l.aids))}` : ''}</span>
     <div class="tres"><button class="botao" data-a="${l.parto ? 'ir' : 'feito'}" data-tela="animal" data-id="${l.parto ? l.aids[0] : l.rid}">${l.parto ? 'Abrir' : 'Feito'}</button><button class="botao claro" data-a="adiar" data-id="${l.rid}">Adiar</button>
-    ${l.remedio ? `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>` : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div></div>`;
+    ${l.remedio ? `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>` : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div>
+    ${l.remedio ? `<button class="link perigo" data-a="apagarLembrete" data-id="${l.rid}">Apagar aviso</button>` : ''}</div>`;
 }
 
 const leiteiro = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.origem === 'sitio');
@@ -198,6 +199,7 @@ export const ACOES = {
         d.usoQtd = precisaNumero(f, 'uso', 'peso'); if (d.usoQtd == null) return;
         d.usoPid = f.elements.leite?.value || leites[0].pid;
       }
+      if (q > 1000000 && !f.dataset.conferido) { f.dataset.conferido = 1; return torrada(`${quantia(q, p.un)}? Confira. Se estiver certo, toque em Salvar de novo.`); }
       const quando = f.elements.quando;
       if (quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
       fechar(); await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`);
@@ -245,7 +247,8 @@ export const ACOES = {
   },
   async pariu(b) {
     const a = app.E.animais.get(b.dataset.id);
-    await fimDaPrenhez(a.aid, { ultimoParto: diaLocal(), ...(daLeite(a) ? { fase: 'leite', manha: true, tarde: true } : {}) }, 'Parto anotado. Cadastre a cria.');
+    await fimDaPrenhez(a.aid, { ultimoParto: diaLocal(), ...(daLeite(a) ? { fase: 'leite', manha: true, tarde: true } : {}) }, 'Parto anotado');
+    confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => app.ir('novoAnimal'));
   },
   async naoPegou(b) { await fimDaPrenhez(b.dataset.id, {}, 'Anotado'); },
   async feito(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Marcado como feito'); },
@@ -255,7 +258,7 @@ export const ACOES = {
     const para = (n) => `<button type="button" class="botao claro" data-a="adiarPara" data-id="${rid}" data-n="${n}">${n === 1 ? 'Amanhã' : `Daqui a ${n} dias`}</button>`;
     folha(`<h2>Adiar para quando?</h2>${para(1)}${para(3)}${para(7)}`);
   },
-  async adiarPara(b) { fechar(); await lancar('lembrete', { rid: b.dataset.id, data: somarDias(diaLocal(), Number(b.dataset.n)) }, 'Lembrete adiado'); },
+  async adiarPara(b) { fechar(); await lancar('lembrete', { rid: b.dataset.id, data: somarDias([diaLocal(), app.E.lembretes.get(b.dataset.id)?.data || ''].sort()[1], Number(b.dataset.n)) }, 'Lembrete adiado'); },
   novoLembrete() {
     folha(`<h2>Novo lembrete</h2>${campo('Lembrar de quê', 'texto', 'required maxlength="60"')}${campo('Dia', 'data', `type="date" required min="${diaLocal()}" value="${somarDias(diaLocal(), 1)}"`)}<button class="botao">Salvar</button>`, async (f) => {
       const d = { rid: banco.novoId(), texto: f.elements.texto.value.trim(), data: f.elements.data.value };
@@ -278,7 +281,9 @@ export const ACOES = {
       const novos = [];
       if (!pid) {
         const nome = f.elements.nome.value.trim(); if (!nome) return torrada('Escreva que carne é.');
-        pid = [...app.E.produtos.values()].find((p) => p.ativo !== false && simples(p.nome) === simples(nome))?.pid;
+        const igual = [...app.E.produtos.values()].find((p) => p.ativo !== false && simples(p.nome) === simples(nome));
+        if (igual && (categoria(igual) !== 'carne' || igual.un !== 'kg')) return torrada(`“${igual.nome}” já é outro produto. Escreva outro nome.`);
+        pid = igual?.pid;
         if (!pid) { pid = banco.novoId(); novos.push({ tipo: 'produto', dados: { pid, nome, preco, un: 'kg', origem: 'sitio', cat: 'carne', ativo: true } }); }
       }
       const atual = app.E.produtos.get(pid);

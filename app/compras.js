@@ -1,7 +1,7 @@
 // Compras: preços por fornecedor, lista do que precisa e pedido pronto para o WhatsApp.
 import { cotar, sobra, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap } from './comum.js';
+import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap, confirmar } from './comum.js';
 import { abas } from './sitio.js';
 
 export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
@@ -78,7 +78,7 @@ export const TELAS = {
   },
 
   fornecedores() {
-    return { titulo: 'Compras', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar fornecedor</button>
+    return { titulo: 'Fornecedores', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar fornecedor</button>
       ${lojas().length ? `${busca('lojas', 'Procurar fornecedor')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhum fornecedor ainda.</p>'}` };
   },
 
@@ -87,11 +87,17 @@ export const TELAS = {
     return { titulo: id ? 'Mudar fornecedor' : 'Novo fornecedor', formulario: true, corpo: `<form data-f="loja">
       ${campo('Nome do fornecedor', 'nome', `required maxlength="40" value="${esc(l.nome)}"`)}
       ${campo('WhatsApp com DDD', 'tel', `type="tel" required maxlength="20" value="${esc(l.tel)}" placeholder="(24) 99999-9999"`)}
-      <button class="botao">Salvar</button></form>` };
+      <button class="botao">Salvar</button>${id ? `<button type="button" class="link perigo" data-a="excluirLoja" data-id="${id}">Excluir fornecedor</button>` : ''}</form>` };
   },
 };
 
 export const ACOES = {
+  excluirLoja(b) {
+    const l = app.E.lojas.get(b.dataset.id);
+    confirmar(`Excluir ${l.nome}?`, 'O histórico continua guardado.', 'Excluir', async () => {
+      if (await lancar('loja', { fid: l.fid, ativo: false }, 'Fornecedor excluído')) app.concluir();
+    });
+  },
   querer(b) {
     const i = app.E.itens.get(b.dataset.id);
     folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : ''}"`)}<button class="botao">Pôr na lista</button>
@@ -158,7 +164,7 @@ export const FORMULARIOS = {
     const tam = precisaNumero(f, 'tam', 'peso'); if (tam == null) return;
     const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
     const antigo = itens().find((x) => simples(x.nome) === simples(nome));
-    const un = f.elements.un.value || antigo?.un;
+    const un = antigo?.un || f.elements.un.value;
     if (!un) return torrada('Marque: quilo, litro ou unidade.');
     const i = { iid: antigo?.iid || banco.novoId(), nome, un };
     // Avisa na hora onde esse item está mais barato.

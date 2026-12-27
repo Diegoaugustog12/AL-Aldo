@@ -306,7 +306,11 @@ export function lerNumero(texto, tipo = 'dinheiro') {
   return Math.round(Number(t) * (tipo === 'dinheiro' ? 100 : 1000));
 }
 export const reais = (c) => (Math.round(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-export const quantia = (q, un) => `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${un}`;
+// Dúzia quebrada vira ovo: 1 ovo não é "0,083 dz".
+export const quantia = (q, un) => {
+  if (un === 'dz' && q % 1000) { const n = Math.round(q * 12 / 1000); return `${n.toLocaleString('pt-BR')} ${Math.abs(n) === 1 ? 'ovo' : 'ovos'}`; }
+  return `${(q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${un}`;
+};
 
 // Onde comprar: o total é em embalagens fechadas (10 kg em saco de 25 kg = 1 saco).
 export function cotar(estado, iid, qtd) {

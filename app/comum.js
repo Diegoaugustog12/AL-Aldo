@@ -52,7 +52,7 @@ export function folha(html, aoEnviar) {
 }
 export const enviarFolha = (f) => aoEnviarFolha?.(f);
 export const fechar = () => { aoEnviarFolha = null; if ($('#folha').open) $('#folha').close(); };
-export const confirmar = (titulo, texto, sim, fn) => folha(`<h2>${titulo}</h2><p>${texto}</p><button class="botao">${sim}</button>`, () => { fechar(); fn(); });
+export const confirmar = (titulo, texto, sim, fn) => folha(`<h2>${esc(titulo)}</h2><p>${esc(texto)}</p><button class="botao">${sim}</button>`, () => { fechar(); fn(); });
 
 let relogio;
 const torradaEl = $('#torrada');

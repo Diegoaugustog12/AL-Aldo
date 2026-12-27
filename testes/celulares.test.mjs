@@ -126,7 +126,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await noSitio(L.p, 'animais'); await L.p.click('.lista button:has-text("Mimosa")'); await L.p.click('text=Cobriu ou inseminou');
     await L.p.click('dialog >> button.botao:text-is("Salvar")'); await L.p.waitForSelector('dialog >> text=Avisar no celular');
     await L.p.click('dialog >> button:has-text("Voltar")'); await L.p.waitForSelector('text=Prenhe');
-    await L.p.click('button:has-text("Pariu")'); await L.p.waitForSelector('text=Cobriu ou inseminou');
+    await L.p.click('button:has-text("Pariu")'); await L.p.click('dialog >> button:has-text("Voltar")'); await L.p.waitForSelector('text=Cobriu ou inseminou');
     await abrir(L.p, 'contas'); await L.p.click('text=Nova conta para pagar'); await L.p.fill('dialog [name=descricao]', 'Luz'); await L.p.fill('dialog [name=valor]', '120');
     await L.p.fill('dialog [name=vence]', '2030-01-10'); await L.p.click('dialog >> button.botao:text-is("Salvar")'); await L.p.waitForSelector('text=vence 10/01/2030');
     await inicio(L.p); await L.p.click('.principal'); await L.p.click('.produto:has-text("Leite da roça") .tocar'); await L.p.click('.cobrar'); await L.p.click('button:text-is("Hoje")');

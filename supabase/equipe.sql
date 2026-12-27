@@ -71,7 +71,7 @@ language sql volatile security definer set search_path = '' as $$
     public.sou_admin() or (case when dados ? 'texto' then public.para_mim(dados) else public.minha_tarefa(dados->>'tid') end)
   else public.tenho_area('dinheiro')
     or (public.sou_membro() and tipo = 'anula')
-    or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','encomenda','produto','categoria','ajuste','entrada','producao','config','distintas','animal','animal_mov'))
+    or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','encomenda','produto','categoria','ajuste','entrada','producao','config','distintas','animal','animal_mov','tratamento'))
     or (public.tenho_area('estoque') and tipo in ('produto','categoria','entrada','ajuste','producao','venda','config','distintas','loja'))
     or (public.tenho_area('encomendas') and tipo in ('encomenda','cliente','venda','recebimento','produto','categoria','entrada','ajuste','producao','config','distintas'))
     or (public.tenho_area('producao') and tipo in ('producao','produto','categoria','ajuste','config','animal','animal_mov','tratamento'))
@@ -96,11 +96,11 @@ language sql volatile security definer set search_path = '' as $$
     when not public.posso_ler(tipo, dados) then false
     when tipo = 'anula' then exists (select 1 from public.lancamentos l where l.id::text = posso_lancar.dados->>'alvo' and l.autor_id = auth.uid())
     else public.tenho_area('dinheiro')
-      or (public.tenho_area('vender') and tipo in ('venda','cliente','recebimento','bonus','animal_mov'))
+      or (public.tenho_area('vender') and (tipo in ('venda','cliente','recebimento','bonus','animal_mov') or (tipo = 'config' and dados ? 'pix')))
       or (public.tenho_area('estoque') and tipo in ('produto','categoria','entrada','ajuste','producao','loja','distintas'))
       or (public.tenho_area('encomendas') and tipo in ('encomenda','cliente','venda','recebimento'))
-      or (public.tenho_area('producao') and tipo in ('producao','ajuste'))
-      or (public.tenho_area('animais') and tipo in ('animal','animal_mov','tratamento','lembrete','producao','item','preco','loja','ajuste','despesa'))
+      or (public.tenho_area('producao') and tipo in ('producao','ajuste','produto','categoria','animal'))
+      or (public.tenho_area('animais') and tipo in ('animal','animal_mov','tratamento','lembrete','producao','item','preco','loja','ajuste','despesa','produto','categoria'))
     end)
 $$;
 

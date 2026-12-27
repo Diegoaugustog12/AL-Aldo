@@ -117,6 +117,7 @@ export const TELAS = {
       ${cartaoBonus(id)}
       <button class="botao" data-a="receber" data-id="${id}">Recebi um pagamento</button>
       <div class="duas"><button class="botao claro" data-a="mandarConta" data-id="${id}">Mandar a conta</button><button class="botao claro" data-a="mudarCliente" data-id="${id}">Mudar dados</button></div>
+      ${!c.deve && !linhas.length && banco.admin() ? `<button class="link perigo" data-a="excluirCliente" data-id="${id}">Excluir cliente</button>` : ''}
       ${meses.size ? '<h2 class="titulo-grupo">Histórico</h2>' : ''}${[...meses].map(([mes, l]) => dobra(`m${id}${mes}`, `<span>${nomeMes(mes)}<small>pagou ${reais(soma(l, (x) => x.tipo === 'recebimento' || x.pagoNaHora))}</small></span><b>${reais(soma(l, compra))}</b>`,
         `<div class="lista">${l.map((x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small>${dia(x.quando)} · ${x.como}</small></span><span class="valor ${x.tipo === 'recebimento' ? 'barato' : ''}">${reais(x.valor)}</span></button>`).join('')}</div>`)).join('')}` };
   },

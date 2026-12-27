@@ -135,7 +135,7 @@ nav .ic { width: 26px; height: 26px; }
 .lista.icones .urgente { background: var(--alerta-fundo); }
 .lista.icones .urgente .ic { color: var(--alerta); }
 .lista > button.marcado { background: #f1ddcb; }
-.lista h3 { margin: 0; padding: 10px 16px 6px; font-size: 15px; color: var(--apoio); background: var(--fundo); }
+.lista h3, h3[data-dia] { margin: 0; padding: 10px 16px 6px; font-size: 15px; color: var(--apoio); background: var(--fundo); }
 .lista.rolavel { max-height: 34dvh; overflow-y: auto; }
 .abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; background: #e3d6bb; border-radius: 14px; padding: 4px; }
 .abas button { border: 0; background: none; border-radius: 10px; min-height: 48px; color: var(--apoio); }

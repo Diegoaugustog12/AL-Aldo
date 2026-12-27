@@ -143,7 +143,7 @@ export const ACOES = {
   },
   apagarTarefa(b) {
     const t = tarefa(b.dataset.id);
-    confirmar(`Apagar ${esc(t.texto)}?`, 'Ela sai da lista.', 'Apagar', () => lancar('tarefa', { tid: t.tid, apagada: true }, 'Tarefa apagada'));
+    confirmar(`Apagar ${t.texto}?`, 'Ela sai da lista.', 'Apagar', () => lancar('tarefa', { tid: t.tid, apagada: true }, 'Tarefa apagada'));
   },
 };
 

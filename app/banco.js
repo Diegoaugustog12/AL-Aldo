@@ -259,7 +259,7 @@ async function enviar() {
       for (const l of lote) {
         try { await subir([l]); await marcar([l], 1); } catch (x) {
           if (x.message !== 'nuvem 403') throw x;
-          await marcar([l], 2); situacao.recusados++;
+          await marcar([l], 2); situacao.recusados++; situacao.erro = 'não aceito';
         }
       }
     }

@@ -46,12 +46,12 @@ const ATALHOS = {
   fecho: ['historico', 'Fechamento', toqueIr('fechamento')], contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
   tarefas: ['tarefa', 'Tarefas', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['encomenda', 'Encomendas', toqueIr('encomendas')], historico: ['historico', 'Histórico', toqueIr('historico')],
 };
-const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'tarefas', 'vacina', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato', 'encomendas'] };
+const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'tarefas', 'vacina', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato', 'encomendas', 'tarefas'] };
 const fixados = {};
 function meusAtalhos() {
   const p = app.perfil;
   if (!fixados[p]) { try { fixados[p] = JSON.parse(localStorage.getItem(`sitio-atalhos-${p}`))?.filter((k) => ATALHOS[k]); } catch { /* sem guardar */ } }
-  return (fixados[p]?.length ? fixados[p] : PADRAO[p]).filter((k) => !['leite', 'ovo', 'queijo'].includes(k) || cadastro.temCategoria(k));
+  return (fixados[p]?.length ? fixados[p] : PADRAO[p]).filter((k) => !['leite', 'ovos', 'queijo'].includes(k) || cadastro.temCategoria(k === 'ovos' ? 'ovo' : k));
 }
 const vendidos = () => { const m = new Map(); for (const v of app.E.vendas) for (const i of v.itens) m.set(i.pid, (m.get(i.pid) || 0) + 1); return m; };
 
@@ -125,8 +125,9 @@ function inicioEquipe() {
   const minhas = tarefas.abertas().filter((t) => !t.data || diasAte(t.data) <= 0);
   return { titulo: `Olá, ${esc(autor())}`, corpo: `${cartaInstalar()}
     <h2 class="titulo-grupo">Suas tarefas de hoje</h2>${minhas.length ? `<div class="lista">${minhas.map(tarefas.linha).join('')}</div>` : '<p class="apoio">Nada para hoje.</p>'}
-    ${[['vender', 'Vender'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['producao', 'Produção'], ['animais', 'Animais'], ['areaLoja', 'Loja']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
-    <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>` };
+    ${[['vender', 'Vender'], ['fiado', 'Receber fiado'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
+    <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>
+    <button class="link" data-a="situacao">Ajustes e sair</button>` };
 }
 
 const TELAS = {
@@ -144,10 +145,12 @@ const TELAS = {
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
       ${avisos.urgente}
+      <button class="botao claro" data-a="ir" data-tela="tarefas">Tarefas (${tarefas.abertas().length})</button>
       ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
       ${avisos.lembretes}
+      <button class="link" data-a="situacao">Ajustes${banco.temNuvem ? ' e sair' : ''}</button>
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
@@ -159,9 +162,9 @@ const TELAS = {
     return { titulo: 'Loja', corpo: saldos() + quemDeve
       + blocos('Dinheiro', [
         ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
-        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechar o mês', 'data-a="ir" data-tela="fechamento"']])
+        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechamento do mês', 'data-a="ir" data-tela="fechamento"']])
       + blocos('Produtos', [
-        ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastro"']])
+        ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro da loja', 'data-a="ir" data-tela="cadastro"']])
       + blocos('Pedidos e ofertas', [
         ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
       + blocos('Vale a pena?', [
@@ -185,9 +188,9 @@ const TELAS = {
         ['leite', 'Vacas de leite', 'data-a="ir" data-tela="ordenha"'],
         ['sitio', 'Animais', 'data-a="ir" data-tela="animais"', `${bichos}`],
         ['seringa', 'Remédio', 'data-a="ir" data-tela="vacina"'],
-        ['sino', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro', 'data-a="ir" data-tela="cadastroSitio"']])
+        ['sino', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro do sítio', 'data-a="ir" data-tela="cadastroSitio"']])
       + `<h2 class="titulo-grupo">Este mês no sítio</h2><button class="mes" data-a="ir" data-tela="producao">
-        ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Queijo', queijos], ['Gastos', reais(mes.despesasSitio)]].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>`
+        ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Queijo', queijos], ...(banco.pode('dinheiro') ? [['Gastos', reais(mes.despesasSitio)]] : [])].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>`
       + blocos('Controle', [
         ['casa', 'Usei em casa', 'data-a="usarEmCasa"'],
         ['compras', 'Compras', 'data-a="ir" data-tela="lista"'],
@@ -207,8 +210,9 @@ const TELAS = {
     };
     const bichos = aVenda();
     if (!lista.length && !bichos.length) return { titulo: 'Vender', corpo: vazio('queijo', 'Cadastre o primeiro produto para começar a vender.', 'Cadastrar produto', 'produto') };
-    const u = ultimaVenda && !carrinho.size && !app.E.anulados.has(ultimaVenda) && banco.lancamentos.get(ultimaVenda);
-    return { titulo: 'Vender', carrinho: true, corpo: `${u ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.dados.total)}</b></div><button class="botao claro" data-a="comprovante" data-id="${u.id}">Mandar comprovante</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}${bichos.length ? aba('animal', 'Animais', 'sitio') : ''}<button type="button" class="mais-um" data-a="ir" data-tela="produto">${icone('mais')}<span>Novo</span></button></div><section data-grupo><div class="produtos">${cats.flatMap(([k]) => lista.filter((p) => categoria(p) === k)).map(cartao).join('')}</div></section>${bichos.length ? `<section data-grupo><h2 class="titulo-grupo">Animais do sítio</h2><div class="lista">${bichos.map((a) => `<button data-a="venderAnimal" data-id="${a.aid}" ${achavel('vender', a.nome, 'animal')} class="${carrinho.has(a.aid) ? 'marcado' : ''}"><span>${esc(a.nome)}</span><span class="valor">${a.lote ? `tem ${a.qtd}` : '+'}</span></button>`).join('')}</div></section>` : ''}${nada('vender')}` };
+    const u = ultimaVenda && !carrinho.size ? ultimaVenda.filter((i) => !app.E.anulados.has(i)).map((i) => banco.lancamentos.get(i)).filter(Boolean) : [];
+    const ids = u.map((x) => x.id).join();
+    return { titulo: 'Vender', carrinho: true, corpo: `${u.length ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.reduce((s, x) => s + x.dados.total, 0))}</b></div><button class="botao claro" data-a="comprovante" data-id="${ids}">Mandar comprovante</button><button class="link perigo" data-a="cancelar" data-id="${ids}">Anotei errado</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}${bichos.length ? aba('animal', 'Animais', 'sitio') : ''}<button type="button" class="mais-um" data-a="ir" data-tela="produto">${icone('mais')}<span>Novo</span></button></div><section data-grupo><div class="produtos">${cats.flatMap(([k]) => lista.filter((p) => categoria(p) === k)).map(cartao).join('')}</div></section>${bichos.length ? `<section data-grupo><h2 class="titulo-grupo">Animais do sítio</h2><div class="lista">${bichos.map((a) => `<button data-a="venderAnimal" data-id="${a.aid}" ${achavel('vender', a.nome, 'animal')} class="${carrinho.has(a.aid) ? 'marcado' : ''}"><span>${esc(a.nome)}</span><span class="valor">${a.lote ? `tem ${a.qtd}` : '+'}</span></button>`).join('')}</div></section>` : ''}${nada('vender')}` };
   },
 
   estoque() {
@@ -330,9 +334,9 @@ const TELAS = {
     const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'tarefa', 'custos', 'config'].includes(l.tipo)).reverse();
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
-      const titulo = d === ultimo ? '' : `<h3 ${achavel('historico', '', 'tudo')} data-dia>${d}</h3>`; ultimo = d;
+      const titulo = d === ultimo ? '' : `${ultimo ? '</div></div>' : ''}<div data-grupo><h3 data-dia>${d}</h3><div class="lista">`; ultimo = d;
       return `${titulo}<button data-a="ver" data-id="${l.id}" ${achavel('historico', `${t} ${l.autor}`, AREA[l.tipo] || '')}><span class="${no ? 'riscado' : ''}">${esc(t)}<small>${esc(l.autor)} · ${hora(l.criado_em)}${no ? ' · cancelado' : ''}</small></span><span class="valor ${no ? 'riscado' : ''}">${v}</span></button>`; }).join('');
-    return { titulo: 'Histórico', corpo: todos.length ? `${busca('historico', 'Procurar')}${filtros('historico', { '': 'Tudo', vendas: 'Vendas', dinheiro: 'Gastos', loja: 'Estoque', sitio: 'Sítio' })}<div class="lista">${linhas}</div>
+    return { titulo: 'Histórico', corpo: todos.length ? `${busca('historico', 'Procurar')}${filtros('historico', { '': 'Tudo', vendas: 'Vendas', dinheiro: 'Gastos', loja: 'Estoque', sitio: 'Sítio' })}${linhas}${ultimo ? '</div></div>' : ''}${nada('historico')}
       ${todos.length > quantos ? '<button class="botao claro" data-a="verMais">Ver mais antigos</button>' : ''}` : vazio('relogio', 'Nada lançado ainda.') };
   },
 
@@ -344,7 +348,8 @@ const TELAS = {
         ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>
       ${s.recusados ? `<p class="negativo">${s.recusados} lançamento(s) sem permissão não foram enviados.</p>` : ''}
       ${banco.temNuvem ? `<button class="botao" data-a="sincronizar">Enviar agora</button><button class="botao claro" data-a="sairApp">Sair deste login</button>` : ''}
-      ${app.previa ? '' : `<button class="botao claro" data-a="copia">Guardar uma cópia de tudo</button>
+      <button class="botao claro" data-a="letraMaior">Letra grande: ligar ou desligar</button>
+      ${app.previa || !banco.admin() ? '' : `<button class="botao claro" data-a="copia">Guardar uma cópia de tudo</button>
       <label class="campo">Trazer uma cópia guardada<input type="file" accept=".json,application/json" data-a="restaurar"></label>`}` };
   },
 };
@@ -416,9 +421,9 @@ const TELAS_DE = {
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
   producao: ['areaSitio', 'producao', 'ordenha'],
-  animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco'],
+  animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
-const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'] };
+const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'] };
 function podeTela(tela) {
   if (banco.admin() || LIVRES.includes(tela)) return true;
   if (tela === 'equipe' || tela === 'novoFuncionario') return false;
@@ -429,12 +434,14 @@ function esconder(m) {
   if (banco.admin()) return;
   for (const b of $$('button[data-a]', m)) {
     const { a, tela } = b.dataset, areas = ACAO_DE[a];
-    if ((['ir', 'aba', 'trocar'].includes(a) && !podeTela(tela)) || (areas && !areas.some(banco.pode))) b.remove();
+    if (!(['ir', 'aba', 'trocar'].includes(a) && !podeTela(tela)) && !(areas && !areas.some(banco.pode))) continue;
+    // Nome de vaca, por exemplo, continua aparecendo: só deixa de ser toque.
+    if (b.classList.contains('nome')) b.removeAttribute('data-a'); else b.remove();
   }
   for (const h of $$('h2.titulo-grupo', m)) if (h.nextElementSibling && !h.nextElementSibling.children.length && !h.nextElementSibling.textContent.trim()) { h.nextElementSibling.remove(); h.remove(); }
 }
 function desenharNav() {
-  const atual = AREA_DA_TELA[aqui().tela];
+  const atual = aqui().tela === 'despesa' && aqui().id === 'sitio' ? 'sitio' : AREA_DA_TELA[aqui().tela];
   const b = (area, tela, ic, nome, extra = '') => `<button data-a="aba" data-tela="${tela}" class="${extra} ${area === atual ? 'ativo' : ''}" ${area === atual ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></button>`;
   const itens = [['inicio', 'inicio', 'casa', 'Início'], ['loja', 'areaLoja', 'loja', 'Loja'], ['vender', 'vender', 'vender', 'Vender', 'principal'],
     ['sitio', 'areaSitio', 'sitio', 'Sítio'], ['historico', 'historico', 'historico', 'Histórico']].filter(([, tela]) => podeTela(tela));
@@ -620,12 +627,13 @@ const ACOES = {
       fechar(); desenhar();
     });
   },
+  letraMaior() { letraGrande(!document.documentElement.classList.contains('letra-grande')); },
   situacao: () => { if (aqui().tela !== 'ajustes') ir('ajustes'); },
   sincronizar: () => banco.sincronizar().then(() => desenhar()),
   reentrar: () => desenharLogin(),
   trocarLogin(b) { cadastrando = Boolean(b.dataset.novo); desenharLogin(); },
   sairApp() {
-    const n = banco.pendentes();
+    const n = banco.ativo() ? banco.pendentes() : 0;
     confirmar('Sair deste login?', n ? `Há ${n} lançamento(s) sem enviar. Envie antes de sair.` : 'Para voltar, precisa de internet.', n ? 'Entendi' : 'Sair',
       async () => { if (n) return; await banco.sair(); app.E = calcular([]); carrinho = new Map(); pilha = [{ tela: 'inicio' }]; desenharLogin(); });
   },
@@ -739,6 +747,13 @@ const ACOES = {
       fechar(); await lancar('cliente', { cid: banco.novoId(), nome, deveAntes: deve, tel: f.elements.tel.value.trim() }, `${nome} cadastrado`);
     });
   },
+  excluirCliente(b) {
+    const c = app.E.clientes.get(b.dataset.id);
+    confirmar(`Excluir ${c.nome}?`, 'Só dá para excluir quem nunca comprou.', 'Excluir', async () => {
+      const cadastros = app.E.historico.filter((l) => l.tipo === 'cliente' && l.dados.cid === c.cid);
+      if (await lancarVarios(cadastros.map((l) => ({ tipo: 'anula', dados: { alvo: l.id } })), 'Cliente excluído')) voltar();
+    });
+  },
   mudarCliente(b) {
     const c = app.E.clientes.get(b.dataset.id);
     folha(`<h2>Mudar dados</h2>${campo('Nome', 'nome', `required maxlength="40" value="${esc(c.nome)}"`)}${campo('WhatsApp com DDD', 'tel', `type="tel" maxlength="20" value="${esc(c.tel)}"`)}<button class="botao">Salvar</button>`, async (f) => {
@@ -755,7 +770,7 @@ const ACOES = {
       const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
       const [forma, maquina] = f.elements.forma.value.split(':');
       const salvar = () => lancar('recebimento', { cid: c.cid, valor, forma, ...(maquina && { maquina }) }, `Recebido ${reais(valor)}`);
-      if (valor > Math.max(0, c.deve)) return confirmar('Pagou a mais?', `${esc(c.nome)} deve ${reais(Math.max(0, c.deve))}. O resto fica de crédito.`, 'Sim, está certo', salvar);
+      if (valor > Math.max(0, c.deve)) return confirmar('Pagou a mais?', `${c.nome} deve ${reais(Math.max(0, c.deve))}. O resto fica de crédito.`, 'Sim, está certo', salvar);
       fechar(); await salvar();
     });
   },
@@ -771,7 +786,7 @@ const ACOES = {
   verForma(b) { const f = b.dataset.id; if (!formasVistas.delete(f)) formasVistas.add(f); desenhar(); },
   pagarConta(b) {
     const c = app.E.aPagar.get(b.dataset.id);
-    folha(`<h2>Pagar ${reais(c.valor)}?</h2><p>${esc(c.texto)}</p>${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Já paguei</button>`, async (f) => {
+    folha(`<h2>Pagar ${reais(c.valor)}?</h2><p>${esc(c.texto)}</p>${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'pix'))}<button class="botao">Já paguei</button>${banco.admin() ? `<button type="button" class="link perigo" data-a="cancelar" data-id="${c.id}">Anotei errado, excluir</button>` : ''}`, async (f) => {
       const forma = f.elements.forma.value; fechar(); await lancar('pagamento', { alvo: c.id, forma }, 'Conta paga');
     });
   },
@@ -780,11 +795,15 @@ const ACOES = {
     const l = banco.lancamentos.get(b.dataset.id), [t, v] = descrever(l), anulado = app.E.anulados.get(l.id);
     folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(l.autor)}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
       ${anulado ? `<p class="negativo">Cancelado por ${esc(anulado.autor)}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
-      ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) || (l.tipo === 'encomenda' && app.E.encomendas.get(l.dados.eid)?.situacao === 'entregue') ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
+      ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) || (l.tipo === 'encomenda' && app.E.encomendas.get(l.dados.eid)?.situacao === 'entregue') || !(banco.admin() || !l.enviado || l.autor === autor()) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
   },
-  async cancelar(b) { const id = b.dataset.id; fechar(); await lancar('anula', { alvo: id }) && torrada('Cancelado'); },
+  cancelar(b) {
+    const ids = b.dataset.id.split(',');
+    confirmar('Cancelar este lançamento?', 'Use se anotou errado.', 'Sim, cancelar', async () => { await lancarVarios(ids.map((alvo) => ({ tipo: 'anula', dados: { alvo } })), 'Cancelado'); });
+  },
   comprovante(b) {
-    const l = banco.lancamentos.get(b.dataset.id), d = l.dados;
+    const todas = b.dataset.id.split(',').map((i) => banco.lancamentos.get(i)), l = todas[0];
+    const d = { ...l.dados, itens: todas.flatMap((x) => x.dados.itens), total: todas.reduce((s, x) => s + x.dados.total, 0) };
     const tel = app.E.clientes.get(d.cid)?.tel, texto = (`COMPROVANTE\n${dia(quandoFoi(l))}${d.dia ? '' : ` às ${hora(l.criado_em)}`}\n\n${d.itens.map((i) => { const p = coisa(i.pid); return `${quantia(i.qtd, p.un)} ${p.nome}  ${reais(valorItem(i.preco, i.qtd))}`; }).concat(d.obs || []).join('\n')}\n\nTotal: ${reais(d.total)}${d.sinal ? `\nSinal já pago: ${reais(d.sinal)}` : ''}\nPagamento: ${nomeForma(d.forma, d.maquina)}\n\nSem valor fiscal`);
     if (tel) zap(tel, texto, 'Comprovante'); else compartilhar(texto);
   },
@@ -801,8 +820,13 @@ const ACOES = {
 
 const tipoQtd = (p) => p.un === 'un' ? 'inteiro' : 'peso';
 let vendendo = false;
-async function vender(forma, extra = {}, partes) {
+async function vender(forma, extra = {}, partes, conferido) {
   if (vendendo || !carrinho.size) return;
+  const t = totalCarrinho();
+  // Pega erro de digitação: preço zero, quantidade enorme ou total muito alto.
+  if (!conferido && (t <= 0 || t > 500000 || [...carrinho.values()].some((i) => i.qtd > 100000))) {
+    fechar(); return confirmar(`Venda de ${reais(t)}. Está certo?`, 'Confira a quantidade e o preço.', 'Sim, vender', () => vender(forma, extra, partes, true));
+  }
   vendendo = true;
   const itens = [...carrinho.values()].map((i) => ({ ...i })), total = totalCarrinho();
   fechar();
@@ -811,8 +835,7 @@ async function vender(forma, extra = {}, partes) {
   try {
     // No fiado com datas diferentes, cada data vira uma venda.
     const feitas = await lancarVarios((partes || [{ itens, total }]).map((x) => ({ tipo: 'venda', dados: { ...x, forma, ...extra } })), `Vendido: ${reais(total)}${forma === 'fiado' ? ` fiado para ${nomeCliente(extra.cid)}` : ''}`);
-    const feita = feitas?.[0];
-    if (feita) { carrinho = new Map(); outroDia = ''; clienteDaVenda = ''; ultimaVenda = feita.id; app.busca.vender = ''; desenhar(true); selar(); }
+    if (feitas?.length) { carrinho = new Map(); outroDia = ''; clienteDaVenda = ''; ultimaVenda = feitas.map((x) => x.id); app.busca.vender = ''; desenhar(true); selar(); }
   } finally { vendendo = false; }
 }
 
@@ -946,7 +969,7 @@ $('#folha').addEventListener('close', () => { delete app.busca.quem; });
 
 function aoMudar(dadosMudaram) {
   if (dadosMudaram) {
-    app.E = calcular(banco.lancamentos.values());
+    app.E = calcular([...banco.lancamentos.values()].filter((l) => l.enviado !== 2));
     for (const pid of carrinho.keys()) if (!coisa(pid)) carrinho.delete(pid);
   }
   // Não redesenha por cima de quem está digitando.
@@ -961,7 +984,7 @@ document.addEventListener('visibilitychange', () => {
 });
 try {
   await banco.abrir(aoMudar);
-  app.E = calcular(banco.lancamentos.values());
+  app.E = calcular([...banco.lancamentos.values()].filter((l) => l.enviado !== 2));
   if (app.previa && !banco.lancamentos.size) await banco.importar(globalThis.EXEMPLO());
   retomarCarrinho();
   desenhar(true);

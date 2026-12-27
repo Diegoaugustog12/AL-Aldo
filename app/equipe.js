@@ -45,7 +45,7 @@ export const TELAS = {
     const pessoa = (m) => (m.user_id === banco.meuId() ? `<div class="linha-fixa"><span>${esc(m.nome)} (você)<small>${funcao(m)}</small></span></div>`
       : `<button data-a="mudarMembro" data-id="${m.user_id}"><span>${esc(m.nome)}<small>${esc(m.email)} · ${m.ativo ? funcao(m) : 'Sem acesso'}</small></span></button>`);
     const bloco = (titulo, itens) => (itens.length ? `<h2 class="titulo-grupo">${titulo}</h2><div class="lista">${itens.join('')}</div>` : '');
-    return { titulo: 'Equipe', corpo: `<button class="botao" data-a="ir" data-tela="novoFuncionario">Cadastrar funcionário</button>`
+    return { titulo: 'Funcionários', corpo: `<button class="botao" data-a="ir" data-tela="novoFuncionario">Cadastrar funcionário</button>`
       + bloco('Falta criar a senha', banco.convites.map((c) => `<button data-a="abrirConvite" data-id="${esc(c.email)}"><span>${esc(c.nome)}<small>${esc(c.email)} · ${funcao(c)}</small></span></button>`))
       + bloco('Com acesso', colegas().map(pessoa)) + bloco('Sem acesso', banco.equipe.filter((m) => !m.ativo).map(pessoa)) };
   },
