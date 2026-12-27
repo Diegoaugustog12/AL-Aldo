@@ -25,6 +25,7 @@ const aqui = () => pilha[pilha.length - 1];
 // O que se vende pode ser um produto do estoque ou um animal do sítio.
 const coisa = (id) => app.E.produtos.get(id) || bicho(app.E.animais.get(id));
 const bicho = (a) => a && { pid: a.aid, nome: a.nome, un: 'un', cat: 'outro', estoque: a.qtd * 1000, animal: true };
+app.tirarDaCesta = (id) => carrinho.delete(id);
 const aVenda = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && a.qtd > 0 && !a.saiu).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const figura = (p) => fotoOk(p.foto) ? `<div class="figura"><img src="${p.foto}" alt=""></div>` : `<div class="figura cat-${categoria(p)}">${icone(categoria(p))}</div>`;
 const nomeForma = (forma, maquina) => forma === 'cartao' && MAQUINAS[maquina] ? `Cartão ${MAQUINAS[maquina]}` : FORMAS[forma];
@@ -47,7 +48,7 @@ const fixados = {};
 function meusAtalhos() {
   const p = app.perfil;
   if (!fixados[p]) { try { fixados[p] = JSON.parse(localStorage.getItem(`sitio-atalhos-${p}`))?.filter((k) => ATALHOS[k]); } catch { /* sem guardar */ } }
-  return fixados[p]?.length ? fixados[p] : PADRAO[p];
+  return (fixados[p]?.length ? fixados[p] : PADRAO[p]).filter((k) => !['leite', 'ovo', 'queijo'].includes(k) || cadastro.temCategoria(k));
 }
 const vendidos = () => { const m = new Map(); for (const v of app.E.vendas) for (const i of v.itens) m.set(i.pid, (m.get(i.pid) || 0) + 1); return m; };
 
@@ -209,7 +210,7 @@ const TELAS = {
     const bichos = aVenda();
     if (!lista.length && !bichos.length) return { titulo: 'Vender', corpo: vazio('queijo', 'Cadastre o primeiro produto para começar a vender.', 'Cadastrar produto', 'produto') };
     const u = ultimaVenda && !carrinho.size && !app.E.anulados.has(ultimaVenda) && banco.lancamentos.get(ultimaVenda);
-    return { titulo: 'Vender', carrinho: true, corpo: `${u ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.dados.total)}</b></div><button class="botao claro" data-a="comprovante" data-id="${u.id}">Mandar comprovante</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}${bichos.length ? aba('animal', 'Animais', 'sitio') : ''}${cadastro.botaoNovo('produto')}</div>${cats.map(([k, nome]) => `<section data-grupo><h2 class="titulo-grupo">${nome}</h2><div class="produtos">${lista.filter((p) => categoria(p) === k).map(cartao).join('')}</div></section>`).join('')}${bichos.length ? `<section data-grupo><h2 class="titulo-grupo">Animais do sítio</h2><div class="lista">${bichos.map((a) => `<button data-a="venderAnimal" data-id="${a.aid}" ${achavel('vender', a.nome, 'animal')} class="${carrinho.has(a.aid) ? 'marcado' : ''}"><span>${esc(a.nome)}</span><span class="valor">${a.lote ? `tem ${a.qtd}` : '+'}</span></button>`).join('')}</div></section>` : ''}${nada('vender')}` };
+    return { titulo: 'Vender', carrinho: true, corpo: `${u ? `<div class="carta"><div class="linha"><span>Última venda</span><b>${reais(u.dados.total)}</b></div><button class="botao claro" data-a="comprovante" data-id="${u.id}">Mandar comprovante</button></div>` : ''}${busca('vender', 'Procurar produto')}<div class="categorias">${aba('', 'Todos', 'caixa')}${cats.map(([k, nome]) => aba(k, nome, k === 'derivado' ? 'outro' : k)).join('')}${bichos.length ? aba('animal', 'Animais', 'sitio') : ''}<button type="button" class="mais-um" data-a="ir" data-tela="produto">${icone('mais')}<span>Novo</span></button></div>${cats.map(([k, nome]) => `<section data-grupo><h2 class="titulo-grupo">${nome}</h2><div class="produtos">${lista.filter((p) => categoria(p) === k).map(cartao).join('')}</div></section>`).join('')}${bichos.length ? `<section data-grupo><h2 class="titulo-grupo">Animais do sítio</h2><div class="lista">${bichos.map((a) => `<button data-a="venderAnimal" data-id="${a.aid}" ${achavel('vender', a.nome, 'animal')} class="${carrinho.has(a.aid) ? 'marcado' : ''}"><span>${esc(a.nome)}</span><span class="valor">${a.lote ? `tem ${a.qtd}` : '+'}</span></button>`).join('')}</div></section>` : ''}${nada('vender')}` };
   },
 
   estoque() {
@@ -475,7 +476,7 @@ function guardarCarrinho() {
 }
 function retomarCarrinho() {
   if (app.previa) return;
-  try { carrinho = new Map((JSON.parse(localStorage.getItem(CHAVE_CESTA)) || []).filter(([pid]) => coisa(pid))); } catch { /* sem guardar */ }
+  try { carrinho = new Map((JSON.parse(localStorage.getItem(CHAVE_CESTA)) || []).filter(([pid]) => coisa(pid) && app.E.animais.get(pid)?.ativo !== false)); } catch { /* sem guardar */ }
 }
 const totalCarrinho = () => [...carrinho.values()].reduce((s, i) => s + valorItem(i.preco, i.qtd), 0);
 
@@ -793,7 +794,7 @@ const FORMULARIOS = {
   async produto(f) {
     const { id } = aqui(), antes = app.E.produtos.get(id);
     const nome = f.elements.nome.value.trim(); if (!nome) return;
-    if (todosProdutos().some((p) => p.pid !== id && simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
+    if (todosProdutos().some((p) => p.pid !== id && !p.apagado && simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
     let preco = 0;
     if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
     const d = { pid: id || banco.novoId(), nome, preco, un: f.elements.un.value, origem: f.elements.origem.value, cat: f.elements.cat.value, ativo: true };

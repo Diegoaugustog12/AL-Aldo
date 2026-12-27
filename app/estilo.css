@@ -403,3 +403,5 @@ main.entrando .blocos > :nth-child(n+3), main.entrando .atalhos > :nth-child(n+3
 .carta.beneficio { background: var(--beneficio-fundo); color: var(--beneficio); }
 .carta.beneficio progress { width: 100%; accent-color: var(--beneficio); }
 .botao.beneficio { background: var(--beneficio); color: #fff; }
+.linha-cadastro span { min-width: 0; overflow-wrap: anywhere; }
+.saldo button, .atalhos button { min-width: 0; overflow-wrap: anywhere; }

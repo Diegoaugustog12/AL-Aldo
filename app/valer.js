@@ -97,6 +97,7 @@ export const TELAS = {
 
   valerCaminho({ id }) {
     const [pid, k] = id.split('|'), i = itens().find((x) => x.id === pid), d = salvo(pid, k) || {};
+    if (!i) return { titulo: 'Vale a pena?', corpo: '<div class="carta">Produto não encontrado.</div>' };
     const inicial = { preco: i.preco, compra: k === 'comprar' ? i.custo : null, custoLitro: custoDoMeuLitro() };
     const um = (n) => {
       const [rotulo, tipo] = CAMPOS[n], v = d[n] || inicial[n];

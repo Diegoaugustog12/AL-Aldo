@@ -11,8 +11,8 @@ const chave = (e) => simples(e || '').replace(/\s+/g, '-');
 const especies = () => opcoes('bicho');
 const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
-export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito).sort((a, b) => a.data.localeCompare(b.data));
-export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0);
+export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito && !(l.aids?.length && l.aids.every((x) => app.E.animais.get(x)?.ativo === false))).sort((a, b) => a.data.localeCompare(b.data));
+export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0 && !t.aids.every((x) => app.E.animais.get(x)?.ativo === false));
 
 // O que não pode usar depende do bicho que tomou o remédio.
 const AVES = ['galinha', 'pato', 'ganso'];
@@ -37,6 +37,12 @@ export function cartaLembrete(l) {
 
 const leiteiro = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.origem === 'sitio');
 const daCategoria = (c) => leiteiro().filter((p) => categoria(p) === c);
+/** Tipos à escolha no cadastro; o do animal em edição continua lá mesmo se foi excluído. */
+const tiposPara = (a) => {
+  const l = Object.entries(especies()).filter(([k]) => k !== 'outro' || a.especie === 'outro');
+  return a.especie && !l.some(([k]) => k === a.especie) ? [...l, [a.especie, nomeEspecie(a.especie)]] : l;
+};
+
 const PRODUCOES = { leite: { titulo: 'Tirei leite', falta: 'Cadastre o produto Leite (categoria Leite, do nosso sítio).' },
   ovo: { titulo: 'Colhi ovos', falta: 'Cadastre o produto Ovos (categoria Ovos, do nosso sítio).' },
   queijo: { titulo: 'Fiz queijo', falta: 'Cadastre o queijo (categoria Queijos, do nosso sítio).' } };
@@ -101,7 +107,7 @@ export const TELAS = {
     return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
       ${id ? '' : grupo('É um só ou um grupo?', fichas('lote', { um: 'Um só', grupo: 'Um grupo' }, 'um'))}
       ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
-      ${grupo('Bicho', fichas('especie', [...Object.entries(especies()).filter(([k]) => k !== 'outro' || a.especie === 'outro'), ['novo', '+ Outro']], a.especie))}
+      ${grupo('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Outro']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
       ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
       ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
@@ -158,7 +164,7 @@ export const ACOES = {
   excluirAnimal(b) {
     const a = app.E.animais.get(b.dataset.id);
     confirmar(`Excluir “${a.nome}”?`, 'Use se não trabalham mais com ele. O histórico continua guardado.', 'Excluir', async () => {
-      if (await lancar('animal', { aid: a.aid, ativo: false }, `${a.nome} excluído`)) app.concluir();
+      if (await lancar('animal', { aid: a.aid, ativo: false }, `${a.nome} excluído`)) { app.tirarDaCesta?.(a.aid); app.concluir(); }
     });
   },
   produzir(b) {
@@ -207,7 +213,7 @@ export const ACOES = {
       ${grupo('Conta em', fichas('un', { un: 'unidade', kg: 'quilo', L: 'litro' }, queijo ? 'un' : 'kg'))}
       ${campo('Preço de venda (R$)', 'preco', num, 'Deixe vazio se é só para casa.')}<button class="botao">Criar</button>`, async (f) => {
       const nome = f.elements.nome.value.trim(); if (!nome) return;
-      if ([...app.E.produtos.values()].some((p) => simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
+      if ([...app.E.produtos.values()].some((p) => !p.apagado && simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
       let preco = 0;
       if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
       fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : 'derivado', ativo: true, ...(!queijo && { faz: true }) }, `${nome} criado`);
@@ -256,7 +262,7 @@ export const ACOES = {
       const novos = [];
       if (!pid) {
         const nome = f.elements.nome.value.trim(); if (!nome) return torrada('Escreva que carne é.');
-        pid = [...app.E.produtos.values()].find((p) => simples(p.nome) === simples(nome))?.pid;
+        pid = [...app.E.produtos.values()].find((p) => p.ativo !== false && simples(p.nome) === simples(nome))?.pid;
         if (!pid) { pid = banco.novoId(); novos.push({ tipo: 'produto', dados: { pid, nome, preco, un: 'kg', origem: 'sitio', cat: 'carne', ativo: true } }); }
       }
       const atual = app.E.produtos.get(pid);

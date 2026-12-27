@@ -23,7 +23,6 @@ export function opcoes(tipo) {
   return { ...resto, outro };
 }
 export const temCategoria = (k) => Boolean(opcoes('produto')[k]);
-export const botaoNovo = (tipo, texto = 'Novo') => `<button type="button" class="mais-um" data-a="novaCategoria" data-id="${tipo}">${icone('mais')}<span>${texto}</span></button>`;
 
 /** Cria (ou recupera) pelo nome e devolve a chave. */
 export async function criarCategoria(tipo, nome) {
@@ -121,8 +120,11 @@ export const ACOES = {
     if (usando.length) return folha(`<h2>Ainda em uso</h2><p>Tire primeiro: ${esc(usando.map((x) => x.nome).join(', '))}.</p>`, () => fechar());
     confirmar(`Excluir “${nome}”?`, 'O que já foi anotado continua no histórico.', 'Excluir', () => lancar('categoria', { grupo: tipo, chave: id, nome, apagada: true }, 'Excluído'));
   },
-  async entregarBonus(b) {
-    const bonus = bonusDe(b.dataset.id);
-    if (bonus?.ganhou) await lancar('bonus', { cid: b.dataset.id, meta: bonus.meta, premio: bonus.premio || '' }, 'Bônus entregue');
+  entregarBonus(b) {
+    const cid = b.dataset.id;
+    confirmar('Entregou o bônus?', 'A contagem começa de novo.', 'Sim, entreguei', async () => {
+      const bonus = bonusDe(cid);
+      if (bonus?.ganhou) await lancar('bonus', { cid, meta: bonus.meta, premio: bonus.premio || '' }, 'Bônus entregue');
+    });
   },
 };
