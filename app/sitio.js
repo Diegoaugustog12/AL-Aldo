@@ -43,6 +43,12 @@ const tiposPara = (a) => {
   return a.especie && !l.some(([k]) => k === a.especie) ? [...l, [a.especie, nomeEspecie(a.especie)]] : l;
 };
 
+export const TURNOS = { manha: 'Manhã', tarde: 'Tarde' };
+export function anotadoHoje() {
+  const hoje = diaLocal(), lista = app.E.producoes.filter((x) => !app.E.anulados.has(x.id) && diaLocal(new Date(x.quando)) === hoje).reverse();
+  return lista.length ? `<h2 class="titulo-grupo">Anotado hoje</h2><div class="lista">${lista.map((x) => { const p = app.E.produtos.get(x.pid); return `<button data-a="ver" data-id="${x.id}"><span>${esc(p?.nome || 'Produto')}<small>${[TURNOS[x.turno], x.dia ? '' : new Date(x.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}</small></span><span class="valor">${quantia(x.qtd, p?.un || '')}</span></button>`; }).join('')}</div>` : '';
+}
+
 const PRODUCOES = { leite: { titulo: 'Tirei leite', falta: 'Cadastre o produto Leite (categoria Leite, do nosso sítio).' },
   ovo: { titulo: 'Colhi ovos', falta: 'Cadastre o produto Ovos (categoria Ovos, do nosso sítio).' },
   queijo: { titulo: 'Fiz queijo', falta: 'Cadastre o queijo (categoria Queijos, do nosso sítio).' } };
@@ -180,11 +186,12 @@ export const ACOES = {
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
       ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
       ${leites.length ? campo('Litros de leite que usou', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
+      ${grupo('Quando', fichas('turno', TURNOS, new Date().getHours() < 12 ? 'manha' : 'tarde'))}
       ${campo('Dia', 'dia', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}`, async (f) => {
       const p = app.E.produtos.get(f.elements.pid.value);
       let q = precisaNumero(f, 'qtd', tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
       if (tipo === 'ovo' && p.un === 'dz') q /= 12; // sem arredondar: 12 ovos fecham 1 dúzia
-      const d = { pid: p.pid, qtd: q };
+      const d = { pid: p.pid, qtd: q, turno: f.elements.turno.value };
       if (f.elements.uso?.value.trim()) {
         d.usoQtd = precisaNumero(f, 'uso', 'peso'); if (d.usoQtd == null) return;
         d.usoPid = f.elements.leite?.value || leites[0].pid;

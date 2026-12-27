@@ -23,6 +23,7 @@ const DESENHOS = {
   sino: `<path d="M6 16v-5.500a6 6 0 0112 0V16l1.500 2h-15z"/>${c('M10 20h4a2 2 0 01-4 0z')}`,
   seringa: `<path d="M16 3.500l4.500 4.500M18.200 5.800L15 9M9 8l7 7-4.500 4.500h-4L5 17v-4zM6 18.500L3.500 21M9.500 12l2 2"/>`,
   lupa: `<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>`,
+  microfone: `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7"/>`,
   mais: `<path d="M12 5v14M5 12h14"/>`,
   seta: `<path d="M9 5l7 7-7 7"/>`,
   queijo: `<path d="M3 11l11-6.500c4 .5 7 3 7 6.500v8H3zM3 11h18"/>${bola(8, 15, 1.4)}${bola(15.500, 15.500, 1.8)}`,

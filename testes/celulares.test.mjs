@@ -42,7 +42,7 @@ const abrir = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=
   if (porta) await p.click(`main [data-tela=${porta}]`);
   if (t === 'fiado' || t === 'contas') await p.click(`main .saldo[data-tela=${t}]`); else await p.click(`main [data-tela=${t}]:visible >> nth=0`); };
 const noSitio = async (p, t) => { await inicio(p); await p.click('#nav [data-tela=areaSitio]'); await p.click(`main [data-tela=${t}]`); };
-const vender = async (p, vezes, forma) => { await inicio(p); await p.click('.principal'); for (let i = 0; i < vezes; i++) await p.click('.produto'); await p.click('.cobrar'); await p.click(`.pagar >> text=${forma}`); if (forma === 'Dinheiro') await p.click('text=Valor exato'); };
+const vender = async (p, vezes, forma) => { await inicio(p); await p.click('.principal'); for (let i = 0; i < vezes; i++) await p.locator('.produto .tocar').first().click(); await p.click('.cobrar'); await p.click(`.pagar >> text=${forma}`); if (forma === 'Dinheiro') await p.click('text=Valor exato'); };
 const estoque = async (p) => { await abrir(p, 'estoque'); const t = await p.textContent('.lista .valor'); await inicio(p); return t; };
 
 test('do cadastro à venda, com e sem internet', async (t) => {
@@ -130,7 +130,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await L.p.click('button:has-text("Pariu")'); await L.p.waitForSelector('text=Cobriu ou inseminou');
     await abrir(L.p, 'contas'); await L.p.click('text=Nova conta para pagar'); await L.p.fill('dialog [name=descricao]', 'Luz'); await L.p.fill('dialog [name=valor]', '120');
     await L.p.fill('dialog [name=vence]', '2030-01-10'); await L.p.click('dialog >> button.botao:text-is("Salvar")'); await L.p.waitForSelector('text=vence 10/01/2030');
-    await inicio(L.p); await L.p.click('.principal'); await L.p.click('.produto:has-text("Leite da roça")'); await L.p.click('.cobrar'); await L.p.click('button:text-is("Hoje")');
+    await inicio(L.p); await L.p.click('.principal'); await L.p.click('.produto:has-text("Leite da roça") .tocar'); await L.p.click('.cobrar'); await L.p.click('button:text-is("Hoje")');
     await L.p.fill('dialog [name=dia]', '2020-05-05'); await L.p.click('dialog >> button.botao:text-is("Pronto")'); await L.p.waitForSelector('text=Dia 05/05');
     await L.p.click('.pagar >> text=Dinheiro'); await L.p.click('text=Valor exato'); await L.p.waitForSelector('text=Mandar comprovante');
     await inicio(L.p); await sinal(L.p, 'Salvo');
