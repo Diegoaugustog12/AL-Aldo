@@ -1,6 +1,6 @@
 // Análise: margem de cada produto e melhores clientes.
 import { resumo, quantia, reais } from './nucleo.js';
-import { app, esc, fichas, campo, torrada, folha, fechar } from './comum.js';
+import { app, esc, fichas, campo, torrada, folha, fechar, lancar } from './comum.js';
 
 export function intervalo(qual) {
   const a = new Date(); a.setHours(0, 0, 0, 0);
@@ -15,7 +15,7 @@ let periodoClientes = 'mes';
 const ativos = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false);
 const pct = (x) => `${Math.round(x * 100)}%`;
 export function meta() {
-  try { return Number(localStorage.getItem('sitio-meta')) || 30; } catch { return 30; }
+  return Number(app.E?.config.meta) || 30;
 }
 
 export const TELAS = {
@@ -60,8 +60,7 @@ export const ACOES = {
     folha(`<h2>Margem que vocês querem</h2>${campo('Em %', 'meta', `inputmode="numeric" required value="${meta()}"`)}<button class="botao">Salvar</button>`, (f) => {
       const v = Number(f.elements.meta.value);
       if (!(v > 0 && v < 100)) return torrada('Escreva um número de 1 a 99.');
-      try { localStorage.setItem('sitio-meta', String(v)); } catch { /* sem guardar */ }
-      fechar(); app.desenhar();
+      fechar(); lancar('config', { meta: v }, 'Margem salva');
     });
   },
   periodoClientes: (v) => { periodoClientes = v; },

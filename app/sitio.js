@@ -28,12 +28,13 @@ export const avisoCarencia = (coisa) => {
 };
 export const abas = (atual, lista) => `<div class="abas">${Object.entries(lista).map(([k, t]) => `<button data-a="trocar" data-tela="${k}" class="${k === atual ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
 
+const naListaDeCompras = (nome) => [...app.E.itens.values()].some((i) => i.quer > 0 && i.ativo !== false && simples(i.nome) === simples(nome));
 export function cartaLembrete(l) {
   const n = diasAte(l.data);
   return `<div class="carta ${n <= 0 ? 'urgente' : n <= 3 ? 'aviso' : ''}"><div class="linha"><b>${esc(l.texto)}</b><span>${prazo(l.data)}</span></div>
     <span class="apoio">${dataBr(l.data)}${l.aids?.length ? ` · ${esc(nomes(l.aids))}` : ''}</span>
     <div class="tres"><button class="botao" data-a="${l.parto ? 'ir' : 'feito'}" data-tela="animal" data-id="${l.parto ? l.aids[0] : l.rid}">${l.parto ? 'Abrir' : 'Feito'}</button><button class="botao claro" data-a="adiar" data-id="${l.rid}">Adiar</button>
-    ${l.remedio ? `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>` : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div>
+    ${l.remedio ? (naListaDeCompras(l.remedio) ? '<button class="botao claro" data-a="ir" data-tela="lista">Na lista ›</button>' : `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>`) : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div>
     ${l.remedio ? `<button class="link perigo" data-a="apagarLembrete" data-id="${l.rid}">Apagar aviso</button>` : ''}</div>`;
 }
 
@@ -95,7 +96,7 @@ export const TELAS = {
     const preso = carencias().filter((t) => t.aids.includes(id));
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
-      <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.sexo ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
+      <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
         <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
       ${daLeite(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${preso.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b></div>`).join('')}
@@ -112,7 +113,8 @@ export const TELAS = {
   },
 
   novoAnimal({ id }) {
-    const a = app.E.animais.get(id) || { especie: 'bovino', lote: false, sexo: 'f' };
+    const a = app.E.animais.get(id) || { especie: app.cria || 'bovino', lote: false, sexo: 'f' };
+    if (!id) app.cria = null;
     return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
       ${id ? '' : grupo('É um só ou um grupo?', fichas('lote', { um: 'Um só', grupo: 'Um grupo' }, 'um'))}
       ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
@@ -199,6 +201,8 @@ export const ACOES = {
         d.usoQtd = precisaNumero(f, 'uso', 'peso'); if (d.usoQtd == null) return;
         d.usoPid = f.elements.leite?.value || leites[0].pid;
       }
+      const leite = d.usoPid && app.E.produtos.get(d.usoPid);
+      if (leite && d.usoQtd > leite.estoque && !f.dataset.semLeite) { f.dataset.semLeite = 1; return torrada(`Só tem ${quantia(leite.estoque, leite.un)} de leite. Toque em Salvar de novo para anotar.`); }
       if (q > 1000000 && !f.dataset.conferido) { f.dataset.conferido = 1; return torrada(`${quantia(q, p.un)}? Confira. Se estiver certo, toque em Salvar de novo.`); }
       const quando = f.elements.quando;
       if (quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
@@ -248,14 +252,14 @@ export const ACOES = {
   async pariu(b) {
     const a = app.E.animais.get(b.dataset.id);
     await fimDaPrenhez(a.aid, { ultimoParto: diaLocal(), ...(daLeite(a) ? { fase: 'leite', manha: true, tarde: true } : {}) }, 'Parto anotado');
-    confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => app.ir('novoAnimal'));
+    confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => { app.cria = a.especie; app.ir('novoAnimal'); });
   },
   async naoPegou(b) { await fimDaPrenhez(b.dataset.id, {}, 'Anotado'); },
   async feito(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Marcado como feito'); },
-  apagarLembrete(b) { ACOES.feito(b); },
+  async apagarLembrete(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Aviso apagado'); },
   adiar(b) {
     const rid = b.dataset.id;
-    const para = (n) => `<button type="button" class="botao claro" data-a="adiarPara" data-id="${rid}" data-n="${n}">${n === 1 ? 'Amanhã' : `Daqui a ${n} dias`}</button>`;
+    const para = (n) => `<button type="button" class="botao claro" data-a="adiarPara" data-id="${rid}" data-n="${n}">Mais ${n} ${n === 1 ? 'dia' : 'dias'}</button>`;
     folha(`<h2>Adiar para quando?</h2>${para(1)}${para(3)}${para(7)}`);
   },
   async adiarPara(b) { fechar(); await lancar('lembrete', { rid: b.dataset.id, data: somarDias([diaLocal(), app.E.lembretes.get(b.dataset.id)?.data || ''].sort()[1], Number(b.dataset.n)) }, 'Lembrete adiado'); },
@@ -292,7 +296,8 @@ export const ACOES = {
         novos.push({ tipo: 'produto', dados: { ...dados, preco } });
       }
       fechar();
-      await lancarVarios([...novos, { tipo: 'animal_mov', dados: { aid: a.aid, delta: -n, motivo: 'abateu' } }, { tipo: 'producao', dados: { pid, qtd: kg } }], 'Carne no estoque.');
+      const abate = banco.novoId();
+      if (await lancarVarios([...novos, { tipo: 'animal_mov', dados: { aid: a.aid, delta: -n, motivo: 'abateu', abate } }, { tipo: 'producao', dados: { pid, qtd: kg, abate } }])) torrada('Carne no estoque.', 'Ver estoque', () => app.ir('estoque'));
     });
   },
   movAnimal(b) {

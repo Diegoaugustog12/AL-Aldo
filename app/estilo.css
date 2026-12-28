@@ -527,6 +527,7 @@ nav .principal.ativo { color: var(--tinta); }
 .torrada { bottom: calc(env(safe-area-inset-bottom) + 72px); }
 .carrinho:not(.aberta) { bottom: calc(env(safe-area-inset-bottom) + 70px); }
 nav { border-radius: 0; }
+#folha .torrada { top: 8px; bottom: auto; }
 main > h2:not(.titulo-grupo) { font-size: 15px; font-weight: 600; color: var(--apoio); margin: 8px 0 -6px; padding: 0 4px; }
 .lista.devendo span, .vaca .nome { font-size: 17px; }
 .chaves button { border: 1px solid var(--linha); background: #e5e5ea; font-weight: 600; font-size: 15px; white-space: nowrap; }

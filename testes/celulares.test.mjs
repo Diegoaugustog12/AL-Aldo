@@ -110,7 +110,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.click('.abas >> text=Lista'); await A.p.click('.lista button:has-text("Ração")'); await A.p.fill('dialog [name=qtd]', '40'); await A.p.click('dialog >> button.botao:text-is("Pôr na lista")');
     await A.p.click('text=Ver pedido para o WhatsApp');
     const link = decodeURIComponent(await A.p.getAttribute('#zap', 'href'));
-    assert.match(link, /wa\.me\/5524999990000/); assert.match(link, /Ração: 40 kg \(2 x 25 kg\)/);
+    assert.match(link, /wa\.me\/5524999990000/); assert.match(link, /Ração: 2 x 25 kg/);
     await A.p.click('dialog >> button:has-text("Voltar")'); await sinal(A.p, 'Salvo');
     await puxar(L.p); await L.p.waitForTimeout(600); await noSitio(L.p, 'lembretes');
     await L.p.waitForSelector('text=Repetir Vermífugo');
