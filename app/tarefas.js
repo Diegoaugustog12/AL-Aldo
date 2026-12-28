@@ -3,7 +3,7 @@ import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
 import { entender } from './fala.js';
-import { formatar, motivo } from './voz.js';
+import { formatar, ouvir } from './voz.js';
 import { abas, calendario, perguntarCalendario, cartaLembrete, lembretesAbertos } from './sitio.js';
 import { cartaAvisos } from './avisos.js';
 import { arquivados } from './segurar.js';
@@ -73,7 +73,6 @@ function filtroDestino(lista) {
 }
 
 const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-let ouvindo = null;
 export const TELAS = {
   tarefas() {
     const lista = abertas();
@@ -112,21 +111,16 @@ export const ACOES = {
   porItem(b) { const c = b.form.elements.novoItem; juntar(b.form, c.value); c.value = ''; c.focus(); },
   tenho_(b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); },
   falarTarefa(b) {
-    if (ouvindo) return ouvindo.stop();
-    const f = b.form, rec = new Ouvido(), parar = () => { ouvindo = null; b.setAttribute('aria-pressed', 'false'); };
-    rec.lang = 'pt-BR';
-    rec.onresult = (e) => {
+    const f = b.form;
+    ouvir(b, (frase) => {
       if (!f.isConnected) return;
-      const dito = formatar(e.results[0][0].transcript), t = entender(dito);
+      const dito = formatar(frase), t = entender(dito);
       f.elements.texto.value = t.texto;
       f.elements.data.value = t.data === diaLocal() && !/\bhoje\b/i.test(dito) ? '' : t.data;
       f.querySelector(`[name=prioridade][value=${t.prioridade}]`).checked = true;
       if (t.itens.length) juntar(f, t.itens.join('\n'));
       torrada('Confira e toque em Salvar.');
-    };
-    rec.onerror = (e) => torrada(motivo(e.error));
-    rec.onend = parar;
-    try { rec.start(); ouvindo = rec; b.setAttribute('aria-pressed', 'true'); torrada('Ouvindo… toque para parar.'); } catch { parar(); }
+    }, torrada);
   },
   async marcarItem(b) {
     const n = Number(b.dataset.n);

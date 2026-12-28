@@ -610,4 +610,12 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .com-voz > textarea ~ .voz { top: auto; bottom: 4px; translate: none; }
 .com-voz > input[type=time] ~ .voz { right: 40px; }
 .voz .ic { width: 20px; height: 20px; }
-.voz[aria-pressed=true] { color: var(--urgente); }
+.voz[aria-pressed=true] { color: #fff; }
+.voz[aria-pressed=true]::before { content: ''; position: absolute; inset: 5px; border-radius: 99px; background: var(--urgente); z-index: -1; }
+.voz[aria-pressed=true] { isolation: isolate; }
+/* Ondas saindo do botão: está ouvindo. */
+.voz[aria-pressed=true]::after, .mic[aria-pressed=true]::after { content: ''; position: absolute; inset: 5px; border-radius: 99px; border: 2px solid var(--urgente); pointer-events: none; animation: ouvindo 1.2s ease-out infinite; }
+.mic { position: relative; }
+.mic[aria-pressed=true]::after { inset: 0; }
+@keyframes ouvindo { from { transform: scale(1); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voz[aria-pressed=true]::after, .mic[aria-pressed=true]::after { animation: none; } }

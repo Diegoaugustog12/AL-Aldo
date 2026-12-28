@@ -71,32 +71,44 @@ export function motivo(erro) {
   return `${texto} (${erro})`;
 }
 
-export function ligarVoz(avisar) {
-  const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-  if (!Ouvido) return;
-  let ouvindo = null;
+let ouvindo = null;
 
-  function falar(campo, botao) {
-    if (ouvindo) return ouvindo.stop();
-    const rec = new Ouvido();
-    let respondeu = false;
-    const parar = () => { ouvindo = null; botao.setAttribute('aria-pressed', 'false'); };
-    rec.lang = 'pt-BR';
-    rec.onresult = (e) => {
-      respondeu = true;
-      if (!campo.isConnected) return;
-      let v = arrumar(e.results[0][0].transcript, tipoDe(campo));
-      if (!v) return avisar(campo.type === 'time' ? 'Não entendi a hora.' : 'Não entendi o número.');
-      if (campo.tagName === 'TEXTAREA' && campo.value.trim()) v = `${campo.value.trim()} ${v}`;
-      campo.value = campo.maxLength > 0 ? v.slice(0, campo.maxLength) : v;
-      campo.dispatchEvent(new Event('input', { bubbles: true }));
-      campo.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    rec.onerror = (e) => { respondeu = true; avisar(motivo(e.error)); };
-    // Alguns celulares só encerram, sem resultado e sem erro: sem este aviso parece que o toque não fez nada.
-    rec.onend = () => { parar(); if (!respondeu) avisar(motivo('sem-resposta')); };
-    try { rec.start(); ouvindo = rec; botao.setAttribute('aria-pressed', 'true'); avisar('Ouvindo… pode falar.'); } catch (e) { parar(); avisar(motivo(e.name)); }
-  }
+/** Um toque ouve, outro para. Vale para todos os microfones do app. */
+export function ouvir(botao, aoDizer, avisar) {
+  const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  if (ouvindo) return ouvindo.parar();
+  const rec = new Ouvido(), desenho = botao.innerHTML, nome = botao.getAttribute('aria-label');
+  let respondeu = false, parou = false, limite;
+  const fim = () => {
+    clearTimeout(limite); ouvindo = null; botao.innerHTML = desenho;
+    botao.setAttribute('aria-label', nome); botao.setAttribute('aria-pressed', 'false');
+  };
+  const parar = () => { parou = true; rec.stop(); };
+  rec.lang = 'pt-BR';
+  rec.onresult = (e) => { respondeu = true; aoDizer(e.results[0][0].transcript); };
+  rec.onerror = (e) => { respondeu = true; if (!parou) avisar(motivo(e.error)); };
+  // Alguns celulares só encerram, sem resultado e sem erro: sem este aviso parece que o toque não fez nada.
+  rec.onend = () => { fim(); if (!respondeu && !parou) avisar(motivo('sem-resposta')); };
+  try {
+    rec.start(); ouvindo = { parar };
+    botao.innerHTML = icone('parar'); botao.setAttribute('aria-label', 'Parar'); botao.setAttribute('aria-pressed', 'true');
+    limite = setTimeout(parar, 20000); // o celular para sozinho no silêncio; isto é a garantia
+    avisar('Ouvindo… toque no quadrado para parar.');
+  } catch (e) { fim(); avisar(motivo(e.name)); }
+}
+
+export function ligarVoz(avisar) {
+  if (!(globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition)) return;
+
+  const falar = (campo, botao) => ouvir(botao, (dito) => {
+    if (!campo.isConnected) return;
+    let v = arrumar(dito, tipoDe(campo));
+    if (!v) return avisar(campo.type === 'time' ? 'Não entendi a hora.' : 'Não entendi o número.');
+    if (campo.tagName === 'TEXTAREA' && campo.value.trim()) v = `${campo.value.trim()} ${v}`;
+    campo.value = campo.maxLength > 0 ? v.slice(0, campo.maxLength) : v;
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    campo.dispatchEvent(new Event('change', { bubbles: true }));
+  }, avisar);
 
   function por() {
     for (const c of document.querySelectorAll(CAMPOS)) {
