@@ -3,7 +3,7 @@ import * as banco from './banco.js';
 import { app, esc, simples, fichas, escolha, campo, folha, fechar, torrada, lancar, compartilhar, linkZap, filtrar } from './comum.js';
 import { listaPessoas } from './pessoas.js';
 
-export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção e colheita', animais: 'Animais' };
+export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção e colheita', animais: 'Animais', arquivar: 'Arquivar cadastros' };
 export const colegas = () => banco.equipe.filter((m) => m.ativo);
 export const SETORES = ['Loja', 'Sítio', 'Casa'];
 export const GRUPOS = [...SETORES, 'Obras', 'Curral', 'Queijaria'];

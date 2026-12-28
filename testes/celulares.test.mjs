@@ -48,7 +48,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   await t.test('Lívia cadastra e Aldo recebe', async () => {
     await abrir(L.p, 'estoque'); await L.p.click('text=Novo produto');
     await L.p.fill('[name=nome]', 'Queijo <b>minas</b>'); await L.p.fill('[name=preco]', '35'); await L.p.fill('[name=custo]', '18,00'); await L.p.fill('[name=estoque]', '10');
-    await L.p.click('text=Salvar'); await L.p.waitForSelector('.lista'); await sinal(L.p, 'Salvo');
+    await L.p.click('text=Salvar'); await L.p.waitForSelector('text=Salvar receita'); await sinal(L.p, 'Salvo');
     await puxar(A.p);
     await A.p.waitForTimeout(500);
     assert.equal(await estoque(A.p), '10 un');
@@ -255,6 +255,16 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-tela=custo]');
     await A.p.waitForSelector('text=custo por litro');
     await A.p.screenshot({ path: '/tmp/custo.png', animations: 'disabled', fullPage: true });
+  });
+
+  await t.test('insumo entra na receita do queijo', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=insumos]');
+    await A.p.click('text=Novo insumo'); await A.p.fill('dialog [name=nome]', 'Coalho'); await A.p.check('dialog input[value=L]'); await A.p.fill('dialog [name=preco]', '30'); await A.p.fill('dialog [name=tam]', '1');
+    await A.p.click('dialog >> button:has-text("Salvar")'); await A.p.waitForSelector('main >> text=R$');
+    await inicio(A.p); await abrir(A.p, 'estoque'); await A.p.click('main .lista button:has-text("minas")'); await A.p.click('text=Mudar preço ou dados'); await A.p.click('text=Receita e custos');
+    await A.p.click('text=Adicionar insumo'); await A.p.fill('dialog [name=qtd]', '10'); await A.p.fill('dialog [name=cada]', '1'); await A.p.click('dialog >> button:has-text("Adicionar")');
+    await A.p.waitForSelector('main >> text=10 ml a cada 1');
+    await A.p.screenshot({ path: '/tmp/receita.png', animations: 'disabled', fullPage: true });
   });
 
   await t.test('nada estoura a largura e nenhum erro na página', async () => {

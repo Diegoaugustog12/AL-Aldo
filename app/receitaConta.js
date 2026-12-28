@@ -1,0 +1,28 @@
+// Quanto de insumo e de viagem vai em cada unidade de um produto (sem tela). Centavos.
+export const precoInsumo = (estado, iid) => {
+  const i = estado.itens.get(iid);
+  if (i?.custoPreco > 0 && i.custoTam > 0) return i.custoPreco / i.custoTam;
+  // Sem valor no cadastro, vale a compra mais recente anotada em Preços.
+  const p = [...estado.precos.values()].filter((x) => x.iid === iid && x.preco > 0 && x.tam > 0).sort((a, b) => b.quando.localeCompare(a.quando))[0];
+  return p ? p.preco / p.tam : null;
+};
+
+export function custoViagem(config, v) {
+  if (!v) return 0;
+  if (v.valor) return v.valor;
+  const c = config[`carro:${v.carro}`];
+  return (c?.kml > 0 ? (v.km || 0) / (c.kml / 1000) / 1000 * c.combustivel : 0) + (v.dia || 0) + (v.pedagio || 0);
+}
+
+/** litros = leite em cada unidade, para o que se gasta "a cada X litros". */
+export function extras(estado, pid) {
+  const r = estado.config[`receita:${pid}`];
+  if (!r) return { usa: [], outros: 0, viagem: 0, total: 0 };
+  const usa = (r.usa || []).map((u) => {
+    const preco = precoInsumo(estado, u.iid), vezes = u.base === 'leite' ? r.litros || 0 : 1;
+    return { ...u, custo: preco == null || !u.cada ? null : (preco * u.qtd * vezes) / (u.cada / 1000) };
+  });
+  const viagem = r.viagem && r.rende > 0 ? custoViagem(estado.config, r.viagem) / (r.rende / 1000) : 0;
+  const outros = r.insumos || 0;
+  return { usa, outros, viagem, total: outros + viagem + usa.reduce((s, u) => s + (u.custo || 0), 0) };
+}

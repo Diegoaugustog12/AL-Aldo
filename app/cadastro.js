@@ -118,7 +118,7 @@ const linha = (tipo, [k, nome]) => {
   const n = emUso(tipo, k).length;
   return `<div class="linha-cadastro">${icone(tipo === 'produto' ? k : 'pata')}<span>${esc(nome)}<small>${n ? `${n} em uso` : 'nenhum'}</small></span>
     <button class="link" data-a="renomearCategoria" data-tipo="${tipo}" data-id="${k}">Mudar nome</button>
-    ${tipo === 'produto' && k !== 'outro' ? `<button class="link" data-a="arquivarCategoria" data-id="${k}">Arquivar</button>` : ''}
+    ${tipo === 'produto' && k !== 'outro' && banco.pode('arquivar') ? `<button class="link" data-a="arquivarCategoria" data-id="${k}">Arquivar</button>` : ''}
     ${k === 'outro' ? '' : `<button class="link perigo" data-a="excluirCategoria" data-tipo="${tipo}" data-id="${k}">Excluir</button>`}</div>`;
 };
 const arquivadas = () => [...app.E.categorias.values()].filter((c) => c.grupo === 'produto' && c.arquivada && !c.apagada);

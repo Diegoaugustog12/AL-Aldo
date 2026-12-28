@@ -9,7 +9,7 @@ export const temNuvem = !demo && Boolean(CONFIG.url && CONFIG.chave);
 const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
 
 export const lancamentos = new Map();
-export const AREAS = ['vender', 'estoque', 'encomendas', 'dinheiro', 'producao', 'animais'];
+export const AREAS = ['vender', 'estoque', 'encomendas', 'dinheiro', 'producao', 'animais', 'arquivar'];
 export let equipe = [], convites = [];
 export const situacao = { recusados: 0, sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
 let bd = null, avisar = () => {}, rodando = null, repetir = false, ultimoSeq = 0;

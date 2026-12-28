@@ -27,7 +27,7 @@ export function opcoes(id) {
   const [tipo, o] = achar(id);
   if (!o) return false;
   const bt = (a, texto, classe) => `<button type="button" class="botao ${classe}" data-a="${a}" data-id="${esc(id)}">${texto}</button>`;
-  folha(`<h2>${esc(rotulo(o))}</h2>${bt('itemModificar', 'Modificar', '')}${bt('itemArquivar', 'Arquivar', 'claro')}${banco.admin() ? bt('itemExcluir', 'Excluir', 'perigo') : ''}`);
+  folha(`<h2>${esc(rotulo(o))}</h2>${bt('itemModificar', 'Modificar', '')}${banco.pode('arquivar') ? bt('itemArquivar', 'Arquivar', 'claro') : ''}${banco.admin() ? bt('itemExcluir', 'Excluir', 'perigo') : ''}`);
   return true;
 }
 

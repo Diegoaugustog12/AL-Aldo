@@ -14,6 +14,7 @@ import * as encomendas from './encomendas.js';
 import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
+import * as insumo from './insumos.js';
 import { ATIVIDADES } from './custoConta.js';
 import * as equipe from './equipe.js';
 import * as analise from './analise.js';
@@ -191,7 +192,7 @@ const TELAS = {
       + blocos('Pedidos e ofertas', [
         ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
       + blocos('Vale a pena?', [
-        ['margem', 'Margem', 'data-a="ir" data-tela="margens"'], ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'], ['grafico', 'Produzir ou comprar', 'data-a="ir" data-tela="valer"'],
+        ['margem', 'Margem', 'data-a="ir" data-tela="margens"'], ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'], ['caixa', 'Insumos', 'data-a="ir" data-tela="insumos" data-id="loja"'], ['grafico', 'Produzir ou comprar', 'data-a="ir" data-tela="valer"'],
         ['moeda', 'Quanto pagar', 'data-a="ir" data-tela="calc"'], ['clientes', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
   },
 
@@ -212,7 +213,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
       + `<h2 class="titulo-grupo">Este mês no sítio</h2><button class="mes" data-a="ir" data-tela="producao">
         ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Horta', `${app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === 'horta').length} colheitas`], ...(banco.pode('dinheiro') ? [['Gastos', reais(mes.despesasSitio)]] : [])].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>${banco.pode('dinheiro') ? '<button class="link" data-a="ir" data-tela="extrato">Ver os gastos</button>' : ''}`
       + blocos('Controle', [
-        ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'],
+        ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'], ['caixa', 'Insumos', 'data-a="ir" data-tela="insumos" data-id="sitio"'],
         ['casa', 'Usei em casa', 'data-a="usarEmCasa"'],
         ['compras', 'Compras', 'data-a="ir" data-tela="lista"', `${[...app.E.itens.values()].filter((i) => i.quer > 0 && i.ativo !== false).length || ''}`],
         ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="sitio"']]) };
@@ -282,11 +283,12 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
         <div data-so="fid" hidden>${campo('Nome do fornecedor', 'fnome', 'maxlength="40"')}${campo('WhatsApp com DDD (se tiver)', 'ftel', 'type="tel" maxlength="20"')}</div></div>
       ${grupo('Vende por', fichas('un', UNIDADES, p.un))}
       ${campo('Preço de venda (R$)', 'preco', `${num} value="${p.preco ? emTexto(p.preco, 100, 2) : ''}"`, 'Deixe vazio se é só para casa.')}
-      ${campo('Quanto custa para vocês (R$)', 'custo', `${num} value="${p.custo == null ? '' : emTexto(Math.round(p.custo), 100, 2)}"`, 'Sem isso, o lucro não sai certo. Pode preencher depois.')}
+      ${campo('Quanto custa para vocês (R$)', 'custo', `${num} value="${p.base == null ? (p.custo == null ? '' : emTexto(Math.round(p.custo), 100, 2)) : emTexto(Math.round(p.base), 100, 2)}"`, 'Sem isso, o lucro não sai certo. Pode preencher depois.')}
       ${id ? '' : campo('Quantos tem agora', 'estoque', 'inputmode="decimal" placeholder="0"')}
       ${campo('Estoque mínimo (avisa abaixo disso)', 'minimo', `inputmode="decimal" placeholder="0" value="${p.minimo ? emTexto(p.minimo, 1000, 0) : ''}"`)}
       <button class="botao">Salvar</button>
-      ${id ? '<button type="button" class="botao perigo" data-a="tirarProduto" data-id="' + id + '">Arquivar</button><button type="button" class="link perigo" data-a="excluirProduto" data-id="' + id + '">Excluir o produto</button>' : ''}</form>` };
+      ${id && banco.pode('dinheiro') ? `<button type="button" class="botao claro" data-a="ir" data-tela="receita" data-id="${id}">Receita e custos</button>` : ''}
+      ${id && banco.pode('arquivar') ? '<button type="button" class="botao perigo" data-a="tirarProduto" data-id="' + id + '">Arquivar</button>' : ''}${id ? '<button type="button" class="link perigo" data-a="excluirProduto" data-id="' + id + '">Excluir o produto</button>' : ''}</form>` };
   },
 
   entrada({ id }) {
@@ -458,8 +460,8 @@ function descrever(l) {
 }
 
 // ---------- Desenho ----------
-Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS, insumo.TELAS);
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
@@ -609,6 +611,7 @@ app.ler = (texto, tipo) => tipo === 'inteiro'
 app.desenhar = () => desenhar();
 app.concluir = concluir;
 app.ir = ir;
+app.aquiId = () => aqui().id;
 app.voltar = () => voltar();
 app.aqui = () => aqui();
 
@@ -943,7 +946,7 @@ const FORMULARIOS = {
       if (!f.elements[n].value.trim()) { if (n === 'minimo') d.minimo = 0; continue; }
       const v = precisaNumero(f, n, tipo, 0); if (v == null) return;
       // Só grava o custo se a pessoa mudou, para não estragar o custo médio.
-      if (n !== 'custo' || antes?.custo == null || Math.round(antes.custo) !== v) d[n] = v;
+      if (n !== 'custo' || antes?.custo == null || (Math.round(antes.custo) !== v && Math.round(antes.base) !== v)) d[n] = v;
     }
     let estoque = 0;
     if (!id && f.elements.estoque.value.trim()) { estoque = precisaNumero(f, 'estoque', 'peso', 0); if (estoque == null) return; }
@@ -956,7 +959,9 @@ const FORMULARIOS = {
     } else if (fid) d.fid = fid;
     if (!(await lancar('produto', d))) return;
     if (estoque) await lancar('ajuste', { pid: d.pid, delta: estoque, total: estoque, motivo: 'contagem' });
-    torrada(id ? 'Produto atualizado' : 'Produto cadastrado'); concluir();
+    torrada(id ? 'Produto atualizado' : 'Produto cadastrado');
+    // Queijo novo já pede a receita, para o custo nascer certo.
+    concluir(!id && banco.pode('dinheiro') && ['queijo', 'derivado'].includes(d.cat) ? () => ir('receita', d.pid) : undefined);
   },
   async entrada(f) {
     const { id } = aqui(), p = app.E.produtos.get(id);
@@ -1031,8 +1036,8 @@ TELAS.perfil = () => {
   return { ...p, corpo: p.corpo.replace('<!--pessoas-->', gente) + ajustes().corpo };
 };
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
-Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES, custo.ACOES);
-Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS, equipe.FORMULARIOS);
+Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES, insumo.ACOES);
+Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS, equipe.FORMULARIOS, insumo.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;
   if (c.name === 'valor' && c.form?.querySelector('.troco')) {

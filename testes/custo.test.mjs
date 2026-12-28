@@ -21,3 +21,16 @@ test('custo por litro, por ovo e por queijo', () => {
 test('sem gasto anotado não inventa custo', () => {
   assert.equal(contaProducao({ produtos, config: {}, dinheiro: [], producoes: [{ pid: 'l', qtd: 1000, quando: ha(1) }] }, agora).custos.size, 0);
 });
+
+test('receita: insumo por quantidade, por leite e viagem dividida', async () => {
+  const { extras } = await import('../app/receitaConta.js');
+  const itens = new Map([['c', { custoPreco: 3000, custoTam: 1000 }], ['s', { custoPreco: 500, custoTam: 1000 }]]);
+  const config = { 'carro:a': { kml: 10000, combustivel: 600 },
+    // 10 ml de coalho a cada 50 L (8 L por queijo) + 20 g de sal por queijo + 100 km para 50 queijos
+    'receita:q': { litros: 8, insumos: 50, usa: [{ iid: 'c', qtd: 10, cada: 50000, base: 'leite' }, { iid: 's', qtd: 20, cada: 1000, base: 'un' }], viagem: { carro: 'a', km: 100000, dia: 4000 }, rende: 50000 } };
+  const x = extras({ config, itens, precos: new Map() }, 'q');
+  assert.equal(x.usa[0].custo, 4.8);
+  assert.equal(x.usa[1].custo, 10);
+  assert.equal(x.viagem, 200);
+  assert.equal(x.total, 264.8);
+});

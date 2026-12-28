@@ -4,6 +4,7 @@
 // Dinheiro: centavos inteiros. Quantidade: milésimos inteiros (1 un = 1000).
 
 import { contaProducao } from './custoConta.js';
+import { extras } from './receitaConta.js';
 export const FORMAS = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', fiado: 'Fiado', depois: 'Pagar depois' };
 export const MAQUINAS = { infinitepay: 'InfinitePay', mercadopago: 'Mercado Pago' };
 export const UNIDADES = { un: 'unidade', kg: 'quilo', L: 'litro', dz: 'dúzia' };
@@ -232,8 +233,15 @@ export function calcular(lancamentos) {
   for (const a of animais.values()) if (a.saiu) a.prenhe = null;
 
   // Produto do sítio passa a custar o que se gasta para produzir.
-  for (const [pid, custo] of contaProducao({ dinheiro, producoes, produtos, config }).custos) { const p = produtos.get(pid); if (p) p.custo = custo; }
+  const daConta = contaProducao({ dinheiro, producoes, produtos, config, itens, precos }).custos;
+  for (const [pid, custo] of daConta) { const p = produtos.get(pid); if (p) p.custo = custo; }
   // Produto vendido antes de ter custo usa o custo que foi cadastrado depois.
+  // Embalagem, etiqueta e viagem somam no custo; o queijo já somou na conta da produção.
+  for (const p of produtos.values()) {
+    const mais = p.custo == null ? 0 : extras({ config, itens, precos }, p.pid).total;
+    p.base = p.custo;
+    if (mais && !daConta.has(p.pid)) p.custo += mais;
+  }
   const custoFinal = (pid) => produtos.get(pid)?.custo ?? null;
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);
   for (const x of perdas) if (x.custo == null) x.custo = custoFinal(x.pid);
