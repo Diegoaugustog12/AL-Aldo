@@ -1,4 +1,8 @@
 // Quanto de insumo e de viagem vai em cada unidade de um produto (sem tela). Centavos.
+// Gasto fixo: quantas vezes o valor cabe num mês médio.
+export const PERIODOS_FIXO = { mes: ['Mês', 1], quinzena: ['Quinzena', 2], semana: ['Semana', 52 / 12], util: ['Dia, seg a sex', 5 * 52 / 12], sabado: ['Dia, seg a sáb', 6 * 52 / 12], dia: ['Todo dia', 365 / 12] };
+export const porMes = (x) => x.valor * (PERIODOS_FIXO[x.cada]?.[1] || 1);
+
 export const precoInsumo = (estado, iid) => {
   const i = estado.itens.get(iid);
   if (i?.custoPreco > 0 && i.custoTam > 0) return i.custoPreco / i.custoTam;

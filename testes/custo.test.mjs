@@ -34,3 +34,10 @@ test('receita: insumo por quantidade, por leite e viagem dividida', async () => 
   assert.equal(x.viagem, 200);
   assert.equal(x.total, 264.8);
 });
+
+test('gasto fixo por semana e por dia útil vira valor por mês', async () => {
+  const { porMes } = await import('../app/receitaConta.js');
+  assert.equal(porMes({ valor: 100 }), 100);
+  assert.equal(Math.round(porMes({ valor: 30000, cada: 'semana' })), 130000);
+  assert.equal(Math.round(porMes({ valor: 6000, cada: 'util' })), 130000);
+});

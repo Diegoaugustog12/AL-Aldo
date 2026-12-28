@@ -2,7 +2,7 @@
 //   gastos dos últimos 90 dias ÷ meses + investimentos divididos pela vida útil + mão de obra
 //   + parte dos gastos gerais, na proporção dos gastos diretos de cada atividade.
 // O custo de cada unidade é isso ÷ o que se produz em um mês.
-import { extras } from './receitaConta.js';
+import { extras, porMes } from './receitaConta.js';
 export const ATIVIDADES = { leite: 'Vacas / leite', ovo: 'Galinhas / ovos', porco: 'Porcos', horta: 'Horta', geral: 'Todo o sítio' };
 const PISTAS = [['ovo', /galinh|milho|poedeira|pintinh|ovo/], ['porco', /porc|leit[aã]o|su[ií]n/], ['leite', /vaca|bezerr|leite|ordenha|sal mineral|silagem|curral|pasto/], ['horta', /horta|semente|adubo|muda/]];
 export const adivinhar = (texto = '') => PISTAS.find(([, r]) => r.test(texto.toLowerCase()))?.[0] || 'geral';
@@ -28,7 +28,7 @@ export function contaProducao(estado, agora = Date.now()) {
     };
   }
   // Fixos do mês (salário, contador…) entram como gasto de todo o sítio, sem precisar lançar.
-  const mao = (config.custoMaoDeObra || 0) + Object.entries(config).filter(([k, v]) => k.startsWith('fixo:') && v).reduce((s, [, v]) => s + v.valor, 0);
+  const mao = (config.custoMaoDeObra || 0) + Object.entries(config).filter(([k, v]) => k.startsWith('fixo:') && v).reduce((s, [, v]) => s + porMes(v), 0);
   const geral = mensal.geral.gastos + mensal.geral.invest + mao;
   const producaoMes = (k) => (soma(feitas.filter((x) => catDe(x.pid) === k), (x) => x.qtd) / 1000 / dias) * 30; // unidades
   const ativas = ['leite', 'ovo', 'porco', 'horta'].map((k) => ({ k, direto: mensal[k].gastos + mensal[k].invest, producao: k === 'porco' ? 0 : producaoMes(k), ...mensal[k] }))

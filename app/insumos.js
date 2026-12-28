@@ -1,7 +1,7 @@
 // Insumos, gastos fixos, carros e a receita de cada produto. O insumo é o mesmo item das Compras.
 import { UNIDADES, quantia, reais } from './nucleo.js';
 import * as banco from './banco.js';
-import { precoInsumo, extras, custoViagem } from './receitaConta.js';
+import { precoInsumo, extras, custoViagem, PERIODOS_FIXO, porMes } from './receitaConta.js';
 import { app, esc, fichas, grupo, campo, num, emTexto, folha, fechar, confirmar, lancar, precisaNumero, torrada, simples } from './comum.js';
 
 const ONDE = { sitio: 'Sítio', loja: 'Loja' };
@@ -21,12 +21,12 @@ const opcional = (f, nome, tipo) => (f.elements[nome].value.trim() ? precisaNume
 export const TELAS = {
   insumos({ id = 'loja' }) {
     const itens = insumos(id).map((i) => { const p = precoInsumo(app.E, i.iid); return linha('insumo', i.nome, '', p == null ? 'sem preço' : `${real(p * 1000)} / ${i.un}`, `${id}:${i.iid}`); }).join('');
-    const fixos = lista('fixo:').map((x) => linha('fixo', x.nome, '', `${real(x.valor)} por mês`, x.id)).join('');
+    const fixos = lista('fixo:').map((x) => linha('fixo', x.nome, x.cada && x.cada !== 'mes' ? `${real(porMes(x))} por mês` : '', `${real(x.valor)} · ${PERIODOS_FIXO[x.cada || 'mes'][0].toLowerCase()}`, x.id)).join('');
     const carros = lista('carro:').map((c) => linha('carro', c.nome, `${numeroDe(c.kml)} km por litro`, `${real(c.combustivel)} / L`, c.id)).join('');
     return { titulo: `Insumos ${id === 'sitio' ? 'do sítio' : 'da loja'}`, corpo: `
       <button class="botao" data-a="insumo" data-id="${id}:">Novo insumo</button>
       ${bloco('Insumos', itens, id === 'sitio' ? 'Ex.: ração, milho, vacina, ferramenta.' : 'Ex.: coalho, sal, saco a vácuo, etiqueta.')}
-      ${id === 'sitio' ? `${bloco('Gastos fixos por mês', fixos, 'Ex.: seu salário, funcionário, contador, energia.')}<button class="botao claro" data-a="fixo" data-id="">Novo gasto fixo</button>` : ''}
+      ${id === 'sitio' ? `${bloco('Gastos fixos', fixos, 'Ex.: seu salário, funcionário, contador, energia.')}<button class="botao claro" data-a="fixo" data-id="">Novo gasto fixo</button>` : ''}
       ${bloco('Carros', carros, 'Para calcular a viagem de buscar ou entregar.')}<button class="botao claro" data-a="carro" data-id="">Novo carro</button>` };
   },
 
@@ -82,9 +82,9 @@ export const ACOES = {
   },
   fixo(b) {
     const id = b.dataset.id, x = app.E.config[`fixo:${id}`];
-    ficha('fixo', id, 'Gasto fixo por mês', `${campo('O que é', 'nome', `required maxlength="30" value="${esc(x?.nome || '')}" placeholder="Ex.: meu salário, contador"`)}${campo('Quanto por mês (R$)', 'valor', `${num} required value="${valorDe(x?.valor)}"`, 'Não lance de novo em Gastei.')}`, (f) => {
+    ficha('fixo', id, 'Gasto fixo', `${campo('O que é', 'nome', `required maxlength="30" value="${esc(x?.nome || '')}" placeholder="Ex.: meu salário, contador"`)}${campo('Quanto (R$)', 'valor', `${num} required value="${valorDe(x?.valor)}"`, 'Não lance de novo em Gastei.')}${grupo('A cada', fichas('cada', Object.fromEntries(Object.entries(PERIODOS_FIXO).map(([k, [n]]) => [k, n])), x?.cada || 'mes'))}`, (f) => {
       const nome = f.elements.nome.value.trim(), valor = precisaNumero(f, 'valor', 'dinheiro', 0);
-      return nome && valor != null ? { nome, valor } : null;
+      return nome && valor != null ? { nome, valor, cada: f.querySelector('[name=cada]:checked')?.value || 'mes' } : null;
     });
   },
   carro(b) {
