@@ -88,6 +88,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { font-weight: 600; padding: 0 0 6px; }
 .fichas { display: flex; flex-wrap: wrap; gap: 8px; }
 .fichas label { position: relative; }
+.fichas > button { all: unset; cursor: pointer; }
 .fichas input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; }
 .fichas span { display: flex; align-items: center; min-height: 48px; padding: 8px 15px; border: 2px solid var(--borda); border-radius: 12px; background: var(--carta); }
 .fichas input:checked + span { background: var(--pasto); border-color: var(--pasto); color: #fff; font-weight: 700; }

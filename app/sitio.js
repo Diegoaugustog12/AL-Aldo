@@ -311,8 +311,8 @@ export const ACOES = {
   novaProducao(b) {
     const queijo = b.dataset.id === 'queijo', horta = b.dataset.id === 'horta', colhe = b.dataset.id === 'sitio';
     folha(`<h2>${queijo ? 'Novo tipo de queijo' : horta ? 'Nova planta da horta' : colhe ? 'O que mais o sítio dá?' : 'Nova produção'}</h2>
-      ${campo(horta ? 'O que você planta' : colhe ? 'Nome' : 'O que você faz', 'nome', `required maxlength="40" list="ideias" placeholder="${queijo ? 'Ex.: Queijo meia cura' : horta ? 'Ex.: Alface' : colhe ? 'Ex.: Mel, banana, lenha' : 'Ex.: Manteiga'}"`)}
-      <datalist id="ideias">${['Manteiga', 'Requeijão', 'Doce de leite', 'Iogurte', 'Linguiça', 'Mel'].map((x) => `<option value="${x}">`).join('')}</datalist>
+      ${campo(horta ? 'O que você planta' : colhe ? 'Nome' : 'O que você faz', 'nome', `required maxlength="40" placeholder="${queijo ? 'Ex.: Queijo meia cura' : horta ? 'Ex.: Alface' : colhe ? 'Ex.: Mel, banana, lenha' : 'Ex.: Manteiga'}"`)}
+      ${queijo || horta || colhe ? '' : `<div class="fichas">${['Manteiga', 'Requeijão', 'Doce de leite', 'Iogurte', 'Linguiça', 'Mel'].map((x) => `<button type="button" data-a="ideia"><span>${x}</span></button>`).join('')}</div>`}
       ${grupo('Conta em', fichas('un', { un: 'unidade', kg: 'quilo', L: 'litro' }, queijo ? 'un' : 'kg'))}
       ${campo('Preço de venda (R$)', 'preco', num, 'Deixe vazio se é só para casa.')}<button class="botao">Criar</button>`, async (f) => {
       const nome = f.elements.nome.value.trim(); if (!nome) return;
@@ -324,6 +324,8 @@ export const ACOES = {
       if (horta) ACOES.produzir(b);
     });
   },
+  // Botões no lugar de <datalist>: no Android a barra de sugestões ficava presa na tela.
+  ideia(b) { b.form.elements.nome.value = b.textContent; },
   novoDaProducao() { fechar(); app.ir('produto'); },
   cobriu(b) {
     const a = app.E.animais.get(b.dataset.id);

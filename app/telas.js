@@ -505,6 +505,7 @@ function desenharNav() {
 }
 
 function desenhar(rolarTopo) {
+  if (rolarTopo) document.activeElement?.blur(); // fecha o teclado ao trocar de tela
   if (banco.temNuvem && !banco.situacao.sessao) return desenharLogin();
   if (!banco.ativo()) return desenharEspera();
   if (!podeTela(aqui().tela)) pilha = [{ tela: 'inicio' }];
