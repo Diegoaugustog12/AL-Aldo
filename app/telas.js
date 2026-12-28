@@ -996,6 +996,13 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-mais]'); if (!t) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  const b = t.closest('[data-segurar], .fichas label');
+  if (!b.dataset.segurar) return void cadastro.segurarOpcao(b);
+  if (b.dataset.segurar.includes(':')) segurar.opcoes(b.dataset.segurar); else pessoas.ACOES.opcoesPessoa(b.dataset.segurar);
+}, true);
 segurar.ligar(ACOES);
 Object.assign(ACOES, segurar.ACOES);
 Object.assign(TELAS, promo.TELAS, cadastro.TELAS);

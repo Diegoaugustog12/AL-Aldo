@@ -231,7 +231,10 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await inicio(A.p); await A.p.click('.principal');
     await A.p.waitForSelector('main h2:has-text("Mais vendidos")');
     assert.ok(await A.p.locator('main [data-repetido]').count() <= 6);
-    await A.p.screenshot({ path: '/tmp/vender.png' });
+    await A.p.screenshot({ path: '/tmp/vender.png', animations: 'disabled' });
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=estoque] >> nth=0');
+    await A.p.locator('main [data-mais]').first().click(); await A.p.waitForSelector('dialog >> text=Modificar'); await A.p.keyboard.press('Escape');
+    await A.p.screenshot({ path: '/tmp/est.png', animations: 'disabled' });
   });
 
   await t.test('nada estoura a largura e nenhum erro na página', async () => {

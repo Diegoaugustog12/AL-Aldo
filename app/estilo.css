@@ -568,3 +568,9 @@ details.escolha[open] { padding-bottom: 12px; }
 dialog.menu-cat { width: min(92vw, 360px); border: 0; border-radius: 18px; padding: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
 dialog.menu-cat .botao { width: 100%; margin-top: 10px; }
 dialog.menu-cat::backdrop { background: rgba(0,0,0,.4); }
+
+/* Três pontinhos de "modificar ou excluir" */
+.tres { flex: none; display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; margin: -8px -10px -8px 4px; font-style: normal; color: inherit; opacity: .6; }
+.tres::before { content: '⋮'; font-size: 1.4rem; font-weight: 700; }
+.fichas .tres { display: none; margin-left: 0; min-width: 32px; min-height: 0; vertical-align: middle; }
+.fichas label:has(input:checked) .tres { display: inline-grid; }
