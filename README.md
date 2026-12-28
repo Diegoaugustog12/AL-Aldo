@@ -5,7 +5,7 @@ App do sítio e da lojinha. O plano e as etapas estão em [PLANO.md](PLANO.md).
 ## Ligar a nuvem
 1. Crie um projeto no Supabase, de preferência na região de São Paulo.
 2. **Authentication > Users:** crie o usuário do Aldo e **depois** o da Lívia.
-3. **Authentication > Sign In / Providers:** desligue *Allow new users to sign up*.
+3. **Authentication > Sign In / Providers:** ligue *Allow new users to sign up* e desligue *Confirm email*.
 4. **SQL Editor:** cole `supabase/instalar.sql` e rode. Deve aparecer Aldo e Lívia.
 5. Copie a URL e a chave **pública** para `app/config.js`. Nunca use a `service_role`.
 6. Rode `npm run versao` e publique a pasta em uma hospedagem https.

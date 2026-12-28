@@ -532,14 +532,14 @@ function desenharLogin(aviso = '') {
   $('#topo').innerHTML = `<h1>${cadastrando ? 'Crie sua senha' : 'Entre no app'}</h1>`;
   $('#carrinho').hidden = true;
   $('#nav').hidden = true;
-  $('main').innerHTML = `${cartaInstalar()}${equipe.formLogin(codigoConvite, cadastrando, aviso)}${banco.situacao.sessao ? '<button class="botao claro" data-a="agoraNao">Agora não</button>' : ''}`;
+  $('main').innerHTML = `${codigoConvite ? '' : cartaInstalar()}${equipe.formLogin(codigoConvite, cadastrando, aviso)}${banco.situacao.sessao ? '<button class="botao claro" data-a="agoraNao">Agora não</button>' : ''}`;
 }
 
 function desenharEspera() {
   $('#topo').innerHTML = `<h1>Olá, ${esc(autor())}</h1>`;
   $('#carrinho').hidden = true;
   $('#nav').hidden = true;
-  $('main').innerHTML = `<div class="carta aviso"><h2>Sem acesso</h2><p>Peça ao administrador para liberar você em <b>Equipe</b>.</p></div>
+  $('main').innerHTML = `<div class="carta aviso"><h2>Sem acesso</h2><p>Peça ao administrador para liberar você.</p></div>
     <button class="botao" data-a="sincronizar">Tentar de novo</button><button class="botao claro" data-a="sairApp">Sair</button>`;
 }
 

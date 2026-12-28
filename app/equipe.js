@@ -64,7 +64,10 @@ export const TELAS = {
 export const FORMULARIOS = {
   async convite(f) {
     const mail = f.elements.email.value.trim().toLowerCase();
-    if (banco.equipe.some((m) => m.email === mail)) return torrada('Esse e-mail já tem cadastro. Abra a pessoa em Equipe.');
+    if (banco.equipe.some((m) => m.email === mail)) return torrada('Esse e-mail já tem cadastro. Toque na pessoa na lista.');
+    if (banco.convites.some((c) => c.email === mail)) return torrada('Já há um convite para esse e-mail. Cancele o antigo antes.');
+    if (!f.elements.nome.value.trim()) return torrada('Escreva o nome.');
+    if (!/^\S+@\S+\.\S+$/.test(mail)) return torrada('Confira o e-mail.');
     const c = { email: mail, nome: f.elements.nome.value.trim(), codigo: banco.novoId(), ...lidas(f) };
     try { await banco.convidar(c); app.concluir(() => mandar(c)); } catch (e) { torrada(e.message); }
   },
@@ -106,5 +109,5 @@ export const ACOES = {
       ${m.ativo ? `<button type="button" class="botao perigo" data-a="bloquearMembro" data-id="${m.user_id}">Bloquear</button>` : ''}`,
     (f) => salvar(() => banco.mudarMembro(m.user_id, { ativo: true, arquivado: false, ...lidas(f) }), 'Salvo'));
   },
-  bloquearMembro(b) { salvar(() => banco.mudarMembro(b.dataset.id, { ativo: false, admin: false, areas: [], grupos: [] }), 'Bloqueado'); },
+  bloquearMembro(b) { salvar(() => banco.mudarMembro(b.dataset.id, { ativo: false, admin: false }), 'Bloqueado'); },
 };

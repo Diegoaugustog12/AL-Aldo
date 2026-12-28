@@ -33,6 +33,8 @@ language plpgsql security definer set search_path = '' as $$
 declare c public.convites;
 begin
   delete from public.convites x where x.email = lower(new.email) and x.codigo = new.raw_user_meta_data->>'convite' returning * into c;
+  -- Link errado não pode criar login: a pessoa ficaria presa com um e-mail "já usado".
+  if coalesce(new.raw_user_meta_data->>'convite', '') <> '' and c.email is null then raise exception 'convite_invalido'; end if;
   insert into public.membros (user_id, email, nome, admin, areas, grupos, ativo)
   values (new.id, new.email, coalesce(c.nome, left(split_part(new.email, '@', 1), 40)),
     coalesce(c.admin, false), coalesce(c.areas, '{}'), coalesce(c.grupos, '{}'), c.email is not null)

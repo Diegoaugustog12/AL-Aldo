@@ -38,7 +38,7 @@ const demonstracao = () => (banco.demo
      <button class="botao" data-a="demo" data-sim="">Sair da demonstração</button>`
   : `<h2 class="titulo-grupo">Testar o app</h2><div class="duas"><button class="botao claro" data-a="demo" data-sim="1">Demonstração</button>
      ${banco.admin() ? '<button class="botao perigo" data-a="zerarTudo">Zerar e começar</button>' : ''}</div>
-     <p class="apoio">Demonstração mostra dados inventados. Zerar apaga os testes e começa de verdade.</p>`);
+     <p class="apoio">Demonstração mostra dados inventados.${banco.admin() ? ' Zerar apaga os testes e começa de verdade.' : ''}</p>`);
 
 export const TELAS = {
   perfil() {

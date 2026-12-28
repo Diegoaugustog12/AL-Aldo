@@ -12,7 +12,7 @@ test('equipe: cadastro entra bloqueado e cada área só vê e lança o que é de
   const db = await criarBanco();
   await db.exec(equipe); await db.exec(equipe);
   const NOVO = randomUUID();
-  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'joao@x.com', '{"nome":"João","admin":true,"convite":"chute"}')`, [NOVO]);
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'joao@x.com', '{"nome":"João","admin":true}')`, [NOVO]);
   const [novo] = await como(db, NOVO, 'select nome, ativo, admin from membros where user_id=$1', [NOVO]);
   assert.deepEqual(novo, { nome: 'joao', ativo: false, admin: false });
 
@@ -57,9 +57,9 @@ test('convite: só o e-mail certo com o código do link entra liberado', async (
     await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1,$2,$3)', [id, email, { convite }]);
     return (await como(db, id, 'select nome, ativo, admin, areas from membros where user_id=$1', [id]))[0];
   };
-  assert.equal((await entrar('outra@x.com', 'abc')).ativo, false);
-  assert.equal((await entrar('ANA@x.com', 'errado')).ativo, false);
-  await db.query(`delete from auth.users where email='ANA@x.com'`);
+  // Link que não confere não cria login nem gasta o convite.
+  await assert.rejects(entrar('outra@x.com', 'abc'), /convite_invalido/);
+  await assert.rejects(entrar('ana@x.com', 'errado'), /convite_invalido/);
   assert.deepEqual(await entrar('ana@x.com', 'abc'), { nome: 'Ana', ativo: true, admin: false, areas: ['estoque'] });
   assert.equal((await db.query('select * from convites')).rows.length, 0);
   const [ana] = await como(db, ALDO, `select user_id from membros where nome='Ana'`);

@@ -562,3 +562,4 @@ details.escolha[open] { padding-bottom: 12px; }
 .nova-funcao input { flex: 1; min-width: 0; min-height: 48px; font: inherit; padding: 0 10px; border: 2px solid var(--linha); border-radius: 10px; }
 .nova-funcao button { min-height: 48px; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 0 12px; }
 [data-segurar] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.carta .linha b:last-child { white-space: normal; min-width: 0; overflow-wrap: anywhere; }

@@ -137,6 +137,7 @@ export async function cadastrar({ email, senha, convite }) {
   if (codigo === 'user_already_exists') throw new Error('Este e-mail já tem senha. Toque em Já tenho senha.');
   if (codigo === 'weak_password') throw new Error('Senha fraca. Use pelo menos 6 letras ou números.');
   if (codigo === 'signup_disabled') throw new Error('O cadastro pelo app ainda não foi ligado.');
+  if (r.status >= 500 && convite) throw new Error('E-mail ou link não conferem. Confira o e-mail ou peça um link novo.');
   if (!r.ok || !j.access_token) throw new Error('Não deu para criar o cadastro. Fale com o administrador.');
   try { await comecar(j); } catch (e) { await sair(); throw e; }
   if (!ativo()) { await sair(); throw new Error('E-mail ou link não conferem. Confira o e-mail ou peça um link novo.'); }
