@@ -600,3 +600,13 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .posto-2 .posto { background: linear-gradient(145deg, #f4f6f8, #a9b2bd); box-shadow: 0 0 0 3px rgba(169, 178, 189, .4); }
 .posto-3 .posto { background: linear-gradient(145deg, #f0bf8f, #b06f36); box-shadow: 0 0 0 3px rgba(176, 111, 54, .35); }
 .ranking .produto.posto-1 { background: linear-gradient(100deg, #fff4cf, #fff 70%); }
+
+/* Microfone dentro do campo */
+.com-voz { position: relative; display: block; }
+.procura .com-voz { flex: 1; min-width: 0; }
+.com-voz > input, .com-voz > textarea { width: 100%; }
+.com-voz > input:not(#x), .com-voz > textarea:not(#x) { padding-right: 46px; }
+.voz { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--apoio); }
+.com-voz > textarea ~ .voz { top: auto; bottom: 4px; translate: none; }
+.voz .ic { width: 20px; height: 20px; }
+.voz[aria-pressed=true] { color: var(--urgente); }

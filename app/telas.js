@@ -1,5 +1,6 @@
 import { emAberto, calcular, resumo, diaLocal, quandoFoi, valorItem, lerNumero, reais, quantia, diasAte, FORMAS, MAQUINAS, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
+import { ligarVoz } from './voz.js';
 import './exemplo.js';
 import * as perfil from './perfil.js';
 import * as pessoas from './pessoas.js';
@@ -1124,6 +1125,7 @@ function chegouDeFora() {
   });
 }
 
+ligarVoz(torrada);
 try {
   await banco.abrir(aoMudar);
   app.E = calcular([...banco.lancamentos.values()].filter((l) => l.enviado !== 2));
