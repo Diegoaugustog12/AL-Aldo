@@ -48,12 +48,17 @@ export const TELAS = {
       <label class="botao claro">${foto ? 'Trocar foto' : 'Colocar foto ou logo'}<input type="file" accept="image/*" data-a="foto" hidden></label>
       ${foto ? '<button class="link" data-a="tirarFoto">Tirar a foto</button>' : ''}</div>`;
     const conta = !s ? '' : `<button class="botao" data-a="minhaSenha">Trocar minha senha</button>
-      ${banco.admin() ? '<button class="botao claro" data-a="meuEmail">Trocar meu e-mail</button><button class="botao claro" data-a="ir" data-tela="equipe">Equipe: funcionários e senhas</button>' : ''}`;
-    return { titulo: 'Meu perfil', corpo: `${quem}${conta}${demonstracao()}` };
+      ${banco.admin() ? '<button class="botao claro" data-a="meuEmail">Trocar meu e-mail</button>' : ''}`;
+    return { titulo: 'Meu perfil', corpo: `${quem}${conta}<!--pessoas-->${demonstracao()}${s ? '<button class="link perigo" data-a="excluirMinha">Excluir minha conta</button>' : ''}` };
   },
 };
 
 export const ACOES = {
+  excluirMinha() {
+    confirmar('Excluir sua conta?', 'Você sai do app e não entra mais. O que lançou continua.', 'Excluir minha conta', async () => {
+      try { await banco.excluirConta(banco.meuId()); await banco.sair(); location.reload(); } catch (e) { torrada(e.message); }
+    });
+  },
   tirarFoto() { escolherFoto(null); },
   minhaSenha() { trocarSenha(banco.meuId()); },
   meuEmail() { trocarEmail(banco.meuId(), banco.situacao.sessao.email || ''); },

@@ -178,4 +178,34 @@ end $$;
 revoke all on function public.salvar_foto(text) from public, anon;
 grant execute on function public.salvar_foto(text) to authenticated;
 
+-- Arquivar pessoa, apelidos (cada um dá o seu) e excluir conta.
+alter table public.membros add column if not exists arquivado boolean not null default false;
+grant update (arquivado) on public.membros to authenticated;
+
+create table if not exists public.apelidos (
+  dono uuid not null references auth.users (id) on delete cascade,
+  alvo uuid not null references auth.users (id) on delete cascade,
+  nome text not null check (length(nome) between 1 and 40),
+  primary key (dono, alvo)
+);
+alter table public.apelidos enable row level security;
+revoke all on public.apelidos from anon, authenticated;
+grant select, insert, update, delete on public.apelidos to authenticated;
+drop policy if exists "cada um cuida dos seus apelidos" on public.apelidos;
+create policy "cada um cuida dos seus apelidos" on public.apelidos for all to authenticated
+  using (dono = (select auth.uid()) and public.sou_membro()) with check (dono = (select auth.uid()) and public.sou_membro());
+
+create or replace function public.excluir_conta(alvo uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.membros where user_id = alvo) then raise exception 'sem_permissao'; end if;
+  if not coalesce(public.sou_admin() or alvo = auth.uid(), false) then raise exception 'sem_permissao'; end if;
+  if exists (select 1 from public.membros where user_id = alvo and admin and ativo)
+     and not exists (select 1 from public.membros where user_id <> alvo and admin and ativo) then raise exception 'ultimo_admin'; end if;
+  delete from public.convites where email = (select email from public.membros where user_id = alvo);
+  delete from auth.users where id = alvo;
+end $$;
+revoke all on function public.excluir_conta(uuid) from public, anon;
+grant execute on function public.excluir_conta(uuid) to authenticated;
+
 select nome, admin, ativo from public.membros order by ativo desc, nome;

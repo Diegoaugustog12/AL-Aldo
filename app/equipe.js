@@ -1,15 +1,17 @@
 // Cadastro de funcionários: o administrador convida, a pessoa cria a senha.
 import * as banco from './banco.js';
-import { app, esc, simples, fichas, grupo, campo, folha, fechar, torrada, compartilhar, linkZap } from './comum.js';
+import { app, esc, simples, fichas, escolha, campo, folha, fechar, torrada, lancar, compartilhar, linkZap } from './comum.js';
+import { listaPessoas } from './pessoas.js';
 
 export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção do sítio', animais: 'Animais' };
 export const colegas = () => banco.equipe.filter((m) => m.ativo);
 export const GRUPOS = ['Obras', 'Curral', 'Queijaria', 'Loja'];
-export const grupos = () => [...new Set([...GRUPOS, ...[...banco.equipe, ...banco.convites].flatMap((m) => m.grupos || [])])];
+const criadas = () => Object.entries(app.E.config).filter(([k]) => k.startsWith('funcao:')).map(([, v]) => v);
+export const grupos = () => [...new Set([...GRUPOS, ...criadas(), ...[...banco.equipe, ...banco.convites].flatMap((m) => m.grupos || [])])];
+export const novaFuncao = `<div class="nova-funcao"><input maxlength="20" placeholder="Nova função" aria-label="Nova função"><button type="button" data-a="criarFuncao">+ Adicionar</button></div>`;
 export const meusGrupos = () => banco.situacao.sessao?.grupos || [];
 export const marcas = (nome, opcoes, marcadas = []) => `<div class="fichas">${opcoes.map(([v, t]) => `<label><input type="checkbox" name="${nome}" value="${esc(v)}" ${marcadas.includes(v) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 export const marcadas = (f, nome) => [...f.querySelectorAll(`[name=${nome}]:checked`)].map((c) => c.value);
-const funcao = (m) => esc([...(m.grupos || []), m.admin ? 'Administrador' : m.areas.map((a) => NOMES[a]).filter(Boolean).join(', ') || 'Só tarefas'].join(' · '));
 export const linkDe = (c) => new URL(`../equipe/?convite=${c.codigo}`, location.href).href;
 const recado = (c) => `Olá, ${c.nome}! Toque no link, escreva o e-mail ${c.email} e crie sua senha: ${linkDe(c)}`;
 
@@ -35,12 +37,12 @@ export function formLogin(convite, novo, aviso) {
 }
 
 // "Tudo" marca todas; "É administrador" também libera a Equipe.
-const permissoes = (areas, admin, dele = []) => `${grupo('Trabalha em (recebe as tarefas)', marcas('grupo', grupos().map((g) => [g, g]), dele))}${campo('Outro grupo (se quiser)', 'novoGrupo', 'maxlength="20" placeholder="Ex.: Horta"')}
-  ${grupo('Pode abrir no app', `<div class="fichas"><label><input type="checkbox" data-a="marcarTudo" ${banco.AREAS.every((a) => areas.includes(a)) ? 'checked' : ''}><span>Tudo</span></label>
-  ${banco.AREAS.map((k) => `<label><input type="checkbox" name="area" value="${k}" ${areas.includes(k) ? 'checked' : ''}><span>${NOMES[k]}</span></label>`).join('')}</div>`)}
-  <p class="apoio">Tarefas todos têm.</p>${grupo('É administrador?', fichas('adm', { nao: 'Não', sim: 'Sim (cadastra pessoas)' }, admin ? 'sim' : 'nao'))}`;
-const lidas = (f) => { const admin = f.elements.adm.value === 'sim'; const novo = f.elements.novoGrupo.value.trim();
-  return { admin, areas: admin ? [...banco.AREAS] : marcadas(f, 'area'), grupos: [...new Set([...marcadas(f, 'grupo'), ...(novo ? [grupos().find((g) => simples(g) === simples(novo)) || novo] : [])])] }; };
+const permissoes = (areas, admin, dele = []) => `${escolha('Funções (recebe as tarefas)', marcas('grupo', grupos().map((g) => [g, g]), dele) + novaFuncao)}
+  ${escolha('Pode abrir no app', `<div class="fichas"><label><input type="checkbox" data-a="marcarTudo" ${banco.AREAS.every((a) => areas.includes(a)) ? 'checked' : ''}><span>Tudo</span></label>
+  ${banco.AREAS.map((k) => `<label><input type="checkbox" name="area" value="${k}" ${areas.includes(k) ? 'checked' : ''}><span>${NOMES[k]}</span></label>`).join('')}</div><p class="apoio">Tarefas todos têm.</p>`)}
+  ${escolha('É administrador?', fichas('adm', { nao: 'Não', sim: 'Sim (cadastra pessoas)' }, admin ? 'sim' : 'nao'))}`;
+const lidas = (f) => { const admin = f.elements.adm.value === 'sim';
+  return { admin, areas: admin ? [...banco.AREAS] : marcadas(f, 'area'), grupos: marcadas(f, 'grupo') }; };
 const salvar = async (fn, texto, depois) => {
   try { await fn(); fechar(); app.desenhar(); if (texto) torrada(texto); depois?.(); } catch (e) { torrada(e.message); }
 };
@@ -50,12 +52,7 @@ const convite = (email) => banco.convites.find((c) => c.email === email);
 
 export const TELAS = {
   equipe() {
-    const pessoa = (m) => (m.user_id === banco.meuId() ? `<div class="linha-fixa"><span>${esc(m.nome)} (você)<small>${funcao(m)}</small></span></div>`
-      : `<button data-a="mudarMembro" data-id="${m.user_id}"><span>${esc(m.nome)}<small>${esc(m.email)} · ${m.ativo ? funcao(m) : 'Sem acesso'}</small></span></button>`);
-    const bloco = (titulo, itens) => (itens.length ? `<h2 class="titulo-grupo">${titulo}</h2><div class="lista">${itens.join('')}</div>` : '');
-    return { titulo: 'Funcionários', corpo: `<button class="botao" data-a="ir" data-tela="novoFuncionario">Cadastrar funcionário</button>`
-      + bloco('Falta criar a senha', banco.convites.map((c) => `<button data-a="abrirConvite" data-id="${esc(c.email)}"><span>${esc(c.nome)}<small>${esc(c.email)} · ${funcao(c)}</small></span></button>`))
-      + bloco('Com acesso', colegas().map(pessoa)) + bloco('Sem acesso', banco.equipe.filter((m) => !m.ativo).map(pessoa)) };
+    return { titulo: 'Funcionários', corpo: listaPessoas() };
   },
   novoFuncionario() {
     return { titulo: 'Novo funcionário', formulario: true, corpo: `<form data-f="convite">
@@ -74,6 +71,18 @@ export const FORMULARIOS = {
 };
 
 export const ACOES = {
+  async criarFuncao(b) {
+    const caixa = b.parentElement, nome = caixa.querySelector('input').value.trim();
+    if (!nome) return torrada('Escreva o nome da função.');
+    const fichasDela = caixa.previousElementSibling, igual = [...fichasDela.querySelectorAll('input')].find((c) => simples(c.value) === simples(nome));
+    if (igual) igual.checked = true;
+    else {
+      fichasDela.insertAdjacentHTML('beforeend', `<label><input type="checkbox" name="grupo" value="${esc(nome)}" checked><span>${esc(nome)}</span></label>`);
+      if (banco.admin()) await lancar('config', { [`funcao:${simples(nome)}`]: nome }, 'Função criada');
+    }
+    caixa.querySelector('input').value = '';
+    caixa.dispatchEvent(new Event('change', { bubbles: true }));
+  },
   marcarTudo(b) { for (const c of b.closest('.fichas').querySelectorAll('[name=area]')) c.checked = b.checked; },
   verSenha(b) {
     const c = b.parentElement.querySelector('input'), ver = c.type === 'password';
@@ -95,7 +104,7 @@ export const ACOES = {
       <button class="botao">${m.ativo ? 'Salvar' : 'Liberar'}</button>
       <div class="duas"><button type="button" class="botao claro" data-a="senhaMembro" data-id="${m.user_id}">Trocar senha</button><button type="button" class="botao claro" data-a="emailMembro" data-id="${m.user_id}">Trocar e-mail</button></div>
       ${m.ativo ? `<button type="button" class="botao perigo" data-a="bloquearMembro" data-id="${m.user_id}">Bloquear</button>` : ''}`,
-    (f) => salvar(() => banco.mudarMembro(m.user_id, { ativo: true, ...lidas(f) }), 'Salvo'));
+    (f) => salvar(() => banco.mudarMembro(m.user_id, { ativo: true, arquivado: false, ...lidas(f) }), 'Salvo'));
   },
   bloquearMembro(b) { salvar(() => banco.mudarMembro(b.dataset.id, { ativo: false, admin: false, areas: [], grupos: [] }), 'Bloqueado'); },
 };

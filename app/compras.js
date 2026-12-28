@@ -1,7 +1,7 @@
 // Compras: preços por fornecedor, lista do que precisa e pedido pronto para o WhatsApp.
 import { cotar, sobra, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap, confirmar } from './comum.js';
+import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap, confirmar, escolha } from './comum.js';
 import { abas } from './sitio.js';
 
 export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
@@ -71,7 +71,8 @@ export const TELAS = {
       ${campo('O que é', 'nome', `required maxlength="40" list="nomes-itens" value="${esc(i?.nome)}" placeholder="Ex.: Ração de galinha, Coalho"`)}
       <datalist id="nomes-itens">${itens().map((x) => `<option value="${esc(x.nome)}">`).join('')}</datalist>
       ${grupo('Mede em', fichas('un', { kg: 'quilo', L: 'litro', un: 'unidade' }, i?.un || ''))}
-      ${grupo('Em qual fornecedor', fichas('fid', Object.fromEntries(lojas().map((l) => [l.fid, l.nome])), lojas().length === 1 ? lojas()[0].fid : ''))}
+      ${escolha('Em qual fornecedor', fichas('fid', [...lojas().map((l) => [l.fid, l.nome]), ['novo', '+ Adicionar']], lojas().length === 1 ? lojas()[0].fid : ''))}
+      <div data-so="fid" hidden>${campo('Nome do fornecedor', 'fnome', 'maxlength="40"')}</div>
       ${campo('Tamanho da embalagem', 'tam', 'inputmode="decimal" required placeholder="25"', 'Saco de 25 kg é 25. Frasco de meio litro é 0,5.')}
       ${campo('Preço da embalagem (R$)', 'preco', `${num} required`)}
       <button class="botao">Salvar</button></form>` };
@@ -169,9 +170,17 @@ export const ACOES = {
 
 export const FORMULARIOS = {
   async preco(f) {
-    const nome = f.elements.nome.value.trim(), fid = f.elements.fid.value;
+    const nome = f.elements.nome.value.trim();
+    let fid = f.elements.fid.value;
     if (!nome) return;
     if (!fid) return torrada('Escolha o fornecedor.');
+    let novaLojaDados = null;
+    if (fid === 'novo') {
+      const fnome = f.elements.fnome.value.trim(); if (!fnome) return torrada('Escreva o nome do fornecedor.');
+      const igual = lojas().find((l) => simples(l.nome) === simples(fnome));
+      fid = igual?.fid || banco.novoId();
+      if (!igual) novaLojaDados = { fid, nome: fnome, tel: '' };
+    }
     const tam = precisaNumero(f, 'tam', 'peso'); if (tam == null) return;
     const preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return;
     const antigo = itens().find((x) => simples(x.nome) === simples(nome));
@@ -180,8 +189,8 @@ export const FORMULARIOS = {
     const i = { iid: antigo?.iid || banco.novoId(), nome, un };
     // Avisa na hora onde esse item está mais barato.
     const outros = cotar(app.E, i.iid, tam).filter((c) => c.fid !== fid).map((c) => ({ fid: c.fid, r: c.preco / c.tam })).sort((a, b) => a.r - b.r)[0];
-    const aviso = !outros ? 'Preço anotado' : preco / tam <= outros.r ? `Agora o mais barato é ${app.E.lojas.get(fid).nome}` : `Mais barato continua: ${app.E.lojas.get(outros.fid).nome}`;
-    if (await lancarVarios([{ tipo: 'item', dados: i }, { tipo: 'preco', dados: { iid: i.iid, fid, tam, preco } }], aviso)) app.concluir();
+    const aviso = !outros ? 'Preço anotado' : preco / tam <= outros.r ? `Agora o mais barato é ${novaLojaDados?.nome || app.E.lojas.get(fid).nome}` : `Mais barato continua: ${app.E.lojas.get(outros.fid).nome}`;
+    if (await lancarVarios([...(novaLojaDados ? [{ tipo: 'loja', dados: novaLojaDados }] : []), { tipo: 'item', dados: i }, { tipo: 'preco', dados: { iid: i.iid, fid, tam, preco } }], aviso)) app.concluir();
   },
   async loja(f, { id }) {
     const nome = f.elements.nome.value.trim(), tel = f.elements.tel.value.trim();

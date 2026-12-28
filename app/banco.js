@@ -170,7 +170,9 @@ async function meuAcesso() {
   let r = await chamar(`/rest/v1/membros?select=*&user_id=eq.${s.uid}`);
   if (r.status === 401) { await renovar(); r = await chamar(`/rest/v1/membros?select=*&user_id=eq.${s.uid}`); }
   if (!r.ok) throw new Error(`nuvem ${r.status}`);
-  const [m] = await r.json();
+  let [m] = await r.json();
+  // Excluído pelo administrador: quem já usava este aparelho fica sem acesso.
+  if (!m && s.ativo !== undefined) m = { nome: s.nome, ativo: false, admin: false, areas: [], grupos: [] };
   if (!m) throw new Error('Este login ainda não foi liberado para o sítio.');
   const novo = { nome: m.nome, ativo: m.ativo !== false, admin: m.ativo === undefined || m.admin, areas: m.areas || AREAS, grupos: m.grupos || [], email: m.email || s.email };
   const chave = (x) => JSON.stringify([x.ativo, x.admin, x.areas, x.grupos]);
@@ -182,7 +184,9 @@ async function meuAcesso() {
   if (novo.ativo && m.ativo !== undefined) {
     const t = await chamar('/rest/v1/membros?select=*&order=nome.asc');
     if (t.ok) {
-      const lista = await t.json();
+      const nomes = await chamar('/rest/v1/apelidos?select=alvo,nome');
+      const meus = new Map((nomes.ok ? await nomes.json() : []).map((a) => [a.alvo, a.nome]));
+      const lista = (await t.json()).map((x) => ({ ...x, nome_real: x.nome, nome: meus.get(x.user_id) || x.nome }));
       if (JSON.stringify(lista) !== JSON.stringify(equipe)) { equipe = lista; await gravar((_, meta) => meta.put(equipe, 'equipe')); return true; }
     }
   }
@@ -215,7 +219,7 @@ async function funcao(nome, dados) {
   } catch { throw new Error('Não salvou. Confira a internet e tente de novo.'); }
   if (r.ok) return;
   const j = await r.json().catch(() => ({}));
-  throw new Error(/email_em_uso/.test(j.message) ? 'Esse e-mail já é de outra pessoa.' : /email_invalido/.test(j.message) ? 'Confira o e-mail.' : 'A nuvem não deixou salvar.');
+  throw new Error(/email_em_uso/.test(j.message) ? 'Esse e-mail já é de outra pessoa.' : /email_invalido/.test(j.message) ? 'Confira o e-mail.' : /ultimo_admin/.test(j.message) ? 'É o único administrador. Cadastre outro antes.' : 'A nuvem não deixou salvar.');
 }
 export async function mudarAcesso(alvo, email, senha) {
   await funcao('mudar_acesso', { alvo, novo_email: email, nova_senha: senha });
@@ -228,6 +232,16 @@ export async function salvarFoto(foto) {
   if (!temNuvem) { try { localStorage.setItem('sitio-foto', foto); } catch { /* sem guardar */ } return; }
   await funcao('salvar_foto', { foto });
   await sincronizar();
+}
+export async function apelidar(alvo, nome) {
+  if (nome && nome !== equipe.find((m) => m.user_id === alvo)?.nome_real) await comSessao('/rest/v1/apelidos?on_conflict=dono,alvo', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ dono: meuId(), alvo, nome }) })
+    .catch(() => { throw new Error('Não salvou. Confira a internet.'); });
+  else await comSessao(`/rest/v1/apelidos?alvo=eq.${alvo}`, { method: 'DELETE' }).catch(() => { throw new Error('Não salvou. Confira a internet.'); });
+  await sincronizar();
+}
+export async function excluirConta(alvo) {
+  await funcao('excluir_conta', { alvo });
+  if (alvo !== meuId()) await sincronizar();
 }
 export async function zerar() {
   if (temNuvem) { await funcao('zerar_tudo', {}); return sincronizar(); }

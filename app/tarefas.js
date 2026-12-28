@@ -1,10 +1,10 @@
 // Tarefas do sítio: agenda por dia, prioridade e o que precisa ter em mãos.
 import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone } from './comum.js';
+import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
 import { entender } from './fala.js';
 import { abas, calendario, perguntarCalendario } from './sitio.js';
-import { colegas, grupos, meusGrupos, marcas, marcadas } from './equipe.js';
+import { colegas, grupos, meusGrupos, marcas, marcadas, novaFuncao } from './equipe.js';
 
 export const PRIORIDADES = { baixa: 'Pequena', media: 'Média', alta: 'Urgente' };
 const PESO = { alta: 0, media: 1, baixa: 2 };
@@ -21,8 +21,8 @@ const podeMudar = (t) => banco.admin() || t.de === banco.meuId();
 function paraQuem(t) {
   const n = (g) => colegas().filter((m) => m.grupos?.includes(g)).length;
   if (!banco.admin()) return grupo('Para quem', marcas('grupo', meusGrupos().map((g) => [g, g]), t?.grupos)) + '<p class="apoio">Sem marcar, fica só para você. O administrador vê.</p>';
-  return grupo('Para qual grupo', marcas('grupo', grupos().map((g) => [g, `${g} (${n(g)})`]), t?.grupos))
-    + grupo('Ou para quem', marcas('pessoa', colegas().map((m) => [m.user_id, m.nome]), t?.pessoas))
+  return escolha('Para qual função', marcas('grupo', grupos().map((g) => [g, `${g} (${n(g)})`]), t?.grupos) + novaFuncao)
+    + escolha('Ou para quem', marcas('pessoa', colegas().map((m) => [m.user_id, m.nome]), t?.pessoas))
     + marcas('todos', [['sim', 'Todos']], t?.todos ? ['sim'] : []);
 }
 // Devolve o destino marcado, ou null se o administrador não escolheu ninguém.
@@ -42,7 +42,7 @@ const linhas = (texto) => texto.split(/[\n,;]+/).map((s) => s.trim().slice(0, 40
 
 export function linha(t) {
   const para = comEquipe() ? destino(t) : [];
-  const quem = !comEquipe() ? '' : `${para.length ? `para ${esc(para.join(', '))}` : 'sem destino'}${t.de && t.de !== banco.meuId() ? ` · por ${esc(t.por)}` : ''}`;
+  const quem = !comEquipe() ? '' : `${para.length ? `para ${esc(para.join(', '))}` : 'sem destino'}${t.de && t.de !== banco.meuId() ? ` · por ${esc(colegas().find((m) => m.user_id === t.de)?.nome || quem(t.por))}` : ''}`;
   const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
   const n = falta(t).length;
   return `<div class="tarefa ${t.prioridade}" ${achavel('tarefas', t.texto, [...t.grupos, ...t.pessoas].map(chave).join(' '))}><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
@@ -52,7 +52,7 @@ export function linha(t) {
 // Quem fez o quê nos últimos 7 dias.
 function feitas() {
   const lista = visiveis().filter((t) => t.feito && t.feitoEm && diasAte(diaLocal(new Date(t.feitoEm))) >= -7).sort((a, b) => b.feitoEm.localeCompare(a.feitoEm));
-  return lista.length ? `<details class="dias"><summary>Feitas (${lista.length})</summary><div class="lista">${lista.map((t) => `<button data-a="reabrirTarefa" data-id="${t.tid}"><span>${esc(t.texto)}<small>feita por ${esc(t.feitoPor)} · ${dia(t.feitoEm)}</small></span><span class="valor">Voltar</span></button>`).join('')}</div></details>` : '';
+  return lista.length ? `<details class="dias"><summary>Feitas (${lista.length})</summary><div class="lista">${lista.map((t) => `<button data-a="reabrirTarefa" data-id="${t.tid}"><span>${esc(t.texto)}<small>feita por ${esc(quem(t.feitoPor))} · ${dia(t.feitoEm)}</small></span><span class="valor">Voltar</span></button>`).join('')}</div></details>` : '';
 }
 function filtroDestino(lista) {
   if (!banco.admin() || !comEquipe()) return '';

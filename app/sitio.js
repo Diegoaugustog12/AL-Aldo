@@ -3,7 +3,7 @@ import { opcoes, criarCategoria } from './cadastro.js';
 import { FASES, controles, daLeite } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples } from './comum.js';
+import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples, escolha } from './comum.js';
 
 export const ESPECIES = { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' };
 const CHOCO = { galinha: 21, pato: 28, ganso: 30 }; // dias, aproximado
@@ -116,7 +116,7 @@ export const TELAS = {
     return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
       ${id ? '' : grupo('É um só ou um grupo?', fichas('lote', { um: 'Um só', grupo: 'Um grupo' }, 'um'))}
       ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
-      ${grupo('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Outro']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
+      ${escolha('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Adicionar']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
       ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
       ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
@@ -269,7 +269,7 @@ export const ACOES = {
   virouCarne(b) {
     const a = app.E.animais.get(b.dataset.id), carnes = [...app.E.produtos.values()].filter((p) => p.ativo !== false && categoria(p) === 'carne' && p.un === 'kg');
     folha(`<h2>${esc(a.nome)} virou carne</h2>${carencias().some((t) => t.aids.includes(a.aid)) ? '<p class="erro-caixa carta"><b>Atenção: está em carência. Não usar a carne agora.</b></p>' : ''}${a.lote ? campo('Quantos animais', 'qtd', 'inputmode="numeric" required value="1"') : ''}
-      ${carnes.length ? grupo('Que carne', fichas('pid', [...carnes.map((p) => [p.pid, p.nome]), ['', 'Outra']], carnes[0].pid)) : ''}
+      ${carnes.length ? escolha('Que carne', fichas('pid', [...carnes.map((p) => [p.pid, p.nome]), ['', '+ Adicionar']], carnes[0].pid)) : ''}
       ${campo(carnes.length ? 'Nome, se for outra' : 'Que carne', 'nome', 'maxlength="40" placeholder="Ex.: Carne de porco"')}
       ${campo('Quantos quilos deu', 'kg', 'inputmode="decimal" required')}${campo('Preço do quilo na loja (se for vender)', 'preco', 'inputmode="decimal"')}<button class="botao">Mandar pro estoque</button>`, async (f) => {
       let n = 1;

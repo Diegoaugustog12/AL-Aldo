@@ -2,8 +2,9 @@ import { emAberto, calcular, resumo, diaLocal, quandoFoi, valorItem, lerNumero, 
 import * as banco from './banco.js';
 import './exemplo.js';
 import * as perfil from './perfil.js';
+import * as pessoas from './pessoas.js';
 import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grupo, campo, num, emTexto, vazio, busca, filtros, filtrar, achavel, nada,
-  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria, zap } from './comum.js';
+  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria, zap, quem, escolha, resumirEscolhas } from './comum.js';
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
@@ -250,11 +251,11 @@ const TELAS = {
     const p = app.E.produtos.get(id) || { un: 'un', cat: 'queijo', origem: 'sitio' };
     return { titulo: id ? 'Mudar produto' : 'Novo produto', formulario: true, corpo: `<form data-f="produto">
       ${campo('Nome', 'nome', `required maxlength="40" value="${esc(p.nome)}" placeholder="Ex.: Queijo minas"`)}
-      ${grupo('Categoria', fichas('cat', [...Object.entries(CATEGORIAS()), ['nova', '+ Nova']], CATEGORIAS()[categoria(p)] ? categoria(p) : 'outro'))}
+      ${escolha('Categoria', fichas('cat', [...Object.entries(CATEGORIAS()), ['nova', '+ Adicionar']], CATEGORIAS()[categoria(p)] ? categoria(p) : 'outro'))}
       <div data-so="cat" hidden>${campo('Nome da categoria', 'catNova', 'maxlength="30" placeholder="Ex.: Mel, Hortaliças"')}</div>
       <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
       ${grupo('De onde vem', fichas('origem', { sitio: 'Do nosso sítio', fora: 'Comprado de fora' }, p.origem))}
-      <div data-so="origem" ${p.origem === 'fora' ? '' : 'hidden'}>${grupo('Fornecedor', fichas('fid', [...compras.lojas().map((l) => [l.fid, l.nome]), ['novo', '+ Novo']], p.fid || ''))}
+      <div data-so="origem" ${p.origem === 'fora' ? '' : 'hidden'}>${escolha('Fornecedor', fichas('fid', [...compras.lojas().map((l) => [l.fid, l.nome]), ['novo', '+ Adicionar']], p.fid || ''))}
         <div data-so="fid" hidden>${campo('Nome do fornecedor', 'fnome', 'maxlength="40"')}${campo('WhatsApp com DDD (se tiver)', 'ftel', 'type="tel" maxlength="20"')}</div></div>
       ${grupo('Vende por', fichas('un', UNIDADES, p.un))}
       ${campo('Preço de venda (R$)', 'preco', `${num} value="${p.preco ? emTexto(p.preco, 100, 2) : ''}"`, 'Deixe vazio se é só para casa.')}
@@ -337,7 +338,7 @@ const TELAS = {
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
       const titulo = d === ultimo ? '' : `${ultimo ? '</div></div>' : ''}<div data-grupo><h3 data-dia>${d}</h3><div class="lista">`; ultimo = d;
-      return `${titulo}<button data-a="ver" data-id="${l.id}" ${achavel('historico', `${t} ${l.autor}`, AREA[l.tipo] || '')}><span class="${no ? 'riscado' : ''}">${esc(t)}<small>${esc(l.autor)} · ${hora(l.criado_em)}${no ? ' · cancelado' : ''}</small></span><span class="valor ${no ? 'riscado' : ''}">${v}</span></button>`; }).join('');
+      return `${titulo}<button data-a="ver" data-id="${l.id}" ${achavel('historico', `${t} ${quem(l.autor)}`, AREA[l.tipo] || '')}><span class="${no ? 'riscado' : ''}">${esc(t)}<small>${esc(quem(l.autor))} · ${hora(l.criado_em)}${no ? ' · cancelado' : ''}</small></span><span class="valor ${no ? 'riscado' : ''}">${v}</span></button>`; }).join('');
     return { titulo: 'Histórico', corpo: todos.length ? `${busca('historico', 'Procurar')}${filtros('historico', { '': 'Tudo', vendas: 'Vendas', dinheiro: 'Gastos', loja: 'Estoque', sitio: 'Sítio' })}${linhas}${ultimo ? '</div></div>' : ''}${nada('historico')}
       ${todos.length > quantos ? '<button class="botao claro" data-a="verMais">Ver mais antigos</button>' : ''}` : vazio('relogio', 'Nada lançado ainda.') };
   },
@@ -377,11 +378,11 @@ const textoItens = (d) => d.itens.map((i) => `${quantia(i.qtd, coisa(i.pid)?.un 
 
 function cartaParecido({ antes, depois }) {
   if (depois.tipo === 'animal_mov') return `<div class="carta aviso"><h2>É o mesmo lançamento?</h2>
-    <p>${esc(antes.autor)} e ${esc(depois.autor)} anotaram: <b>${esc(descrever(depois)[0])} (${Math.abs(depois.dados.delta)})</b></p>
+    <p>${esc(quem(antes.autor))} e ${esc(quem(depois.autor))} anotaram: <b>${esc(descrever(depois)[0])} (${Math.abs(depois.dados.delta)})</b></p>
     <div class="duas"><button class="botao" data-a="mesma" data-id="${depois.id}">É o mesmo</button><button class="botao claro" data-a="saoDuas" data-id="${antes.id}" data-outra="${depois.id}">São dois</button></div></div>`;
   const venda = depois.tipo === 'venda';
   return `<div class="carta aviso"><h2>${venda ? 'É a mesma venda?' : 'É o mesmo pagamento?'}</h2>
-    <p>${esc(antes.autor)} lançou às ${hora(antes.criado_em)} e ${esc(depois.autor)} às ${hora(depois.criado_em)}: <b>${venda ? esc(textoItens(depois.dados)) : esc(nomeCliente(depois.dados.cid))}, ${reais(venda ? depois.dados.total : depois.dados.valor)}</b></p>
+    <p>${esc(quem(antes.autor))} lançou às ${hora(antes.criado_em)} e ${esc(quem(depois.autor))} às ${hora(depois.criado_em)}: <b>${venda ? esc(textoItens(depois.dados)) : esc(nomeCliente(depois.dados.cid))}, ${reais(venda ? depois.dados.total : depois.dados.valor)}</b></p>
     <div class="duas"><button class="botao" data-a="mesma" data-id="${depois.id}">É a mesma</button><button class="botao claro" data-a="saoDuas" data-id="${antes.id}" data-outra="${depois.id}">São duas</button></div></div>`;
 }
 
@@ -399,7 +400,7 @@ function descrever(l) {
     case 'animal_mov': return [`${{ nasceu: 'Nasceu', comprou: 'Comprei', vendeu: 'Vendi', morreu: 'Morreu', abateu: 'Virou carne' }[d.motivo]}: ${app.E.animais.get(d.aid)?.nome || 'animal'}`, d.valor ? reais(d.valor) : String(Math.abs(d.delta))];
     case 'tratamento': return [`Vacina ou remédio: ${d.remedio}`, ''];
     case 'lembrete': return [`Lembrete ${d.feito ? 'feito' : d.texto ? `criado: ${d.texto}` : 'adiado'}`, ''];
-    case 'config': return [d.pix !== undefined ? 'Chave Pix' : 'Dia do fechamento', ''];
+    case 'config': return [d.pix !== undefined ? 'Chave Pix' : Object.keys(d).some((k) => k.startsWith('funcao:')) ? 'Nova função' : 'Dia do fechamento', ''];
     case 'encomenda': return d.muda ? ['Encomenda mudada', reais(d.muda.total)] : d.total != null ? [`Encomenda de ${nomeCliente(d.cid)}`, reais(d.total)] : ['Encomenda cancelada', ''];
     case 'custos': return ['Conta do leite e queijo', ''];
     case 'loja': return [`Loja: ${d.nome}`, ''];
@@ -417,7 +418,7 @@ Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS
 const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
-const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil'];
+const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
@@ -466,6 +467,7 @@ function desenhar(rolarTopo) {
   m.innerHTML = (banco.situacao.precisaEntrar ? '<div class="carta aviso"><h2>Entre de novo para enviar</h2><p>Pode continuar usando. O que lançar fica guardado aqui.</p><button class="botao" data-a="reentrar">Entrar</button></div>' : '') + t.corpo;
   m.className = t.carrinho && carrinho.size ? (cestaAberta ? 'com-carrinho aberta' : 'com-carrinho') : '';
   esconder(m);
+  resumirEscolhas(m);
   [...m.children].forEach((x, i) => x.style.setProperty('--i', Math.min(i, 8)));
   if (tocado) { $(`.produto[data-id="${tocado}"]`, m)?.classList.add('salto'); tocado = ''; }
   if (rolarTopo) { void m.offsetWidth; m.classList.add('entrando'); }
@@ -561,6 +563,8 @@ app.ler = (texto, tipo) => tipo === 'inteiro'
 app.desenhar = () => desenhar();
 app.concluir = concluir;
 app.ir = ir;
+app.voltar = () => voltar();
+app.aqui = () => aqui();
 
 // ---------- Toques ----------
 const ACOES = {
@@ -795,8 +799,8 @@ const ACOES = {
 
   ver(b) {
     const l = banco.lancamentos.get(b.dataset.id), [t, v] = descrever(l), anulado = app.E.anulados.get(l.id);
-    folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(l.autor)}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
-      ${anulado ? `<p class="negativo">Cancelado por ${esc(anulado.autor)}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
+    folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(quem(l.autor))}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
+      ${anulado ? `<p class="negativo">Cancelado por ${esc(quem(anulado.autor))}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
       ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) || (l.tipo === 'encomenda' && app.E.encomendas.get(l.dados.eid)?.situacao === 'entregue') || !(banco.admin() || !l.enviado || l.autor === autor()) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
   },
   cancelar(b) {
@@ -920,6 +924,22 @@ const FORMULARIOS = {
   },
 };
 
+// Segurar meio segundo sobre uma pessoa abre as opções.
+let relogioSegurar = null, segurou = false, onde = null;
+const soltar = () => clearTimeout(relogioSegurar);
+document.addEventListener('pointerdown', (ev) => {
+  soltar(); segurou = false;
+  const b = ev.target.closest('[data-segurar]'); if (!b) return;
+  onde = [ev.clientX, ev.clientY];
+  relogioSegurar = setTimeout(() => { segurou = pessoas.ACOES.opcoesPessoa(b.dataset.segurar); if (segurou) navigator.vibrate?.(15); }, 500);
+});
+document.addEventListener('pointermove', (ev) => { if (onde && Math.hypot(ev.clientX - onde[0], ev.clientY - onde[1]) > 10) soltar(); });
+for (const e of ['pointerup', 'pointercancel', 'scroll']) addEventListener(e, soltar, { passive: true });
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-segurar]')) ev.preventDefault(); });
+// O toque que sobra depois de segurar não pode apertar nada.
+document.addEventListener('click', (ev) => { if (segurou) { segurou = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
+document.addEventListener('change', () => resumirEscolhas());
+new MutationObserver(() => resumirEscolhas($('#folha'))).observe($('#folha'), { childList: true, subtree: true });
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
@@ -929,11 +949,15 @@ Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
-Object.assign(TELAS, rebanho.TELAS, equipe.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS);
+Object.assign(ACOES, pessoas.ACOES);
 // Perfil e ajustes são uma página só, aberta pela foto no canto.
 const ajustes = TELAS.ajustes;
 delete TELAS.ajustes;
-TELAS.perfil = () => { const p = perfil.TELAS.perfil(); return { ...p, corpo: p.corpo + ajustes().corpo }; };
+TELAS.perfil = () => {
+  const p = perfil.TELAS.perfil(), gente = banco.temNuvem && banco.situacao.sessao ? pessoas.listaPessoas() : '';
+  return { ...p, corpo: p.corpo.replace('<!--pessoas-->', gente) + ajustes().corpo };
+};
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
 Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS, equipe.FORMULARIOS);

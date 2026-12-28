@@ -117,7 +117,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
   await t.test('produção, parto, conta com vencimento, venda de outro dia e comprovante', async () => {
     await abrir(L.p, 'estoque'); await L.p.click('text=Novo produto'); await L.p.fill('[name=nome]', 'Leite da roça');
-    await L.p.getByRole('radio', { name: 'Leite', exact: true }).check(); await L.p.getByRole('radio', { name: 'litro' }).check();
+    await L.p.click('summary:has-text("Categoria")'); await L.p.getByRole('radio', { name: 'Leite', exact: true }).check(); await L.p.getByRole('radio', { name: 'litro' }).check();
     await L.p.fill('[name=preco]', '6'); await L.p.click('text=Salvar'); await L.p.waitForSelector('text=Leite da roça');
     await inicio(L.p); await L.p.click('#nav [data-tela=areaSitio]');
     await L.p.click('main button:has-text("Tirei leite")'); await L.p.fill('dialog [name=qtd]', '25'); await L.p.click('dialog >> button.botao:text-is("Salvar")');
@@ -159,7 +159,9 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await inicio(A.p); await puxar(A.p);
   await A.p.click('text=Cadastro de funcionários'); await A.p.click('text=Cadastrar funcionário');
   await A.p.fill('[name=nome]', 'João'); await A.p.fill('[name=email]', 'joao@exemplo.com');
-  await A.p.click('.fichas label:has-text("Obras")'); await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
+  await A.p.click('summary:has-text("Funções")'); await A.p.click('.fichas label:has-text("Obras")');
+  await A.p.fill('.nova-funcao input', 'Horta'); await A.p.click('text=+ Adicionar'); await A.p.waitForSelector('summary:has-text("Obras, Horta")');
+  await A.p.click('summary:has-text("Pode abrir")'); await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
   const link = (await A.p.textContent('dialog .copiar')).trim();
   assert.match(link, /\/equipe\/\?convite=/);
   await A.p.click('dialog >> text=Voltar'); await A.p.waitForSelector('text=Falta criar a senha');
@@ -178,13 +180,13 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await J.click('#nav [data-tela=areaSitio]'); await J.waitForSelector('h2:text("Animais")');
   assert.equal(await J.locator('main >> text=Gastei').count(), 0);
   await J.click('#nav [data-tela=inicio]');
-  await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Obras · Animais');
+  await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Obras, Horta, Animais');
 
   await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
   await A.p.click('form >> text=Salvar'); await A.p.waitForSelector('text=Escolha para quem');
-  await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> text=Salvar');
+  await A.p.click('summary:has-text("Para qual função")'); await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> text=Salvar');
   await A.p.waitForSelector('text=para Obras');
-  await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
+  await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('summary:has-text("Ou para quem")'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
   await A.p.waitForSelector('text=para Lívia'); await sinal(A.p, 'Salvo');
 
   await puxar(J); await J.waitForSelector('text=Limpar o chiqueiro');
@@ -195,6 +197,26 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await puxar(A.p); await A.p.waitForSelector('text=para João · por João'); await A.p.click('text=Feitas (1)'); await A.p.waitForSelector('text=feita por João');
   assert.deepEqual(erros, []);
   await ctx.close();
+});
+test('pessoas: apelido só meu, segurar para arquivar e excluir', async () => {
+  const abrirPerfil = async () => { await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('[aria-label="Meu perfil"]'); };
+  await puxar(A.p); await abrirPerfil();
+  await A.p.click('button[data-segurar]:has-text("João")'); await A.p.click('text=Nome que aparece para mim');
+  await A.p.fill('dialog [name=apelido]', 'Zé da cerca'); await A.p.click('dialog >> text=Salvar'); await A.p.waitForSelector('text=Zé da cerca');
+  assert.equal((await db.query('select nome from membros where email=$1', ['joao@exemplo.com'])).rows[0].nome, 'João');
+
+  const segurar = async () => {
+    await abrirPerfil();
+    const alvo = A.p.locator('button[data-segurar]:has-text("Zé da cerca")'); await alvo.scrollIntoViewIfNeeded();
+    const c = await alvo.boundingBox(); await A.p.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await A.p.mouse.down(); await A.p.waitForTimeout(700); await A.p.mouse.up();
+    await A.p.waitForSelector('dialog >> text=Modificar');
+  };
+  await segurar(); await A.p.click('dialog >> text="Arquivar"'); await A.p.click('dialog >> button.botao:text-is("Arquivar")');
+  await A.p.waitForSelector('summary:has-text("Arquivados (1)")');
+  await A.p.click('summary:has-text("Arquivados")');
+  await A.p.click('button[data-segurar]:has-text("Zé da cerca")'); await A.p.click('text="Excluir"'); await A.p.click('dialog >> button.botao:text-is("Excluir")');
+  await A.p.waitForSelector('text=Excluído');
+  assert.equal((await db.query('select count(*)::int n from membros where email=$1', ['joao@exemplo.com'])).rows[0].n, 0);
 });
 test('perfil: troca a senha e zera tudo nos dois celulares', async () => {
   await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('[aria-label="Meu perfil"]');

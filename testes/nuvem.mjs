@@ -61,9 +61,16 @@ export async function servidor(db, porta) {
         else return fim(200, await como(db, uid, 'select * from convites order by nome'));
         return fim(204);
       }
+      if (u.pathname === '/rest/v1/apelidos') {
+        if (q.method === 'POST') await como(db, uid, 'insert into apelidos(dono,alvo,nome) values($1,$2,$3) on conflict(dono,alvo) do update set nome=excluded.nome', [j.dono, j.alvo, j.nome]);
+        else if (q.method === 'DELETE') await como(db, uid, 'delete from apelidos where alvo=$1', [u.searchParams.get('alvo').slice(3)]);
+        else return fim(200, await como(db, uid, 'select alvo,nome from apelidos'));
+        return fim(204);
+      }
       if (u.pathname === '/rest/v1/zeragem') return fim(200, await como(db, uid, 'select quando from zeragem'));
       if (u.pathname.startsWith('/rest/v1/rpc/')) {
-        if (u.pathname.endsWith('salvar_foto')) await como(db, uid, 'select salvar_foto($1)', [j.foto]);
+        if (u.pathname.endsWith('excluir_conta')) await como(db, uid, 'select excluir_conta($1)', [j.alvo]);
+        else if (u.pathname.endsWith('salvar_foto')) await como(db, uid, 'select salvar_foto($1)', [j.foto]);
         else if (u.pathname.endsWith('zerar_tudo')) await como(db, uid, 'select zerar_tudo()');
         else await como(db, uid, 'select mudar_acesso($1,$2,$3)', [j.alvo, j.novo_email, j.nova_senha]);
         return fim(204);

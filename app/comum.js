@@ -20,6 +20,18 @@ export { icone };
 export const fichas = (nome, opcoes, valor) => `<div class="fichas">${(Array.isArray(opcoes) ? opcoes : Object.entries(opcoes)).map(([k, t]) =>
   `<label><input type="radio" name="${nome}" value="${esc(k)}" ${k === valor ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 export const grupo = (titulo, html) => `<fieldset><legend>${titulo}</legend>${html}</fieldset>`;
+// Lista fechada com setinha: mostra o escolhido e abre ao tocar.
+export const escolha = (titulo, html) => `<details class="escolha"><summary><span>${titulo}</span><b></b></summary>${html}</details>`;
+export function resumirEscolhas(raiz = document) {
+  for (const d of raiz.querySelectorAll('details.escolha')) {
+    const marcadas = [...d.querySelectorAll('input:checked:not([data-a])')].map((c) => c.nextElementSibling?.textContent).filter(Boolean);
+    const texto = marcadas.join(', ') || 'Escolher';
+    const b = d.querySelector('summary b');
+    if (b.textContent !== texto) b.textContent = texto;
+  }
+}
+// Nome como EU chamo a pessoa (autor vem gravado com o nome de cadastro).
+export const quem = (nome) => banco.equipe.find((m) => m.nome_real === nome)?.nome || nome;
 export const campo = (rotulo, nome, extra = '', dica = '') => `<label class="campo">${rotulo}${dica ? `<small>${dica}</small>` : ''}<input name="${nome}" autocomplete="off" ${extra}></label>`;
 export const num = 'inputmode="decimal" placeholder="0,00"';
 export const emTexto = (n, div, casas) => n == null ? '' : (n / div).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: 3, useGrouping: false });
