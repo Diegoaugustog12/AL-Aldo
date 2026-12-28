@@ -236,10 +236,19 @@ export const ACOES = {
     if (!lista.length) return folha(`<h2>${PRODUCOES[tipo].titulo}</h2><p>${PRODUCOES[tipo].falta}</p><button type="button" class="botao" data-a="novoDaProducao">Cadastrar produto</button>`);
     const leites = tipo === 'queijo' || um ? daCategoria('leite') : [];
     const p0 = lista[0], rotulo = tipo === 'ovo' ? 'Quantos ovos' : tipo === 'leite' ? 'Quantos litros' : `Quanto fez (${lista.length > 1 ? 'un ou kg' : p0.un})`;
+    // O sítio não guarda estoque: o que se colhe vai para a loja, menos o que ficou em casa ou saiu para fora.
+    const colheita = !um && ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
+    const destino = !colheita ? '' : `<h3>Para onde vai?</h3><p class="apoio">O que não for marcado abaixo vai para a loja.</p>
+      ${campo('Ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}
+      ${campo('Foi para cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
+      ${compradores.length ? grupo('Qual?', fichas('comprador', [...compradores.map((x) => [x, x]), ['novo', '+ Adicionar']], compradores[0])) : '<input type="hidden" name="comprador" value="novo">'}
+      <div data-so="compradorNovo" ${compradores.length ? 'hidden' : ''}>${campo('Nome da cooperativa (se vendeu)', 'compradorNovo', 'maxlength="30"')}</div>
+      ${banco.pode('vender') || banco.pode('dinheiro') ? campo('Quanto vão pagar (R$, se quiser)', 'valor', num, 'Fica em "Receber fiado" até pagarem.') : ''}`;
     folha(`<h2>${titulo}</h2>
       ${avisoCarencia(tipo === 'queijo' || tipo === 'outro' ? 'leite' : tipo)}
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
+      ${destino}
       ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
       ${leites.length ? campo('Litros de leite que usou', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
       ${campo('Dia e hora', 'quando', `type="datetime-local" required value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}${tipo === 'horta' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="horta">+ Outra planta</button>' : ''}`, async (f) => {
@@ -256,7 +265,32 @@ export const ACOES = {
       if (q > 1000000 && !f.dataset.conferido) { f.dataset.conferido = 1; return torrada(`${quantia(q, p.un)}? Confira. Se estiver certo, toque em Salvar de novo.`); }
       const quando = f.elements.quando;
       if (quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
-      fechar(); await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`);
+      if (!colheita) { fechar(); return void await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`); }
+      const parte = (nome) => {
+        if (!f.elements[nome]?.value.trim()) return 0;
+        const n = precisaNumero(f, nome, tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso');
+        return n == null ? null : tipo === 'ovo' && p.un === 'dz' ? n / 12 : n;
+      };
+      const casa = parte('casa'), saiu = parte('fora'); if (casa == null || saiu == null) return;
+      if (casa + saiu > q + 0.001) return torrada('Casa e cooperativa somam mais do que foi colhido.');
+      const quandoFoiIsso = d.dia ? { dia: d.dia, hora: d.hora } : {};
+      const varios = [{ tipo: 'producao', dados: d }];
+      if (casa) varios.push({ tipo: 'ajuste', dados: { pid: p.pid, delta: -casa, motivo: 'casa', ...quandoFoiIsso } });
+      if (saiu) {
+        let comprador = f.elements.comprador.value;
+        if (comprador === 'novo') comprador = f.elements.compradorNovo.value.trim();
+        let valor = 0;
+        if (f.elements.valor?.value.trim()) { valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return; }
+        if (valor && !comprador) return torrada('Escreva o nome de quem vai pagar.');
+        if (comprador) await criarNaLista('comprador', comprador);
+        if (valor) {
+          let cid = [...app.E.clientes.values()].find((c) => simples(c.nome) === simples(comprador))?.cid;
+          if (!cid) { cid = banco.novoId(); varios.push({ tipo: 'cliente', dados: { cid, nome: comprador } }); }
+          varios.push({ tipo: 'venda', dados: { itens: [{ pid: p.pid, qtd: saiu, preco: Math.round((valor * 1000) / saiu) }], total: valor, forma: 'fiado', cid, ...quandoFoiIsso } });
+        } else varios.push({ tipo: 'ajuste', dados: { pid: p.pid, delta: -saiu, motivo: 'entregue', comprador, ...quandoFoiIsso } });
+      }
+      const naLoja = Math.round((q - casa - saiu) * 1000) / 1000;
+      fechar(); await lancarVarios(varios, `Anotado: ${quantia(naLoja, p.un)} de ${p.nome} na loja`);
     });
   },
   async semOvo() {

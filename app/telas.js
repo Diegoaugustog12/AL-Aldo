@@ -240,7 +240,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
   estoque() {
     const lista = produtosAtivos(), parados = todosProdutos().filter((p) => p.ativo === false && !p.apagado);
     const bloco = (titulo, itens) => itens.length ? `<section data-grupo><h2 class="titulo-grupo">${esc(titulo)}</h2><div class="lista">${itens.map((p) => `<button data-a="ir" data-tela="verProduto" data-id="${p.pid}" data-segurar="produto:${p.pid}" ${achavel('estoque', p.nome, `${categoria(p)}${estoqueBaixo(p) ? ' acabando' : ''}`)}>
-      <span>${esc(p.nome)}<small>${p.preco ? `${reais(p.preco)} / ${p.un}` : 'Só de casa'}</small></span>
+      <span>${esc(p.nome)}<small>Na loja · ${origemDe(p)}${p.preco ? ` · ${reais(p.preco)} / ${p.un}` : ''}</small></span>
       <span class="valor ${estoqueBaixo(p) ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span></button>`).join('')}</div></section>` : '';
     return { titulo: 'Estoque', corpo: `
       <div class="duas"><button class="botao" data-a="chegou">Chegou mercadoria</button><button class="botao claro" data-a="ir" data-tela="produto">Novo produto</button></div>
@@ -391,11 +391,13 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
 };
 
 // Do sítio até a venda, no mês.
+// De onde veio o que está na loja.
+const origemDe = (p) => p.origem !== 'sitio' ? 'comprado' : ['queijo', 'derivado'].includes(categoria(p)) || p.faz ? 'feito aqui' : 'veio do sítio';
 function caminho(p) {
   const [de, ate] = intervalo('mes'), no = (q) => { const t = Date.parse(q); return t >= de && t < ate; };
   const soma = (lista) => lista.reduce((s, x) => s + x, 0);
   const passos = [
-    ['Veio do sítio', soma(app.E.producoes.filter((x) => x.pid === p.pid && no(x.quando)).map((x) => x.qtd))],
+    [origemDe(p) === 'feito aqui' ? 'Feito na loja' : 'Veio do sítio', soma(app.E.producoes.filter((x) => x.pid === p.pid && no(x.quando)).map((x) => x.qtd))],
     ['Virou queijo ou derivado', soma(app.E.producoes.filter((x) => x.usoPid === p.pid && no(x.quando)).map((x) => x.usoQtd || 0))],
     ['Usado em casa', soma(app.E.historico.filter((l) => l.tipo === 'ajuste' && l.dados.pid === p.pid && l.dados.motivo === 'casa' && !app.E.anulados.has(l.id) && no(quandoFoi(l))).map((l) => -l.dados.delta))],
     ['Estragou', soma(app.E.perdas.filter((x) => x.pid === p.pid && no(x.quando)).map((x) => x.qtd))],
@@ -427,7 +429,7 @@ function descrever(l) {
     case 'entrada': return [`Chegou ${quantia(d.qtd, p?.un || '')} ${p?.nome || ''}`, d.origem === 'compra' ? `− ${reais(d.valor)}` : ''];
     case 'despesa': return [`Despesa: ${d.descricao}`, `− ${reais(d.valor)}`];
     case 'retirada': return [`Retirada: ${d.motivo || 'sem categoria'}${d.obs ? ` (${d.obs})` : ''}`, `− ${reais(d.valor)}`];
-    case 'ajuste': return [`${{ perda: 'Estragou', casa: 'Usado em casa' }[d.motivo] || 'Contagem'}: ${p?.nome || ''}`, quantia(d.delta, p?.un || '')];
+    case 'ajuste': return [`${{ perda: 'Estragou', casa: 'Usado em casa', entregue: `Entregue${d.comprador ? ` para ${d.comprador}` : ''}` }[d.motivo] || 'Contagem'}: ${p?.nome || ''}`, quantia(d.delta, p?.un || '')];
     case 'produto': return [`Produto: ${d.nome || p?.nome}${d.ativo === false ? ' (parou de vender)' : ''}`, d.preco != null ? reais(d.preco) : ''];
     case 'cliente': return [`Cliente: ${d.nome || nomeCliente(d.cid)}`, d.deveAntes ? reais(d.deveAntes) : ''];
     case 'animal': return [`Animal: ${d.nome || app.E.animais.get(d.aid)?.nome || ''}`, ''];
@@ -1057,6 +1059,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'motivo' && $('[data-so=motivo]')) $('[data-so=motivo]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'veio' && c.form) { $('[data-so=parceiro]').hidden = c.value !== 'parceiro'; const s = $('[data-so=doSitio]'); if (s) s.hidden = c.value === 'parceiro'; }
+  if (c.name === 'comprador' && $('[data-so=compradorNovo]')) $('[data-so=compradorNovo]').hidden = c.value !== 'novo';
   if (c.name === 'parceiro' && $('[data-so=parceiroNovo]')) $('[data-so=parceiroNovo]').hidden = c.value !== 'novo';
   if (c.name === 'rep' && c.form) mostrarRepetir(c);
   if (c.name === 'repetir' && $('[data-so=outra]')) $('[data-so=outra]').hidden = c.value !== 'outra';

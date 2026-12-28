@@ -42,7 +42,7 @@ export const busca = (chave, texto) => `<label class="procura">${icone('lupa')}<
 export const filtros = (chave, opcoes) => `<div class="filtros">${Object.entries(opcoes).map(([k, t]) => `<button type="button" data-a="filtrar" data-chave="${chave}" data-id="${k}" class="${(app.filtro[chave] || '') === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
 export const achavel = (chave, nome, cat = '') => `data-acha="${chave}" data-nome="${esc(simples(nome))}" data-cat="${esc(cat)}"`;
 // Um toque nos três pontinhos abre modificar, arquivar ou excluir (segurar também continua valendo).
-const EDITAVEIS = ['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'parceiro', 'grupo', 'fid'];
+const EDITAVEIS = ['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'parceiro', 'comprador', 'grupo', 'fid'];
 const TRES = '<i class="pontos" data-mais role="button" aria-label="Modificar ou excluir"></i>';
 function porPontinhos(onde) {
   const chips = $$('.fichas input', onde).filter((i) => EDITAVEIS.includes(i.name) && !['', 'novo', 'nova', 'outro'].includes(i.value)).map((i) => i.parentElement);

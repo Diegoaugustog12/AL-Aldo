@@ -237,6 +237,17 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.screenshot({ path: '/tmp/est.png', animations: 'disabled' });
   });
 
+  await t.test('colheita diz para onde vai: casa, cooperativa e o resto na loja', async () => {
+    await noSitio(A.p, 'producao'); await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-a=produzir][data-id=leite]');
+    await A.p.fill('dialog [name=qtd]', '60'); await A.p.fill('dialog [name=casa]', '10'); await A.p.fill('dialog [name=fora]', '30');
+    await A.p.fill('dialog [name=compradorNovo]', 'Cooperativa do Vale'); await A.p.fill('dialog [name=valor]', '75');
+    await A.p.screenshot({ path: '/tmp/destino.png', animations: 'disabled' });
+    await A.p.click('dialog >> button:has-text("Salvar")');
+    await A.p.waitForSelector('text=20 L de Leite da roça na loja');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main .saldo[data-tela=fiado]');
+    await A.p.waitForSelector('main >> text=Cooperativa do Vale');
+  });
+
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {
