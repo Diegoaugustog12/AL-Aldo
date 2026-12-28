@@ -574,3 +574,5 @@ dialog.menu-cat::backdrop { background: rgba(0,0,0,.4); }
 .tres::before { content: '⋮'; font-size: 1.4rem; font-weight: 700; }
 .fichas .tres { display: none; margin-left: 0; min-width: 32px; min-height: 0; vertical-align: middle; }
 .fichas label:has(input:checked) .tres { display: inline-grid; }
+.lista button > .tres { margin-left: 2px; }
+.lista button > .valor { margin-left: auto; }
