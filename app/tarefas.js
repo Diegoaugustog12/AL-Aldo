@@ -3,6 +3,7 @@ import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
 import { entender } from './fala.js';
+import { formatar } from './voz.js';
 import { abas, calendario, perguntarCalendario, cartaLembrete, lembretesAbertos } from './sitio.js';
 import { cartaAvisos } from './avisos.js';
 import { arquivados } from './segurar.js';
@@ -116,7 +117,7 @@ export const ACOES = {
     rec.lang = 'pt-BR';
     rec.onresult = (e) => {
       if (!f.isConnected) return;
-      const dito = e.results[0][0].transcript, t = entender(dito);
+      const dito = formatar(e.results[0][0].transcript), t = entender(dito);
       f.elements.texto.value = t.texto;
       f.elements.data.value = t.data === diaLocal() && !/\bhoje\b/i.test(dito) ? '' : t.data;
       f.querySelector(`[name=prioridade][value=${t.prioridade}]`).checked = true;

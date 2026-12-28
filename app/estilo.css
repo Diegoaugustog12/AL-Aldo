@@ -608,5 +608,6 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .com-voz > input:not(#x), .com-voz > textarea:not(#x) { padding-right: 46px; }
 .voz { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--apoio); }
 .com-voz > textarea ~ .voz { top: auto; bottom: 4px; translate: none; }
+.com-voz > input[type=time] ~ .voz { right: 40px; }
 .voz .ic { width: 20px; height: 20px; }
 .voz[aria-pressed=true] { color: var(--urgente); }
