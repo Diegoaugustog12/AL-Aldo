@@ -194,7 +194,7 @@ export const ACOES = {
     const queijos = daCategoria('queijo'), leites = daCategoria('leite'), parceiros = listaLivre('parceiro');
     folha(`<h2>Fiz queijo</h2>${avisoCarencia('leite')}
       ${grupo('O leite veio de onde?', fichas('veio', { sitio: 'Do sítio', parceiro: 'De parceiro' }, 'sitio'))}
-      <div data-so="parceiro" hidden>${grupo('Qual sítio ou fazenda?', fichas('parceiro', [...parceiros.map((x) => [x, x]), ['novo', '+ Adicionar']], parceiros[0] || 'novo'))}
+      <div data-so="parceiro" hidden>${parceiros.length ? grupo('Qual sítio ou fazenda?', fichas('parceiro', [...parceiros.map((x) => [x, x]), ['novo', '+ Adicionar']], parceiros[0])) : '<input type="hidden" name="parceiro" value="novo">'}
         <div data-so="parceiroNovo" ${parceiros.length ? 'hidden' : ''}>${campo('Nome do parceiro', 'parceiroNovo', 'maxlength="30"')}</div></div>
       ${leites.length > 1 ? `<div data-so="doSitio">${grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid))}</div>` : ''}
       ${campo('Litros de leite que usou (total)', 'uso', 'inputmode="decimal" placeholder="0"')}
@@ -326,7 +326,7 @@ export const ACOES = {
       <div class="duas">${campo('Dia', 'data', `type="date" required value="${diaLocal()}" min="${diaLocal()}"`)}${campo('Hora (se quiser)', 'hora', 'type="time"')}</div>
       ${grupo('Repetir', fichas('cada', { '': 'Não', 6: '6 em 6 h', 8: '8 em 8 h', 12: '12 em 12 h', 24: 'Todo dia' }, ''))}
       ${campo('Se repetir: por quantos dias', 'dias', 'inputmode="numeric" value="3"')}
-      <label class="campo"><span><input type="checkbox" name="agenda"> Pôr na agenda do celular</span></label>
+      <label class="opcao"><input type="checkbox" name="agenda"> Pôr na agenda do celular</label>
       <button class="botao">Salvar</button>`, async (f) => {
       let tipo = f.elements.avtipo.value;
       if (tipo === 'novo') { tipo = f.elements.avtipoNovo.value.trim(); if (!tipo) return torrada('Escreva a categoria.'); await criarNaLista('avtipo', tipo); }

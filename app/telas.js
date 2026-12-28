@@ -176,7 +176,7 @@ const TELAS = {
     const producao = !banco.pode('producao') ? '' : rapidos('Anotar produção', [
       ...(cadastro.temCategoria('queijo') ? [['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"']] : []),
       ...feitos, ['mais', 'Mais', 'data-a="novaProducao"']])
-      + `<button class="botao claro" data-a="ir" data-tela="producao">O que foi produzido</button>`;
+      + `<button class="link" data-a="ir" data-tela="producao">O que foi produzido</button>`;
     return { titulo: 'Loja', corpo: saldos()
       + producao
       + blocos('Clientes', [['clientes', 'Clientes', 'data-a="ir" data-tela="meusClientes"', `${app.E.clientes.size || ''}`]])
