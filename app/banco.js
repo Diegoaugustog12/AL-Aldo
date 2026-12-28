@@ -112,6 +112,15 @@ async function chamar(caminho, opcoes = {}, comSessao = true) {
   } finally { clearTimeout(relogio); }
 }
 
+export async function chavePush() {
+  const r = await chamar('/rest/v1/push_chaves?select=publica');
+  return r.ok ? (await r.json())[0]?.publica : null;
+}
+export async function guardarPush(dados) {
+  const r = await chamar('/rest/v1/rpc/guardar_push', { method: 'POST', body: JSON.stringify({ dados }) });
+  if (!r.ok) throw new Error('push');
+}
+
 async function guardarSessao(j, extra = {}) {
   const antes = situacao.sessao?.uid === j.user.id ? situacao.sessao : {};
   situacao.sessao = { ...antes, ...extra, acesso: j.access_token, renova: j.refresh_token, vence: Date.now() + j.expires_in * 1000, uid: j.user.id, email: j.user.email || antes.email };

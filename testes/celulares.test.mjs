@@ -209,7 +209,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
 
   await t.test('tarefa que se repete com dois horários', async () => {
-    await inicio(A.p); await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa');
+    await inicio(A.p); await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Novo lembrete');
     await A.p.fill('[name=texto]', 'Aplicar remédio');
     await A.p.click('summary:has-text("Para qual")'); await A.p.click('main label:has-text("Todos")');
     await A.p.fill('[name=hora]', '15:00'); await A.p.click('text=+ Outro horário'); await A.p.locator('[name=hora]').nth(1).fill('18:00');
@@ -303,17 +303,17 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await J.click('#nav [data-tela=inicio]');
   await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Obras, Horta, Animais');
 
-  await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
+  await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Novo lembrete'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
   await A.p.click('form >> text=Salvar'); await A.p.waitForSelector('text=Escolha para quem');
   await A.p.click('summary:has-text("Para qual função")'); await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> text=Salvar');
   await A.p.waitForSelector('text=para Obras');
-  await A.p.click('text=Adicionar tarefa'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('summary:has-text("Ou para quem")'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
+  await A.p.click('main >> text=Novo lembrete'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('summary:has-text("Ou para quem")'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
   await A.p.waitForSelector('text=para Lívia'); await sinal(A.p, 'Salvo');
 
   await puxar(J); await J.waitForSelector('text=Limpar o chiqueiro');
   assert.equal(await J.locator('text=Só da Lívia').count(), 0);
   await J.click('[aria-label="Feito: Limpar o chiqueiro"]'); await sinal(J, 'Salvo');
-  await J.click('text=Todas as tarefas'); await J.click('text=Adicionar tarefa'); await J.fill('[name=texto]', 'Arrumar o refletor'); await J.click('form >> text=Salvar');
+  await J.click('text=Todas as tarefas'); await J.click('main >> text=Novo lembrete'); await J.fill('[name=texto]', 'Arrumar o refletor'); await J.click('form >> text=Salvar');
   await J.waitForSelector('text=Arrumar o refletor'); await sinal(J, 'Salvo');
   await puxar(A.p); await A.p.waitForSelector('text=para João · por João'); await A.p.click('text=Feitas (1)'); await A.p.waitForSelector('text=feita por João');
   assert.deepEqual(erros, []);

@@ -164,7 +164,7 @@ export async function calendario(l) {
   // Um evento por horário: "a cada 3 dias, às 15h e às 18h" são duas repetições.
   const eventos = (l.horas?.length ? l.horas : [l.hora || '07:00']).flatMap((h, n) => ['BEGIN:VEVENT', `UID:${l.rid}-${n}@sitio`, `DTSTAMP:${d}T000000Z`,
     `DTSTART:${d}T${h.replace(':', '')}00`, 'DURATION:PT30M', ...(regra ? [`RRULE:${regra}`] : []), `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []),
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']);
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, `TRIGGER:${l.antes ? '-' : ''}PT${l.antes || 0}M`, 'END:VALARM', 'END:VEVENT']);
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', ...eventos, 'END:VCALENDAR'].join('\r\n');
   const arquivo = new File([ics], 'lembrete.ics', { type: 'text/calendar' });
   if (navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }

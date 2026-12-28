@@ -54,7 +54,7 @@ export function calcular(lancamentos) {
     if (tipo === 'cliente' && !clientes.has(d.cid)) clientes.set(d.cid, { cid: d.cid, nome: d.nome, deve: 0, historico: [] });
     if (tipo === 'animal' && d.lote !== undefined && !animais.has(d.aid)) animais.set(d.aid, { qtd: 1, ativo: true, ...d });
     if (tipo === 'item' && !itens.has(d.iid)) itens.set(d.iid, { ...d });
-    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, data: d.data, de: d.de || '', por: d.por || autor || '', todos: !!d.todos, grupos: d.grupos || [], pessoas: d.pessoas || (d.para ? [d.para] : []), prioridade: d.prioridade, hora: d.hora || '', rep: d.rep || null, horas: d.horas || [], itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
+    if (tipo === 'tarefa' && d.texto && !tarefas.has(d.tid)) tarefas.set(d.tid, { tid: d.tid, texto: d.texto, antes: d.antes || 0, data: d.data, de: d.de || '', por: d.por || autor || '', todos: !!d.todos, grupos: d.grupos || [], pessoas: d.pessoas || (d.para ? [d.para] : []), prioridade: d.prioridade, hora: d.hora || '', rep: d.rep || null, horas: d.horas || [], itens: d.itens.map((i) => typeof i === 'string' ? { nome: i, ok: false } : { nome: i.nome, ok: !!i.ok }) });
     if (tipo === 'encomenda' && d.total != null && !encomendas.has(d.eid)) encomendas.set(d.eid, { ...d, id, situacao: 'aberta' });
   }
 
@@ -208,7 +208,7 @@ export function calcular(lancamentos) {
         if (d.nome) t.texto = d.nome;
         if (d.fez) { t.ultima = { por: l.autor, em: l.criado_em }; for (const i of t.itens) i.ok = false; } // Repetida: a lista começa de novo.
         if (d.feito !== undefined) { t.feitoPor = l.autor; t.feitoEm = l.criado_em; }
-        for (const k of ['data', 'hora', 'rep', 'horas', 'prioridade', 'feito', 'apagada', 'arquivado']) if (d[k] !== undefined) t[k] = d[k];
+        for (const k of ['data', 'hora', 'antes', 'rep', 'horas', 'prioridade', 'feito', 'apagada', 'arquivado']) if (d[k] !== undefined) t[k] = d[k];
         break;
       }
       case 'loja':

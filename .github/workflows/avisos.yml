@@ -1,0 +1,36 @@
+# Manda os avisos com o app fechado. Usa o mesmo segredo SUPABASE_SENHA.
+name: Avisos
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Atualizar banco']
+    types: [completed]
+permissions:
+  contents: read
+concurrency: avisos
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mandar avisos
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_SENHA }}
+          PGUSER: postgres.nlselukfwqhltduodmlk
+          PGDATABASE: postgres
+          PGPORT: '5432'
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          if [ -z "$PGPASSWORD" ]; then echo "::error::Falta o segredo SUPABASE_SENHA"; exit 1; fi
+          for r in us-east-1 us-east-2 sa-east-1 us-west-1 us-west-2 ca-central-1 eu-west-1 eu-west-2 eu-west-3 eu-central-1 eu-central-2 eu-north-1 ap-south-1 ap-southeast-1 ap-southeast-2 ap-northeast-1 ap-northeast-2; do
+            for n in 0 1 2 3; do
+              h=aws-$n-$r.pooler.supabase.com
+              if PGSSLMODE=require psql -h $h -c 'select 1' >/dev/null 2>&1; then PGHOST=$h; break 2; fi
+            done
+          done
+          if [ -z "$PGHOST" ]; then echo "::error::Não achei o servidor do banco"; exit 1; fi
+          export PGHOST
+          npm install --no-save --no-package-lock --ignore-scripts pg@8 web-push@3 >/dev/null
+          node ferramentas/avisar.mjs

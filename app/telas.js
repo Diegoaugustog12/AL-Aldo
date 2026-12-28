@@ -15,6 +15,7 @@ import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
 import * as insumo from './insumos.js';
+import * as avisosPush from './avisos.js';
 import { ATIVIDADES } from './custoConta.js';
 import * as equipe from './equipe.js';
 import * as analise from './analise.js';
@@ -52,7 +53,7 @@ const ATALHOS = {
   queijo: ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"'], vacina: ['seringa', 'Dei remédio', toqueIr('vacina')],
   fiado: ['caderno', 'Recebi fiado', toqueIr('fiado')], gastei: ['mais', 'Gastei', toqueIr('despesa')], extrato: ['lucro', 'Extrato', toqueIr('extrato')],
   fecho: ['historico', 'Fechamento', toqueIr('fechamento')], contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
-  tarefas: ['tarefa', 'Tarefas', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['encomenda', 'Encomendas', toqueIr('encomendas')], historico: ['historico', 'Histórico', toqueIr('historico')],
+  tarefas: ['tarefa', 'Lembretes', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['encomenda', 'Encomendas', toqueIr('encomendas')], historico: ['historico', 'Histórico', toqueIr('historico')],
 };
 const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'tarefas', 'vacina', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato', 'encomendas', 'tarefas'] };
 const fixados = {};
@@ -155,7 +156,7 @@ const TELAS = {
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
       ${avisos.urgente}
-      <button class="botao claro" data-a="ir" data-tela="tarefas">Tarefas (${tarefas.abertas().length})</button>
+      <button class="botao claro" data-a="ir" data-tela="tarefas">Lembretes (${tarefas.abertas().length})</button>
       ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
@@ -201,7 +202,7 @@ const TELAS = {
     const avisos = sitio.lembretesAbertos().length;
     const mes = resumo(app.E, ...intervalo('mes')), [de] = intervalo('mes');
     const feito = (cat) => app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === cat).reduce((t, x) => t + x.qtd, 0);
-return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) + rapidos('Anotar colheita',
+return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Lembretes' }) + rapidos('Anotar colheita',
       // O sítio tira e colhe; quem prepara para vender é a loja.
       [['leite', 'Tirei leite'], ['ovo', 'Colhi ovos'], ['horta', 'Colhi na horta']].filter(([c]) => cadastro.temCategoria(c)).map(([c, nome]) => [c, nome, `data-a="produzir" data-id="${c}"`]))
       + sitio.anotadoHoje()
@@ -209,7 +210,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
         ['leite', 'Vacas de leite', 'data-a="ir" data-tela="ordenha"'],
         ['sitio', 'Animais', 'data-a="ir" data-tela="animais"', `${bichos}`],
         ['seringa', 'Remédio', 'data-a="ir" data-tela="vacina"'],
-        ['sino', 'Avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro do sítio', 'data-a="ir" data-tela="cadastroSitio"']])
+        ['sino', 'Vacinas e avisos', 'data-a="ir" data-tela="lembretes"', avisos ? `${avisos}` : ''], ['mais', 'Cadastro do sítio', 'data-a="ir" data-tela="cadastroSitio"']])
       + `<h2 class="titulo-grupo">Este mês no sítio</h2><button class="mes" data-a="ir" data-tela="producao">
         ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Horta', `${app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === 'horta').length} colheitas`], ...(banco.pode('dinheiro') ? [['Gastos', reais(mes.despesasSitio)]] : [])].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>${banco.pode('dinheiro') ? '<button class="link" data-a="ir" data-tela="extrato">Ver os gastos</button>' : ''}`
       + blocos('Controle', [
@@ -496,7 +497,7 @@ function desenharNav() {
   const b = (area, tela, ic, nome, extra = '') => `<button data-a="aba" data-tela="${tela}" class="${extra} ${area === atual ? 'ativo' : ''}" ${area === atual ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></button>`;
   const itens = [['inicio', 'inicio', 'casa', 'Início'], ['loja', 'areaLoja', 'loja', 'Loja'], ['vender', 'vender', 'vender', 'Vender', 'principal'],
     ['sitio', 'areaSitio', 'sitio', 'Sítio'], ['historico', 'historico', 'historico', 'Histórico']].filter(([, tela]) => podeTela(tela));
-  if (!podeTela('areaSitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Tarefas']);
+  if (!podeTela('areaSitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Lembretes']);
   $('#nav').style.gridTemplateColumns = `repeat(${itens.length}, 1fr)`;
   $('#nav').innerHTML = itens.map((i) => b(...i)).join('');
 }
@@ -506,6 +507,7 @@ function desenhar(rolarTopo) {
   if (!banco.ativo()) return desenharEspera();
   if (!podeTela(aqui().tela)) pilha = [{ tela: 'inicio' }];
   const { tela, id } = aqui();
+  avisosPush.manterInscrito();
   // Desfizeram o cadastro que estava aberto: volta uma tela.
   const de = { animal: app.E.animais, verProduto: app.E.produtos, entrada: app.E.produtos, cliente: app.E.clientes }[tela];
   if (de && !de.has(id)) return voltar();
@@ -1036,7 +1038,7 @@ TELAS.perfil = () => {
   return { ...p, corpo: p.corpo.replace('<!--pessoas-->', gente) + ajustes().corpo };
 };
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
-Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES, insumo.ACOES);
+Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES, insumo.ACOES, avisosPush.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS, equipe.FORMULARIOS, insumo.FORMULARIOS);
 document.addEventListener('input', (ev) => {
   const c = ev.target;
