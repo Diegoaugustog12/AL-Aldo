@@ -195,7 +195,8 @@ export const ACOES = {
     folha(`<h2>Fiz queijo</h2>${avisoCarencia('leite')}
       ${grupo('O leite veio de onde?', fichas('veio', { sitio: 'Do sítio', parceiro: 'De parceiro' }, 'sitio'))}
       <div data-so="parceiro" hidden>${parceiros.length ? grupo('Qual sítio ou fazenda?', fichas('parceiro', [...parceiros.map((x) => [x, x]), ['novo', '+ Adicionar']], parceiros[0])) : '<input type="hidden" name="parceiro" value="novo">'}
-        <div data-so="parceiroNovo" ${parceiros.length ? 'hidden' : ''}>${campo('Nome do parceiro', 'parceiroNovo', 'maxlength="30"')}</div></div>
+        <div data-so="parceiroNovo" ${parceiros.length ? 'hidden' : ''}>${campo('Nome do parceiro', 'parceiroNovo', 'maxlength="30"')}</div>
+        ${campo('Quanto pagou no litro (R$)', 'precoLitro', num)}</div>
       ${leites.length > 1 ? `<div data-so="doSitio">${grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid))}</div>` : ''}
       ${campo('Litros de leite que usou (total)', 'uso', 'inputmode="decimal" placeholder="0"')}
       <h3>Quantos fez de cada queijo?</h3>
@@ -216,6 +217,7 @@ export const ACOES = {
         if (nome === 'novo') { nome = f.elements.parceiroNovo.value.trim(); if (!nome) return torrada('Escreva o nome do parceiro.'); await criarNaLista('parceiro', nome); }
         for (const d of feitos) d.parceiro = nome;
         if (usou) feitos[0].leiteParceiro = usou;
+        if (f.elements.precoLitro.value.trim()) { const v = precisaNumero(f, 'precoLitro', 'dinheiro'); if (v == null) return; feitos[0].precoLitro = v; }
       } else if (usou && leites.length) {
         const usoQtd = usou;
         const usoPid = f.elements.leite?.value || leites[0].pid, leite = app.E.produtos.get(usoPid);

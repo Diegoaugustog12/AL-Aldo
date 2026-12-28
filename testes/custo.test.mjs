@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { contaProducao } from '../app/custoConta.js';
+
+const agora = Date.parse('2026-12-31T12:00:00Z'), ha = (d) => new Date(agora - d * 86400000).toISOString();
+const produtos = new Map([['l', { pid: 'l', cat: 'leite', origem: 'sitio' }], ['o', { pid: 'o', cat: 'ovo', origem: 'sitio' }], ['q', { pid: 'q', cat: 'queijo', origem: 'sitio' }]]);
+const gasto = (valor, atividade, extra = {}) => ({ despesa: true, area: 'sitio', valor, atividade, texto: '', quando: ha(30), ...extra });
+
+test('custo por litro, por ovo e por queijo', () => {
+  const r = contaProducao({ produtos, config: { custoMaoDeObra: 40000, 'receita:q': { insumos: 200 } },
+    // 30 dias: leite gasta 800, ovos 200; 1500 L e 300 ovos no mês
+    dinheiro: [gasto(80000, 'leite'), gasto(20000, 'ovo'), gasto(120000, 'leite', { meses: 12 }), gasto(999999, 'leite', { area: 'loja' })],
+    producoes: [{ pid: 'l', qtd: 1500000, quando: ha(30) }, { pid: 'o', qtd: 300000, quando: ha(30) }, { pid: 'q', qtd: 2000, usoQtd: 20000, quando: ha(1) }] }, agora);
+  const leite = r.ativas.find((a) => a.k === 'leite');
+  assert.equal(Math.round(leite.invest), 10000);
+  assert.equal(Math.round(leite.total), 80000 + 10000 + Math.round(40000 * 90 / 110));
+  assert.equal(Math.round(leite.porUnidade), Math.round(leite.total / 1500));
+  assert.equal(Math.round(r.queijos[0].porUnidade), Math.round(10 * leite.porUnidade + 200));
+});
+
+test('sem gasto anotado não inventa custo', () => {
+  assert.equal(contaProducao({ produtos, config: {}, dinheiro: [], producoes: [{ pid: 'l', qtd: 1000, quando: ha(1) }] }, agora).custos.size, 0);
+});

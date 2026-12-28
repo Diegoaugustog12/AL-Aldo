@@ -3,6 +3,7 @@
 // recalculados a partir deles, então um celular não apaga o que o outro fez.
 // Dinheiro: centavos inteiros. Quantidade: milésimos inteiros (1 un = 1000).
 
+import { contaProducao } from './custoConta.js';
 export const FORMAS = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', fiado: 'Fiado', depois: 'Pagar depois' };
 export const MAQUINAS = { infinitepay: 'InfinitePay', mercadopago: 'Mercado Pago' };
 export const UNIDADES = { un: 'unidade', kg: 'quilo', L: 'litro', dz: 'dúzia' };
@@ -169,7 +170,7 @@ export function calcular(lancamentos) {
         mov(l, 'saiu', d.valor, d.forma, `Retirada: ${d.motivo || 'sem categoria'}${d.obs ? ` (${d.obs})` : ''}`, { retirada: d.motivo || 'Sem categoria', obs: d.obs });
         break;
       case 'despesa':
-        mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area });
+        mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area, atividade: d.atividade, meses: d.meses });
         for (const c of d.chegou || []) { // Compra do sítio que repõe o que se acompanha em casa.
           const item = itens.get(c.iid), hoje = diaLocal(new Date(l.criado_em));
           if (item?.tem != null) itens.set(c.iid, { ...item, tem: sobra(item, hoje).qtd + c.qtd, contado: hoje });
@@ -230,6 +231,8 @@ export function calcular(lancamentos) {
   }
   for (const a of animais.values()) if (a.saiu) a.prenhe = null;
 
+  // Produto do sítio passa a custar o que se gasta para produzir.
+  for (const [pid, custo] of contaProducao({ dinheiro, producoes, produtos, config }).custos) { const p = produtos.get(pid); if (p) p.custo = custo; }
   // Produto vendido antes de ter custo usa o custo que foi cadastrado depois.
   const custoFinal = (pid) => produtos.get(pid)?.custo ?? null;
   for (const v of vendas) for (const i of v.itens) if (i.custo == null) i.custo = custoFinal(i.pid);

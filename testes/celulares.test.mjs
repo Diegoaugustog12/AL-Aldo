@@ -248,6 +248,15 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.waitForSelector('main >> text=Cooperativa do Vale');
   });
 
+  await t.test('custo de produção aparece com gasto e colheita', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-tela=despesa]');
+    await A.p.fill('[name=descricao]', 'Ração das vacas'); await A.p.fill('[name=valor]', '300'); await A.p.click('main button:has-text("Salvar")');
+    await A.p.waitForSelector('text=Despesa lançada');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-tela=custo]');
+    await A.p.waitForSelector('text=custo por litro');
+    await A.p.screenshot({ path: '/tmp/custo.png', animations: 'disabled', fullPage: true });
+  });
+
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {
