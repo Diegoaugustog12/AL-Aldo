@@ -179,6 +179,24 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.screenshot({ path: '/tmp/re.png', fullPage: true });
   });
 
+  await t.test('queijo em lote e estoque mínimo', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-a=produzir][data-id=queijo]');
+    if (!(await A.p.locator('dialog [name^=q_]').count())) {
+      await A.p.click('dialog >> text=+ Outro queijo').catch(() => A.p.click('dialog >> text=Cadastrar produto'));
+    }
+    for (const nome of ['Queijo grande', 'Queijo pequeno']) {
+      await A.p.click('dialog >> text=+ Outro queijo'); await A.p.fill('dialog [name=nome]', nome); await A.p.click('dialog >> button:has-text("Criar")');
+      await A.p.waitForSelector(`dialog >> text=${nome}`);
+    }
+    await A.p.locator('dialog label:has-text("Queijo grande") input').fill('5'); await A.p.locator('dialog label:has-text("Queijo pequeno") input').fill('2');
+    await A.p.click('dialog >> button:has-text("Salvar")'); await A.p.waitForSelector('text=Queijos anotados');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=estoque]:visible >> nth=0');
+    await A.p.click('main .lista button:has-text("Queijo grande")'); await A.p.click('text=Pôr estoque mínimo'); await A.p.fill('dialog [name=minimo]', '10'); await A.p.click('dialog >> button:has-text("Salvar")');
+    await A.p.waitForSelector('text=Estoque baixo');
+    await inicio(A.p); await A.p.waitForSelector('text=Estoque muito baixo: Queijo grande');
+    await A.p.screenshot({ path: '/tmp/mi.png' });
+  });
+
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {

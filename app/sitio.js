@@ -2,7 +2,7 @@
 import { opcoes, criarCategoria } from './cadastro.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite } from './rebanho.js';
-import { diaLocal, somarDias, diasAte, quantia, GESTACAO } from './nucleo.js';
+import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples, escolha } from './comum.js';
 
@@ -180,8 +180,36 @@ export const ACOES = {
       if (await lancar('animal', { aid: a.aid, ativo: false }, `${a.nome} excluído`)) { app.tirarDaCesta?.(a.aid); app.concluir(); }
     });
   },
+  fazerQueijo() {
+    const queijos = daCategoria('queijo'), leites = daCategoria('leite');
+    folha(`<h2>Fiz queijo</h2>${avisoCarencia('leite')}
+      ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
+      ${leites.length ? campo('Litros de leite que usou (total)', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
+      <h3>Quantos fez de cada queijo?</h3>
+      ${queijos.map((p) => campo(`${esc(p.nome)} (${UNIDADES[p.un]})`, `q_${p.pid}`, 'inputmode="decimal" placeholder="0"')).join('') || '<p class="apoio">Cadastre o primeiro queijo.</p>'}
+      <button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro queijo</button>
+      ${campo('Dia e hora', 'quando', `type="datetime-local" required value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}<button class="botao">Salvar</button>`, async (f) => {
+      const feitos = [];
+      for (const p of queijos) {
+        if (!f.elements[`q_${p.pid}`].value.trim()) continue;
+        const q = precisaNumero(f, `q_${p.pid}`, p.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
+        feitos.push({ pid: p.pid, qtd: q });
+      }
+      if (!feitos.length) return torrada('Escreva quantos queijos fez.');
+      if (f.elements.uso?.value.trim()) {
+        const usoQtd = precisaNumero(f, 'uso', 'peso'); if (usoQtd == null) return;
+        const usoPid = f.elements.leite?.value || leites[0].pid, leite = app.E.produtos.get(usoPid);
+        if (usoQtd > leite.estoque && !f.dataset.semLeite) { f.dataset.semLeite = 1; return torrada(`Só tem ${quantia(leite.estoque, leite.un)} de leite. Toque em Salvar de novo para anotar.`); }
+        Object.assign(feitos[0], { usoQtd, usoPid }); // o leite do lote sai uma vez só
+      }
+      const quando = f.elements.quando, junto = banco.novoId();
+      if (quando.value !== quando.dataset.de) { const [dia, hora] = quando.value.split('T'); for (const d of feitos) Object.assign(d, { dia, hora }); }
+      fechar(); await lancarVarios(feitos.map((d) => ({ tipo: 'producao', dados: { ...d, junto } })), 'Queijos anotados');
+    });
+  },
   produzir(b) {
     const um = app.E.produtos.get(b.dataset.id);
+    if (!um && b.dataset.id === 'queijo') return ACOES.fazerQueijo();
     const tipo = um ? 'outro' : b.dataset.id, lista = um ? [um] : daCategoria(tipo);
     const titulo = um ? `Fiz ${esc(um.nome)}` : PRODUCOES[tipo].titulo;
     if (!lista.length) return folha(`<h2>${PRODUCOES[tipo].titulo}</h2><p>${PRODUCOES[tipo].falta}</p><button type="button" class="botao" data-a="novoDaProducao">Cadastrar produto</button>`);
@@ -234,6 +262,7 @@ export const ACOES = {
       let preco = 0;
       if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
       fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : 'derivado', ativo: true, ...(!queijo && { faz: true }) }, `${nome} criado`);
+      if (queijo) ACOES.fazerQueijo(); // volta para o lote, já com o queijo novo
     });
   },
   novoDaProducao() { fechar(); app.ir('produto'); },

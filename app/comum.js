@@ -126,3 +126,7 @@ export async function reduzirFoto(arquivo) {
 }
 
 export const categoria = (p) => p.cat || ({ '🧀': 'queijo', '🥛': 'leite', '🥚': 'ovo', '🥩': 'carne' })[p.emoji] || 'outro';
+
+// Sem mínimo, só avisa quando acaba. Com mínimo, avisa abaixo dele e com urgência na metade.
+export const estoqueBaixo = (p) => p.minimo ? p.estoque < p.minimo : p.estoque <= 0;
+export const estoqueCritico = (p) => Boolean(p.minimo) && p.estoque <= p.minimo / 2;

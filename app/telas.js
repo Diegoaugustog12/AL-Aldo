@@ -4,7 +4,7 @@ import './exemplo.js';
 import * as perfil from './perfil.js';
 import * as pessoas from './pessoas.js';
 import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grupo, campo, num, emTexto, vazio, busca, filtros, filtrar, achavel, nada,
-  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria, zap, quem, escolha, resumirEscolhas } from './comum.js';
+  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria, estoqueBaixo, estoqueCritico, zap, quem, escolha, resumirEscolhas } from './comum.js';
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
@@ -90,7 +90,8 @@ function atencao() {
   for (const t of sitio.carencias()) item('leite', `${sitio.naoUsar(t)}: ${esc(t.aids.map((i) => app.E.animais.get(i)?.nome).join(', '))}`, `até ${dataBr(t.carencia)}`, 'lembretes', true);
   for (const l of sitio.lembretesAbertos().filter((x) => diasAte(x.data) <= 7).slice(0, 4)) item('seringa', esc(l.texto), prazo(l.data), 'lembretes', diasAte(l.data) <= 0);
   for (const t of tarefas.abertas().filter((x) => x.data ? diasAte(x.data) <= 0 || (x.prioridade === 'alta' && diasAte(x.data) <= 1) : x.prioridade === 'alta').slice(0, 3)) item('tarefa', esc(t.texto), `${t.data ? prazo(t.data) : 'Urgente'}${tarefas.falta(t).length ? ` · falta ${esc(tarefas.falta(t).join(', '))}` : ''}`, 'tarefas', t.prioridade === 'alta' || diasAte(t.data) < 0);
-  const acabando = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0));
+  for (const p of produtosAtivos().filter(estoqueCritico)) item('caixa', `Estoque muito baixo: ${esc(p.nome)}`, `tem ${quantia(p.estoque, p.un)}, o mínimo é ${quantia(p.minimo, p.un)}`, 'verProduto', true, p.pid);
+  const acabando = produtosAtivos().filter((p) => estoqueBaixo(p) && !estoqueCritico(p));
   if (acabando.length) item('caixa', `${acabando.length} ${acabando.length === 1 ? 'produto acabando' : 'produtos acabando'}`, esc(acabando.slice(0, 3).map((p) => p.nome).join(', ')), 'estoque');
   for (const i of compras.acabando().slice(0, 3)) item('compras', `${esc(i.nome)} acabando`, compras.textoSobra(i), 'lista', false);
   const contas = [...app.E.aPagar.values()], perto = contas.filter((c) => c.vence && diasAte(c.vence) <= 3).sort((a, b) => a.vence.localeCompare(b.vence));
@@ -166,7 +167,7 @@ const TELAS = {
   },
 
   areaLoja() {
-    const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0)).length;
+    const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter(estoqueBaixo).length;
     const pedidos = encomendas.abertas().length, promos = produtosAtivos().filter(emPromo).length;
     const devem = [...app.E.clientes.values()].filter((c) => c.deve > 0).sort((a, b) => b.deve - a.deve);
     const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 3).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" data-segurar="cliente:${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 3 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
@@ -230,9 +231,9 @@ const TELAS = {
 
   estoque() {
     const lista = produtosAtivos(), parados = todosProdutos().filter((p) => p.ativo === false && !p.apagado);
-    const bloco = (titulo, itens) => itens.length ? `<h2>${titulo}</h2><div class="lista">${itens.map((p) => `<button data-a="ir" data-tela="verProduto" data-id="${p.pid}" data-segurar="produto:${p.pid}" ${achavel('estoque', p.nome, `${categoria(p)}${p.estoque <= (p.minimo || 0) ? ' acabando' : ''}`)}>
+    const bloco = (titulo, itens) => itens.length ? `<h2>${titulo}</h2><div class="lista">${itens.map((p) => `<button data-a="ir" data-tela="verProduto" data-id="${p.pid}" data-segurar="produto:${p.pid}" ${achavel('estoque', p.nome, `${categoria(p)}${estoqueBaixo(p) ? ' acabando' : ''}`)}>
       <span>${esc(p.nome)}<small>${p.preco ? `${reais(p.preco)} / ${p.un}` : 'Só de casa'}</small></span>
-      <span class="valor ${p.estoque <= (p.minimo || 0) ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span></button>`).join('')}</div>` : '';
+      <span class="valor ${estoqueBaixo(p) ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span></button>`).join('')}</div>` : '';
     return { titulo: 'Estoque', corpo: `
       <div class="duas"><button class="botao" data-a="chegou">Chegou mercadoria</button><button class="botao claro" data-a="ir" data-tela="produto">Novo produto</button></div>
       ${lista.length ? `${busca('estoque', 'Procurar produto')}${filtros('estoque', { '': 'Todos', acabando: 'Acabando', ...CATEGORIAS() })}` : '<p class="apoio">Nenhum produto ainda.</p>'}
@@ -244,7 +245,9 @@ const TELAS = {
   verProduto({ id }) {
     const p = app.E.produtos.get(id);
     return { titulo: esc(p.nome), corpo: `
-      <div class="carta"><span class="apoio">Tem na loja</span><span class="grande ${p.estoque < 0 ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span>
+      <div class="carta"><span class="apoio">Tem na loja</span><span class="grande ${estoqueBaixo(p) ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span>
+        ${estoqueBaixo(p) ? '<p class="negativo">Estoque baixo</p>' : ''}
+        <button class="botao claro" data-a="mudarMinimo" data-id="${id}">${p.minimo ? `Mínimo: ${quantia(p.minimo, p.un)} · mudar` : 'Pôr estoque mínimo'}</button>
         ${p.estoque < 0 ? '<p>Saiu mais do que estava anotado. Conte e corrija abaixo.</p>' : ''}
         <div class="linha"><span>Vende por</span><b>${etiquetaPreco(p)}</b></div>
         <div class="linha"><span>Custa</span><b>${p.custo == null ? 'não informado' : `${reais(p.custo)} / ${p.un}`}</b></div>
@@ -271,7 +274,7 @@ const TELAS = {
       ${campo('Preço de venda (R$)', 'preco', `${num} value="${p.preco ? emTexto(p.preco, 100, 2) : ''}"`, 'Deixe vazio se é só para casa.')}
       ${campo('Quanto custa para vocês (R$)', 'custo', `${num} value="${p.custo == null ? '' : emTexto(Math.round(p.custo), 100, 2)}"`, 'Sem isso, o lucro não sai certo. Pode preencher depois.')}
       ${id ? '' : campo('Quantos tem agora', 'estoque', 'inputmode="decimal" placeholder="0"')}
-      ${campo('Avisar quando tiver só', 'minimo', `inputmode="decimal" placeholder="0" value="${p.minimo ? emTexto(p.minimo, 1000, 0) : ''}"`)}
+      ${campo('Estoque mínimo (avisa abaixo disso)', 'minimo', `inputmode="decimal" placeholder="0" value="${p.minimo ? emTexto(p.minimo, 1000, 0) : ''}"`)}
       <button class="botao">Salvar</button>
       ${id ? '<button type="button" class="botao perigo" data-a="tirarProduto" data-id="' + id + '">Parar de vender</button><button type="button" class="link perigo" data-a="excluirProduto" data-id="' + id + '">Excluir o produto</button>' : ''}</form>` };
   },
@@ -730,6 +733,14 @@ const ACOES = {
   chegou() {
     folha(`<h2>O que chegou?</h2>${produtosAtivos().length ? '' : '<p>Cadastre o primeiro produto.</p><button type="button" class="botao" data-a="ir" data-tela="produto">Cadastrar produto</button>'}<div class="lista">${produtosAtivos().map((p) => `<button type="button" data-a="chegouEste" data-id="${p.pid}"><span>${esc(p.nome)}</span></button>`).join('')}</div>`);
   },
+  mudarMinimo(b) {
+    const p = app.E.produtos.get(b.dataset.id);
+    folha(`<h2>${esc(p.nome)}: mínimo</h2>${campo('Avisar quando tiver menos de', 'minimo', `inputmode="decimal" required value="${p.minimo ? emTexto(p.minimo, 1000, 0) : ''}"`, 'Na metade disso o alerta fica urgente. Zero desliga.')}<button class="botao">Salvar</button>`, async (f) => {
+      const minimo = precisaNumero(f, 'minimo', 'peso', 0); if (minimo == null) return;
+      const { estoque, custo, ...dados } = app.E.produtos.get(p.pid); // estoque e custo continuam os calculados
+      fechar(); await lancar('produto', { ...dados, minimo }, 'Mínimo salvo');
+    });
+  },
   chegouEste(b) { fechar(); ir('entrada', b.dataset.id); },
   contar(b) {
     const p = app.E.produtos.get(b.dataset.id);
@@ -828,7 +839,7 @@ const ACOES = {
     const l = banco.lancamentos.get(b.dataset.id), [t, v] = descrever(l), anulado = app.E.anulados.get(l.id);
     folha(`<h2>${esc(t)}</h2>${v ? `<span class="grande">${v}</span>` : ''}${l.dados.forma ? `<p>${nomeForma(l.dados.forma, l.dados.maquina)}</p>` : ''}<p class="apoio">${esc(quem(l.autor))}, ${dia(l.criado_em)} às ${hora(l.criado_em)}${l.dados.dia ? ` · referente a ${dataBr(l.dados.dia)}` : ''}</p>
       ${anulado ? `<p class="negativo">Cancelado por ${esc(quem(anulado.autor))}</p>` : `${l.tipo === 'venda' ? `<button type="button" class="botao" data-a="comprovante" data-id="${l.id}">Mandar comprovante</button>` : ''}
-      ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) || (l.tipo === 'encomenda' && app.E.encomendas.get(l.dados.eid)?.situacao === 'entregue') || !(banco.admin() || !l.enviado || l.autor === autor()) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.dados.abate ? [...banco.lancamentos.values()].filter((x) => x.dados.abate === l.dados.abate).map((x) => x.id).join(',') : l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
+      ${['produto', 'animal', 'loja', 'item', 'lembrete', 'config'].includes(l.tipo) || (l.tipo === 'cliente' && !l.dados.deveAntes) || (l.tipo === 'encomenda' && app.E.encomendas.get(l.dados.eid)?.situacao === 'entregue') || !(banco.admin() || !l.enviado || l.autor === autor()) ? '' : `<button type="button" class="botao perigo" data-a="cancelar" data-id="${l.dados.abate || l.dados.junto ? [...banco.lancamentos.values()].filter((x) => (l.dados.abate && x.dados.abate === l.dados.abate) || (l.dados.junto && x.dados.junto === l.dados.junto)).map((x) => x.id).join(',') : l.id}">Cancelar este lançamento</button><p class="apoio">Se lançou errado, cancele e lance de novo.</p>`}`}`);
   },
   cancelar(b) {
     const ids = b.dataset.id.split(',');
