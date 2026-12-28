@@ -63,6 +63,14 @@ const tipoDe = (c) => c.type === 'time' ? 'relogio' : c.closest('label')?.textCo
 // Senha fica de fora: ninguém deve dizer senha em voz alta.
 const CAMPOS = 'input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=time], textarea';
 
+/** Diz por que o microfone falhou. O código no fim ajuda a achar o defeito pelo print. */
+export function motivo(erro) {
+  const texto = { 'not-allowed': 'Microfone bloqueado. Libere nas permissões do app ou do Chrome.', 'service-not-allowed': 'O celular bloqueou a voz. Use o microfone do teclado.',
+    'audio-capture': 'Outro app pode estar usando o microfone.', network: 'Para falar precisa de internet.', 'no-speech': 'Não ouvi nada. Toque e fale logo.',
+    'language-not-supported': 'Este celular não tem voz em português.' }[erro] || 'A voz não funcionou. Use o microfone do teclado.';
+  return `${texto} (${erro})`;
+}
+
 export function ligarVoz(avisar) {
   const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   if (!Ouvido) return;
@@ -70,9 +78,12 @@ export function ligarVoz(avisar) {
 
   function falar(campo, botao) {
     if (ouvindo) return ouvindo.stop();
-    const rec = new Ouvido(), parar = () => { ouvindo = null; botao.setAttribute('aria-pressed', 'false'); };
+    const rec = new Ouvido();
+    let respondeu = false;
+    const parar = () => { ouvindo = null; botao.setAttribute('aria-pressed', 'false'); };
     rec.lang = 'pt-BR';
     rec.onresult = (e) => {
+      respondeu = true;
       if (!campo.isConnected) return;
       let v = arrumar(e.results[0][0].transcript, tipoDe(campo));
       if (!v) return avisar(campo.type === 'time' ? 'Não entendi a hora.' : 'Não entendi o número.');
@@ -81,9 +92,10 @@ export function ligarVoz(avisar) {
       campo.dispatchEvent(new Event('input', { bubbles: true }));
       campo.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    rec.onerror = (e) => avisar(e.error === 'not-allowed' ? 'Libere o microfone para o app.' : e.error === 'network' ? 'Para falar precisa de internet.' : 'Não entendi. Tente de novo ou use o microfone do teclado.');
-    rec.onend = parar;
-    try { rec.start(); ouvindo = rec; botao.setAttribute('aria-pressed', 'true'); avisar('Ouvindo… toque para parar.'); } catch { parar(); }
+    rec.onerror = (e) => { respondeu = true; avisar(motivo(e.error)); };
+    // Alguns celulares só encerram, sem resultado e sem erro: sem este aviso parece que o toque não fez nada.
+    rec.onend = () => { parar(); if (!respondeu) avisar(motivo('sem-resposta')); };
+    try { rec.start(); ouvindo = rec; botao.setAttribute('aria-pressed', 'true'); avisar('Ouvindo… pode falar.'); } catch (e) { parar(); avisar(motivo(e.name)); }
   }
 
   function por() {

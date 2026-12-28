@@ -3,7 +3,7 @@ import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
 import { entender } from './fala.js';
-import { formatar } from './voz.js';
+import { formatar, motivo } from './voz.js';
 import { abas, calendario, perguntarCalendario, cartaLembrete, lembretesAbertos } from './sitio.js';
 import { cartaAvisos } from './avisos.js';
 import { arquivados } from './segurar.js';
@@ -124,7 +124,7 @@ export const ACOES = {
       if (t.itens.length) juntar(f, t.itens.join('\n'));
       torrada('Confira e toque em Salvar.');
     };
-    rec.onerror = (e) => torrada(e.error === 'not-allowed' ? 'Libere o microfone para o app.' : e.error === 'network' ? 'Para falar precisa de internet.' : 'Não entendi. Tente de novo ou use o microfone do teclado.');
+    rec.onerror = (e) => torrada(motivo(e.error));
     rec.onend = parar;
     try { rec.start(); ouvindo = rec; b.setAttribute('aria-pressed', 'true'); torrada('Ouvindo… toque para parar.'); } catch { parar(); }
   },
