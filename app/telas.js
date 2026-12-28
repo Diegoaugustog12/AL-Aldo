@@ -350,7 +350,7 @@ const TELAS = {
     return { titulo: 'Retirada', formulario: true, corpo: `<form data-f="retirada">
       <p class="apoio">Dinheiro tirado para uso pessoal.</p>
       ${campo('Quanto (R$)', 'valor', `${num} required`)}
-      ${escolha('Categoria (se quiser)', fichas('motivo', [['', 'Sem categoria'], ...cadastro.motivos().map((x) => [x, x]), ['novo', '+ Adicionar']], ''))}
+      ${escolha('Categoria (se quiser)', fichas('motivo', [['', 'Sem categoria'], ...cadastro.lista('motivo').map((x) => [x, x]), ['novo', '+ Adicionar']], ''))}
       <div data-so="motivo" hidden>${campo('Nova categoria', 'novoMotivo', 'maxlength="30"')}</div>
       ${campo('O que foi ou para onde (se quiser)', 'obs', 'maxlength="60" placeholder="Ex.: lanche, para o João"')}
       ${campo('Dia', 'dia', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
@@ -957,7 +957,7 @@ const FORMULARIOS = {
   async retirada(f) {
     const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
     let motivo = f.elements.motivo.value;
-    if (motivo === 'novo') { motivo = f.elements.novoMotivo.value.trim(); if (!motivo) return torrada('Escreva a categoria.'); await cadastro.criarMotivo(motivo); }
+    if (motivo === 'novo') { motivo = f.elements.novoMotivo.value.trim(); if (!motivo) return torrada('Escreva a categoria.'); await cadastro.criarNaLista('motivo', motivo); }
     const dia = f.elements.dia.value, obs = f.elements.obs.value.trim();
     if (await lancar('retirada', { valor, forma: f.elements.forma.value, ...(motivo && { motivo }), ...(obs && { obs }), ...(dia && dia !== diaLocal() && { dia }) }, 'Retirada anotada')) concluir();
   },
@@ -1037,6 +1037,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'fid' && $('[data-so=fid]')) $('[data-so=fid]').hidden = c.value !== 'novo';
   if (c.name === 'cat' && $('[data-so=cat]')) $('[data-so=cat]').hidden = c.value !== 'nova';
   if (c.name === 'especie' && $('[data-so=especie]')) $('[data-so=especie]').hidden = c.value !== 'novo';
+  for (const n of ['gbicho', 'avtipo']) if (c.name === n && $(`[data-so=${n}]`)) $(`[data-so=${n}]`).hidden = c.value !== 'novo';
   if (c.name === 'motivo' && $('[data-so=motivo]')) $('[data-so=motivo]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'repetir' && $('[data-so=outra]')) $('[data-so=outra]').hidden = c.value !== 'outra';

@@ -173,8 +173,8 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await abrirR(); await A.p.click('main summary'); await A.p.click('main label:has-text("+ Adicionar")'); await A.p.fill('[name=novoMotivo]', 'Feira'); await A.p.fill('[name=valor]', '5'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('main [data-tela=retirada]');
     await abrirR(); await A.p.click('main summary');
     const ficha = A.p.locator('main .fichas label:has-text("Feira")'), caixa = await ficha.boundingBox();
-    A.p.once('dialog', (d) => d.accept());
     await A.p.mouse.move(caixa.x + 10, caixa.y + 10); await A.p.mouse.down(); await A.p.waitForTimeout(700); await A.p.mouse.up();
+    await A.p.click('dialog.menu-cat >> button:has-text("Excluir")');
     await ficha.waitFor({ state: 'detached' });
     await A.p.screenshot({ path: '/tmp/re.png', fullPage: true });
   });
@@ -195,6 +195,17 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.waitForSelector('text=Estoque baixo');
     await inicio(A.p); await A.p.waitForSelector('text=Estoque muito baixo: Queijo grande');
     await A.p.screenshot({ path: '/tmp/mi.png' });
+  });
+
+  await t.test('animal: grupo e aviso de 8 em 8 horas', async () => {
+    await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo'); await A.p.fill('[name=nome]', 'Estrela');
+    await A.p.click('summary:has-text("Grupo")'); await A.p.click('main label:has-text("Leite à tarde")'); await A.p.click('text=Salvar'); await A.p.waitForSelector('text=Estrela');
+    await A.p.click('main .lista button:has-text("Estrela")'); await A.p.click('text=Anotar aviso ou observação');
+    await A.p.click('dialog summary'); await A.p.click('dialog label:has-text("Dar remédio")'); await A.p.fill('dialog [name=nota]', 'Antibiótico');
+    await A.p.click('dialog label:has-text("8 em 8 h")'); await A.p.click('dialog >> button:has-text("Salvar")');
+    await A.p.waitForSelector('text=Dar remédio: Estrela'); await A.p.waitForSelector('text=de 8 em 8 horas');
+    await A.p.click('main .carta button:has-text("Feito")'); await A.p.waitForSelector('text=Próximo:');
+    await A.p.screenshot({ path: '/tmp/av.png' });
   });
 
   await t.test('nada estoura a largura e nenhum erro na página', async () => {

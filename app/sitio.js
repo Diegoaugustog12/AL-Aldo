@@ -1,5 +1,5 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
-import { opcoes, criarCategoria } from './cadastro.js';
+import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
@@ -33,7 +33,7 @@ const naListaDeCompras = (nome) => [...app.E.itens.values()].some((i) => i.quer 
 export function cartaLembrete(l) {
   const n = diasAte(l.data);
   return `<div class="carta ${n <= 0 ? 'urgente' : n <= 3 ? 'aviso' : ''}"><div class="linha"><b>${esc(l.texto)}</b><span>${prazo(l.data)}</span></div>
-    <span class="apoio">${dataBr(l.data)}${l.aids?.length ? ` · ${esc(nomes(l.aids))}` : ''}</span>
+    <span class="apoio">${dataBr(l.data)}${l.hora ? ` às ${l.hora}` : ''}${l.cada ? ` · de ${l.cada} em ${l.cada} horas` : ''}${l.nota ? ` · ${esc(l.nota)}` : ''}${l.aids?.length ? ` · ${esc(nomes(l.aids))}` : ''}</span>
     <div class="tres"><button class="botao" data-a="${l.parto ? 'ir' : 'feito'}" data-tela="animal" data-id="${l.parto ? l.aids[0] : l.rid}">${l.parto ? 'Abrir' : 'Feito'}</button><button class="botao claro" data-a="adiar" data-id="${l.rid}">Adiar</button>
     ${l.remedio ? (naListaDeCompras(l.remedio) ? '<button class="botao claro" data-a="ir" data-tela="lista">Na lista ›</button>' : `<button class="botao claro" data-a="comprarRemedio" data-id="${l.rid}">Comprar</button>`) : `<button class="botao claro" data-a="apagarLembrete" data-id="${l.rid}">Apagar</button>`}</div>
     ${l.remedio ? `<button class="link perigo" data-a="apagarLembrete" data-id="${l.rid}">Apagar aviso</button>` : ''}</div>`;
@@ -85,8 +85,8 @@ export const TELAS = {
   animais() {
     const lista = animais();
     const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', { '': 'Todos', ...Object.fromEntries(Object.entries(especies()).filter(([k]) => animais().some((a) => a.especie === k)).map(([k, n]) => [chave(k), n])) })}
-      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', a.nome, chave(a.especie))}>
-        <span>${esc(a.nome)}<small>${esc(nomeEspecie(a.especie))}${a.lote ? ' · grupo' : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
+      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.grupo || ''}`, chave(a.especie))}>
+        <span>${esc(a.nome)}<small>${esc(nomeEspecie(a.especie))}${a.lote ? ' · vários' : ''}${a.grupo ? ` · ${esc(a.grupo)}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
       : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
     return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
   },
@@ -97,13 +97,15 @@ export const TELAS = {
     const preso = carencias().filter((t) => t.aids.includes(id));
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
-      <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
+      <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.grupo ? ` · ${esc(a.grupo)}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
         <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
       ${daLeite(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${preso.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b></div>`).join('')}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
-      ${a.saiu ? '' : `<button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>`}
+      ${a.saiu ? '' : `<button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
+      <button class="botao claro" data-a="avisoAnimal" data-id="${id}">Anotar aviso ou observação</button>`}
+      ${lembretesAbertos().filter((l) => l.aids?.includes(id)).map(cartaLembrete).join('')}
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${!a.saiu && a.sexo !== 'm' && CHOCO[a.especie] ? `<button class="botao claro" data-a="chocar" data-id="${id}">Pôs para chocar</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
@@ -117,13 +119,15 @@ export const TELAS = {
     const a = app.E.animais.get(id) || { especie: app.cria || 'bovino', lote: false, sexo: 'f' };
     if (!id) app.cria = null;
     return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
-      ${id ? '' : grupo('É um só ou um grupo?', fichas('lote', { um: 'Um só', grupo: 'Um grupo' }, 'um'))}
+      ${id ? '' : grupo('É um só ou vários?', fichas('lote', { um: 'Um só', grupo: 'Vários' }, 'um'))}
       ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
       ${escolha('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Adicionar']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
       ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
       ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
       ${grupo('Leite (se for vaca ou cabra)', fichas('fase', FASES, a.fase || ''))}
+      ${escolha('Grupo (se quiser)', fichas('gbicho', [['', 'Sem grupo'], ...listaLivre('gbicho').map((g) => [g, g]), ['novo', '+ Adicionar']], a.grupo || ''))}
+      <div data-so="gbicho" hidden>${campo('Nome do grupo', 'gbichoNovo', 'maxlength="30"')}</div>
       ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
       <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
       <button class="botao">Salvar</button></form>` };
@@ -155,7 +159,7 @@ export const TELAS = {
 export async function calendario(l) {
   const d = l.data.replaceAll('-', ''), limpa = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, ' ');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', 'BEGIN:VEVENT', `UID:${l.rid}@sitio`, `DTSTAMP:${d}T000000Z`,
-    `DTSTART:${d}T${(l.hora || '07:00').replace(':', '')}00`, 'DURATION:PT30M', `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    `DTSTART:${d}T${(l.hora || '07:00').replace(':', '')}00`, 'DURATION:PT30M', ...(l.cada ? [`RRULE:FREQ=HOURLY;INTERVAL=${l.cada};COUNT=${l.vezes}`] : []), `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const arquivo = new File([ics], 'lembrete.ics', { type: 'text/calendar' });
   if (navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const u = URL.createObjectURL(arquivo);
@@ -285,7 +289,40 @@ export const ACOES = {
     confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => { app.cria = a.especie; app.ir('novoAnimal'); });
   },
   async naoPegou(b) { await fimDaPrenhez(b.dataset.id, {}, 'Anotado'); },
-  async feito(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Marcado como feito'); },
+  // Aviso de hora em hora: "Feito" passa para a próxima dose até o último dia.
+  async feito(b) {
+    const l = app.E.lembretes.get(b.dataset.id);
+    if (l?.cada) {
+      const prox = new Date(Math.max(Date.parse(`${l.data}T${l.hora}`), Date.now() - l.cada * 36e5) + l.cada * 36e5);
+      const data = diaLocal(prox), hora = prox.toTimeString().slice(0, 5);
+      if (data <= l.ate) return lancar('lembrete', { rid: l.rid, data, hora }, `Próximo: ${dataBr(data)} às ${hora}`);
+    }
+    await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Marcado como feito');
+  },
+  avisoAnimal(b) {
+    const a = app.E.animais.get(b.dataset.id);
+    folha(`<h2>Aviso: ${esc(a.nome)}</h2>
+      ${escolha('O que é', fichas('avtipo', [...listaLivre('avtipo').map((x) => [x, x]), ['novo', '+ Adicionar']], 'Observação'))}
+      <div data-so="avtipo" hidden>${campo('Nova categoria', 'avtipoNovo', 'maxlength="30"')}</div>
+      ${campo('Escreva o motivo ou observação', 'nota', 'maxlength="120"')}
+      <div class="duas">${campo('Dia', 'data', `type="date" required value="${diaLocal()}" min="${diaLocal()}"`)}${campo('Hora (se quiser)', 'hora', 'type="time"')}</div>
+      ${grupo('Repetir', fichas('cada', { '': 'Não', 6: '6 em 6 h', 8: '8 em 8 h', 12: '12 em 12 h', 24: 'Todo dia' }, ''))}
+      ${campo('Se repetir: por quantos dias', 'dias', 'inputmode="numeric" value="3"')}
+      <label class="campo"><span><input type="checkbox" name="agenda"> Pôr na agenda do celular</span></label>
+      <button class="botao">Salvar</button>`, async (f) => {
+      let tipo = f.elements.avtipo.value;
+      if (tipo === 'novo') { tipo = f.elements.avtipoNovo.value.trim(); if (!tipo) return torrada('Escreva a categoria.'); await criarNaLista('avtipo', tipo); }
+      const data = f.elements.data.value, cada = Number(f.elements.cada.value), dias = Number(f.elements.dias.value);
+      let hora = f.elements.hora.value;
+      if (!data) return;
+      if (cada && !(Number.isInteger(dias) && dias >= 1 && dias <= 60)) return torrada('Dias: de 1 a 60.');
+      if (cada && !hora) hora = new Date().toTimeString().slice(0, 5);
+      const l = { rid: banco.novoId(), texto: `${tipo}: ${a.nome}`, data, aids: [a.aid], ...(hora && { hora }), ...(f.elements.nota.value.trim() && { nota: f.elements.nota.value.trim() }),
+        ...(cada && { cada, ate: somarDias(data, dias - 1), vezes: Math.ceil((dias * 24) / cada) }) };
+      const agenda = f.elements.agenda.checked;
+      fechar(); if (await lancar('lembrete', l, 'Aviso criado') && agenda) calendario(l);
+    });
+  },
   async apagarLembrete(b) { await lancar('lembrete', { rid: b.dataset.id, feito: true }, 'Aviso apagado'); },
   adiar(b) {
     const rid = b.dataset.id;
@@ -356,7 +393,9 @@ export const FORMULARIOS = {
       const bicho = f.elements.bicho.value.trim(); if (!bicho) return torrada('Escreva que bicho é.');
       especie = await criarCategoria('bicho', bicho); if (!especie) return;
     }
-    const d = { aid: id || banco.novoId(), nome, especie, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim(), fase: f.elements.fase.value };
+    let nomeGrupo = f.elements.gbicho.value;
+    if (nomeGrupo === 'novo') { nomeGrupo = f.elements.gbichoNovo.value.trim(); if (!nomeGrupo) return torrada('Escreva o nome do grupo.'); await criarNaLista('gbicho', nomeGrupo); }
+    const d = { aid: id || banco.novoId(), nome, especie, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim(), fase: f.elements.fase.value, grupo: nomeGrupo };
     if (!id) {
       d.lote = f.elements.lote.value === 'grupo';
       if (d.lote) { const q = precisaNumero(f, 'qtd', 'inteiro'); if (q == null) return; d.qtd = q / 1000; }
@@ -386,3 +425,14 @@ export const FORMULARIOS = {
     if (await lancarVarios(varios, volta ? `Anotado. Repetir ${dataBr(volta)}` : 'Anotado')) app.concluir(l && (() => perguntarCalendario(l)));
   },
 };
+
+// Com o app aberto, avisa na hora marcada. Com ele fechado, quem toca é a agenda do celular.
+const avisados = new Set();
+setInterval(() => {
+  if (!app.E) return;
+  const agora = new Date(), hoje = diaLocal(agora), hora = agora.toTimeString().slice(0, 5);
+  for (const l of lembretesAbertos()) {
+    if (l.data !== hoje || !l.hora || l.hora > hora || avisados.has(l.rid + l.data + l.hora)) continue;
+    avisados.add(l.rid + l.data + l.hora); navigator.vibrate?.(300); torrada(`Hora: ${l.texto}`);
+  }
+}, 30000);

@@ -41,29 +41,56 @@ export async function criarCategoria(tipo, nome) {
   return ok ? chave : null;
 }
 
-// ---------- Motivos de retirada ----------
-const MOTIVOS = ['Casa', 'Lanche', 'Empréstimo', 'Doação'];
-export function motivos() {
-  const todos = new Map(MOTIVOS.map((m) => [`motivo:${simples(m)}`, m]));
-  for (const [k, v] of Object.entries(app.E.config)) if (k.startsWith('motivo:')) { if (v) todos.set(k, v); else todos.delete(k); }
+// ---------- Listas livres: categorias que são só um nome ----------
+const BASE_LIVRE = { motivo: ['Casa', 'Lanche', 'Empréstimo', 'Doação'], gbicho: ['Leite de manhã', 'Leite de manhã e tarde', 'Leite à tarde', 'Na seca', 'Parindo'],
+  avtipo: ['Vacinar', 'Dar remédio', 'Não tirar leite', 'Mudar de pasto', 'Observação'] };
+export function lista(tipo) {
+  const todos = new Map(BASE_LIVRE[tipo].map((m) => [`${tipo}:${simples(m)}`, m]));
+  for (const [k, v] of Object.entries(app.E.config)) if (k.startsWith(`${tipo}:`)) { if (v) todos.set(k, v); else todos.delete(k); }
   return [...todos.values()];
 }
-export const criarMotivo = (nome) => lancar('config', { [`motivo:${simples(nome)}`]: nome });
+// A nuvem só aceita categoria nova de quem cuida do dinheiro; para os outros o nome vale só neste registro.
+export const criarNaLista = async (tipo, nome) => { if (banco.pode('dinheiro')) await lancar('config', { [`${tipo}:${simples(nome)}`]: nome }); };
 
-// ---------- Segurar uma categoria para excluir ----------
-// window.confirm não fecha a janela aberta, então o que já foi preenchido fica.
+// ---------- Segurar uma categoria: modificar ou excluir ----------
+// Janela própria, por cima da que estiver aberta, para não perder o que foi preenchido.
+function janela(html) {
+  const d = document.createElement('dialog');
+  d.className = 'menu-cat';
+  d.innerHTML = `${html}<button type="button" class="botao claro" data-fechar>Voltar</button>`;
+  d.addEventListener('close', () => d.remove());
+  d.querySelector('[data-fechar]').onclick = () => d.close();
+  document.body.append(d); d.showModal();
+  return d;
+}
+const DONO = { motivo: 'dinheiro', gbicho: 'dinheiro', avtipo: 'dinheiro' };
 export function segurarOpcao(rotulo) {
   const campoDela = rotulo.querySelector('input'), { name, value } = campoDela, texto = rotulo.textContent.trim();
   const tipo = { cat: 'produto', especie: 'bicho' }[name];
-  if (name === 'grupo' && ['Loja', 'Sítio', 'Casa'].includes(value)) return false;
-  if (!['cat', 'especie', 'motivo', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
-  if ((name === 'motivo' && !banco.pode('dinheiro')) || (name === 'grupo' && !banco.admin())) return false;
-  if (tipo && emUso(tipo, value).length) { torrada(`Em uso: ${emUso(tipo, value).map((x) => x.nome).join(', ')}`); return true; }
-  if (!window.confirm(`Excluir “${texto}”?`)) return true;
-  const feito = tipo ? lancar('categoria', { grupo: tipo, chave: value, nome: texto, apagada: true }, 'Excluído')
-    : name === 'fid' ? lancar('loja', { fid: value, ativo: false }, 'Fornecedor excluído')
-      : lancar('config', { [`${name === 'motivo' ? 'motivo' : 'funcao'}:${simples(value)}`]: false }, 'Excluído');
-  feito.then((ok) => ok && rotulo.remove());
+  if (name === 'grupo' && (['Loja', 'Sítio', 'Casa'].includes(value) || !banco.admin())) return false;
+  if (!['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
+  if (DONO[name] && !banco.pode(DONO[name])) return false;
+  const d = janela(`<h2>${esc(texto)}</h2>${name === 'grupo' ? '' : `<label class="campo">Nome<input value="${esc(texto)}" maxlength="30"></label><button type="button" class="botao" data-salvar>Salvar novo nome</button>`}
+    <button type="button" class="botao perigo" data-excluir>Excluir</button>`);
+  const mudarTela = (nome) => { rotulo.querySelector('span').textContent = nome; };
+  d.querySelector('[data-salvar]')?.addEventListener('click', async () => {
+    const nome = d.querySelector('input').value.trim(); if (!nome) return;
+    d.close();
+    if (nome === texto) return;
+    if (tipo) { if (await lancar('categoria', { grupo: tipo, chave: value, nome, apagada: false }, 'Nome mudado')) mudarTela(nome); return; }
+    if (name === 'fid') { if (await lancar('loja', { fid: value, nome }, 'Nome mudado')) mudarTela(nome); return; }
+    if (!await lancar('config', { [`${name}:${simples(value)}`]: false, [`${name}:${simples(nome)}`]: nome }, 'Nome mudado')) return;
+    if (name === 'gbicho') for (const a of [...app.E.animais.values()].filter((x) => x.grupo === value)) await lancar('animal', { aid: a.aid, nome: a.nome, grupo: nome });
+    campoDela.value = nome; mudarTela(nome);
+  });
+  d.querySelector('[data-excluir]').addEventListener('click', async () => {
+    d.close();
+    if (tipo && emUso(tipo, value).length) return torrada(`Em uso: ${emUso(tipo, value).map((x) => x.nome).join(', ')}`);
+    const ok = await (tipo ? lancar('categoria', { grupo: tipo, chave: value, nome: texto, apagada: true }, 'Excluído')
+      : name === 'fid' ? lancar('loja', { fid: value, ativo: false }, 'Fornecedor excluído')
+        : lancar('config', { [`${name === 'grupo' ? 'funcao' : name}:${simples(value)}`]: false }, 'Excluído'));
+    if (ok) rotulo.remove();
+  });
   return true;
 }
 

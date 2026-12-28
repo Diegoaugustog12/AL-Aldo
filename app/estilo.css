@@ -565,3 +565,6 @@ details.escolha[open] { padding-bottom: 12px; }
 .carta .linha b:last-child { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .fichas label { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-segurar] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+dialog.menu-cat { width: min(92vw, 360px); border: 0; border-radius: 18px; padding: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+dialog.menu-cat .botao { width: 100%; margin-top: 10px; }
+dialog.menu-cat::backdrop { background: rgba(0,0,0,.4); }
