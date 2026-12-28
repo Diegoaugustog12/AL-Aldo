@@ -1,5 +1,6 @@
 // Encomendas (com sinal) e mensagens prontas para o WhatsApp.
 import { precoDe, emPromo } from './promo.js';
+import { lerPedido } from './lerPedido.js';
 import { diaLocal, somarDias, diasAte, valorItem, quantia, reais, MAQUINAS } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, esc, simples, dataBr, prazo, fichas, grupo, campo, num, emTexto, folha, fechar, lancar, lancarVarios, precisaNumero, torrada, categoria, zap } from './comum.js';
@@ -38,7 +39,7 @@ export const TELAS = {
     const e = app.E.encomendas.get(id), antes = new Map((e?.itens || []).map((i) => [i.pid, i]));
     const soma = (e?.itens || []).reduce((s, i) => s + valorItem(i.preco, i.qtd), 0);
     const lista = [...app.E.produtos.values()].filter((p) => antes.has(p.pid) || (p.ativo !== false && p.preco > 0)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return { titulo: e ? `Pedido de ${esc(nomeDe(e))}` : 'Nova encomenda', formulario: true, corpo: `<form data-f="encomenda">
+    return { titulo: e ? `Pedido de ${esc(nomeDe(e))}` : 'Nova encomenda', formulario: true, corpo: `${e ? '' : '<button type="button" class="botao claro" data-a="colarPedido">Colar mensagem do WhatsApp</button>'}<form data-f="encomenda">
       ${e ? '' : `${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
       ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}`}
       ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)).join('')) : ''}
@@ -85,7 +86,20 @@ export const FORMULARIOS = {
   },
 };
 
+// Preenche o formulário com o que deu para entender; a pessoa confere antes de salvar.
+export function preencher(texto) {
+  const f = document.querySelector('form[data-f=encomenda]'); if (!f) return;
+  const itens = lerPedido(texto, [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.preco > 0));
+  for (const [pid, q] of itens) { const campoQtd = f.elements[`q_${pid}`]; if (campoQtd) campoQtd.value = emTexto(q, 1000, 0); }
+  f.elements.obs.value = texto.replace(/\s+/g, ' ').trim().slice(0, 100);
+  torrada(itens.size ? 'Confira e salve.' : 'Não entendi as quantidades. Preencha os campos.');
+}
 export const ACOES = {
+  colarPedido() {
+    folha(`<h2>Mensagem do cliente</h2><p class="apoio">No WhatsApp, segure a mensagem, toque em Copiar e cole aqui.</p><label class="campo">Mensagem<textarea name="msg" rows="5" required></textarea></label><button class="botao">Ler pedido</button>`, (f) => {
+      const texto = f.elements.msg.value; fechar(); preencher(texto);
+    });
+  },
   avisarPedido(b) {
     const e = app.E.encomendas.get(b.dataset.id);
     zap(app.E.clientes.get(e.cid)?.tel, TEXTOS[b.dataset.qual](e), `Mensagem para ${nomeDe(e)}`);

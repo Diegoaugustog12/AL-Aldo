@@ -139,6 +139,16 @@ export async function entrar(email, senha) {
   await comecar(await r.json());
 }
 
+export async function recuperar(email, volta) {
+  const r = await auth(`/auth/v1/recover?redirect_to=${encodeURIComponent(volta)}`, { email }, 'Precisa de internet.');
+  if (r.status === 429) throw new Error('Muitos pedidos. Tente daqui a uma hora.');
+  if (!r.ok) throw new Error('Não deu para mandar o e-mail. Peça ao administrador para trocar a senha.');
+}
+export async function senhaPeloLink(token, senha) {
+  const r = await chamar('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: senha }), headers: { Authorization: `Bearer ${token}` } }, false);
+  if (!r.ok) throw new Error('O link venceu. Peça outro.');
+}
+
 export async function cadastrar({ email, senha, convite }) {
   const r = await auth('/auth/v1/signup', { email, password: senha, data: { convite } }, 'Sem internet. Para criar o cadastro, precisa de internet.');
   const j = await r.json().catch(() => ({}));

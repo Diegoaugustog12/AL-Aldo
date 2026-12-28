@@ -33,7 +33,7 @@ export function formLogin(convite, novo, aviso) {
   return `<form data-f="${novo ? 'cadastro_' : 'login'}">${email}
     ${senha('senha', novo ? 'Crie uma senha (6 ou mais)' : 'Senha', novo ? 'minlength="6" autocomplete="new-password"' : 'autocomplete="current-password"')}
     ${novo ? senha('repete', 'Escreva a senha de novo', 'minlength="6" autocomplete="new-password"') : ''}
-    <p class="negativo" role="alert">${esc(aviso)}</p>${novo ? '' : '<p class="apoio">Esqueceu a senha? Peça ao administrador.</p>'}<button class="botao">${novo ? 'Criar senha' : 'Entrar'}</button></form>
+    <p class="negativo" role="alert">${esc(aviso)}</p><button class="botao">${novo ? 'Criar senha' : 'Entrar'}</button></form>${novo ? '' : '<button type="button" class="link" data-a="esqueciSenha">Esqueci a senha</button>'}
     ${convite ? `<button class="botao claro" data-a="trocarLogin" data-novo="${novo ? '' : '1'}">${novo ? 'Já tenho senha' : 'Primeiro acesso'}</button>` : ''}`;
 }
 
@@ -84,6 +84,11 @@ document.addEventListener('change', (ev) => {
 });
 
 export const ACOES = {
+  esqueciSenha() {
+    folha(`<h2>Esqueci a senha</h2>${email}<button class="botao">Mandar link no e-mail</button>`, async (f) => {
+      try { await banco.recuperar(f.elements.email.value.trim().toLowerCase(), location.href.split(/[?#]/)[0]); fechar(); torrada('Se o e-mail existir, o link chega em instantes.'); } catch (e) { torrada(e.message); }
+    });
+  },
   async criarFuncao(b) {
     const caixa = b.parentElement, nome = caixa.querySelector('input').value.trim();
     if (!nome) return torrada('Escreva o nome da função.');

@@ -728,7 +728,7 @@ const ACOES = {
   },
   pagar(b) {
     const forma = b.dataset.forma;
-    if (forma === 'cartao') return folha(`<h2>Qual maquininha?</h2>${Object.entries(MAQUINAS).map(([k, t]) => `<button type="button" class="botao" data-a="vender" data-forma="cartao" data-maquina="${k}">${t}</button>`).join('')}`);
+    if (forma === 'cartao') return folha(`<h2>Qual maquininha?</h2>${Object.entries(MAQUINAS).map(([k, t]) => `<button type="button" class="botao" data-a="vender" data-forma="cartao" data-maquina="${k}">${t}</button>`).join('')}<button type="button" class="botao claro" data-a="aproximar">InfinitePay no celular (aproximação)</button>`);
     if (forma === 'fiado' && clienteDaVenda) return ACOES.fiadoPara({ dataset: { cid: clienteDaVenda } });
     if (forma === 'fiado') return folha(`<h2>Fiado para quem?</h2>
       ${campo('Nome do cliente', 'nome', 'maxlength="40" class="busca" data-chave="quem" placeholder="Procurar ou escrever nome novo"')}
@@ -746,6 +746,14 @@ const ACOES = {
       vender('dinheiro');
     });
     vender(forma);
+  },
+  // Abre o app da InfinitePay já com o valor. Ele não responde de volta com segurança: quem confirma é a pessoa.
+  aproximar() {
+    const total = totalCarrinho();
+    if (total < 100) return torrada('O mínimo é R$ 1,00.');
+    const link = (tipo) => `infinitepaydash://infinitetap-app?${new URLSearchParams({ amount: total, payment_method: tipo, installments: 1, order_id: Date.now(), result_url: location.href.split('#')[0], app_client_referrer: 'ALProdutosCaipira', ...(/iPhone|iPad/.test(navigator.userAgent) && { af_force_deeplink: 'true' }) })}`;
+    folha(`<h2>Cobrar ${reais(total)}</h2><a class="botao" href="${esc(link('debit'))}">Débito</a><a class="botao" href="${esc(link('credit'))}">Crédito</a>
+      <p class="apoio">Abre o app InfinitePay. Depois de aprovado, volte e confirme.</p><button type="button" class="botao ganho" data-a="vender" data-forma="cartao" data-maquina="infinitepay">Aprovou: anotar venda</button>`);
   },
   fiadoPara(b) {
     prazoFiado.pedirPrazo(app.E.clientes.get(b.dataset.cid), [...carrinho.values()], (partes) => vender('fiado', { cid: b.dataset.cid }, partes));
@@ -1101,12 +1109,25 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || diaNaTela === diaLocal()) return;
   diaNaTela = diaLocal(); aoMudar(true);
 });
+// Link de "esqueci a senha" e mensagem compartilhada pelo WhatsApp (Android).
+function chegouDeFora() {
+  const volta = new URLSearchParams(location.hash.slice(1)), texto = new URLSearchParams(location.search).get('texto');
+  if (volta.get('type') !== 'recovery' && !texto) return;
+  history.replaceState(history.state, '', location.pathname);
+  if (texto) { if (podeTela('novaEncomenda') && banco.ativo()) { ir('novaEncomenda'); encomendas.preencher(texto); } return; }
+  folha(`<h2>Senha nova</h2>${equipe.senha('senha', 'Senha nova (6 ou mais)', 'minlength="6" autocomplete="new-password"')}${equipe.senha('repete', 'Escreva a senha de novo', 'minlength="6" autocomplete="new-password"')}<button class="botao">Salvar</button>`, async (f) => {
+    const nova = equipe.verificarSenhas(f); if (!nova) return;
+    try { await banco.senhaPeloLink(volta.get('access_token'), nova); fechar(); torrada('Senha trocada. Entre com ela.'); } catch (e) { torrada(e.message); }
+  });
+}
+
 try {
   await banco.abrir(aoMudar);
   app.E = calcular([...banco.lancamentos.values()].filter((l) => l.enviado !== 2));
   if ((app.previa || banco.demo) && !banco.lancamentos.size) await banco.importar(globalThis.EXEMPLO());
   retomarCarrinho();
   desenhar(true);
+  chegouDeFora();
 } catch (e) {
   console.error(e);
   $('main').innerHTML = '<div class="carta erro-caixa"><h2>O app não conseguiu abrir os dados</h2><p>Feche e abra de novo. Se continuar, não apague o ícone: o que não foi enviado está guardado nele.</p></div>';
