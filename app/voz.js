@@ -77,10 +77,10 @@ let ouvindo = null;
 export function ouvir(botao, aoDizer, avisar) {
   const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   if (ouvindo) return ouvindo.parar();
-  const rec = new Ouvido(), desenho = botao.innerHTML, nome = botao.getAttribute('aria-label');
-  let respondeu = false, parou = false, limite;
+  const rec = new Ouvido(), nome = botao.getAttribute('aria-label');
+  let respondeu = false, parou = false;
   const fim = () => {
-    clearTimeout(limite); ouvindo = null; botao.innerHTML = desenho;
+    ouvindo = null;
     botao.setAttribute('aria-label', nome); botao.setAttribute('aria-pressed', 'false');
   };
   const parar = () => { parou = true; rec.stop(); };
@@ -91,8 +91,7 @@ export function ouvir(botao, aoDizer, avisar) {
   rec.onend = () => { fim(); if (!respondeu && !parou) avisar(motivo('sem-resposta')); };
   try {
     rec.start(); ouvindo = { parar };
-    botao.innerHTML = icone('parar'); botao.setAttribute('aria-label', 'Parar'); botao.setAttribute('aria-pressed', 'true');
-    limite = setTimeout(parar, 20000); // o celular para sozinho no silêncio; isto é a garantia
+    botao.setAttribute('aria-label', 'Parar'); botao.setAttribute('aria-pressed', 'true');
     avisar('Ouvindo… toque no quadrado para parar.');
   } catch (e) { fim(); avisar(motivo(e.name)); }
 }

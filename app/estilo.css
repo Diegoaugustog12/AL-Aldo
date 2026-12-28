@@ -617,5 +617,8 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .voz[aria-pressed=true]::after, .mic[aria-pressed=true]::after { content: ''; position: absolute; inset: 5px; border-radius: 99px; border: 2px solid var(--urgente); pointer-events: none; animation: ouvindo 1.2s ease-out infinite; }
 .mic { position: relative; }
 .mic[aria-pressed=true]::after { inset: 0; }
+/* O desenho do microfone vira o quadrado de parar, sem mexer no botão. */
+.voz[aria-pressed=true] .ic, .mic[aria-pressed=true] .ic { width: 12px; height: 12px; background: currentColor; border-radius: 2px; }
+.voz[aria-pressed=true] .ic > *, .mic[aria-pressed=true] .ic > * { display: none; }
 @keyframes ouvindo { from { transform: scale(1); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .voz[aria-pressed=true]::after, .mic[aria-pressed=true]::after { animation: none; } }
