@@ -146,6 +146,14 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.click('dialog >> button.botao:text-is("Salvar")'); await A.p.reload(); await A.p.waitForSelector('.atalhos >> text=Animais');
     assert.equal(await A.p.locator('.atalhos >> text=Gastei').count(), 0);
   });
+  await t.test('clientes: achar pela Loja, cadastrar e procurar', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=meusClientes]');
+    await A.p.click('text=+ Cadastrar cliente'); await A.p.fill('dialog [name=nome]', 'Zulmira'); await A.p.click('dialog >> button:has-text("Salvar")');
+    await A.p.waitForSelector('main .lista >> text=Zulmira');
+    await A.p.fill('main input[type=search]', 'zul'); assert.equal(await A.p.locator('main .lista button:visible').count(), 1);
+    await A.p.screenshot({ path: '/tmp/cl.png' });
+  });
+
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {

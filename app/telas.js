@@ -129,7 +129,7 @@ function inicioEquipe() {
   return { titulo: `Olá, ${esc(autor())}`, corpo: `${cartaInstalar()}
     <h2 class="titulo-grupo">Suas tarefas de hoje</h2>${minhas.length ? `<div class="lista">${minhas.map(tarefas.linha).join('')}</div>` : '<p class="apoio">Nada para hoje.</p>'}
     ${podeTela('lembretes') ? sitio.lembretesAbertos().filter((l) => diasAte(l.data) <= 0).map(sitio.cartaLembrete).join('') : ''}
-    ${[['vender', 'Vender'], ['fiado', 'Receber fiado'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
+    ${[['vender', 'Vender'], ['fiado', 'Receber fiado'], ['meusClientes', 'Clientes'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
     <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>
 ` };
 }
@@ -158,12 +158,20 @@ const TELAS = {
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
+  meusClientes() {
+    const todos = [...app.E.clientes.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { titulo: 'Clientes', corpo: `<button class="botao" data-a="novoCliente">+ Cadastrar cliente</button>
+      ${todos.length ? `${busca('meusClientes', 'Procurar cliente')}<div class="lista">${todos.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" ${achavel('meusClientes', c.nome)}><span>${esc(c.nome)}<small>${c.deve > 0 ? 'Devendo' : c.deve < 0 ? 'Tem crédito' : 'Em dia'}</small></span><span class="valor ${c.deve > 0 ? 'negativo' : ''}">${c.deve ? reais(Math.abs(c.deve)) : ''}</span></button>`).join('')}</div>${nada('meusClientes')}` : '<p class="apoio">Nenhum cliente ainda.</p>'}` };
+  },
+
   areaLoja() {
     const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0)).length;
     const pedidos = encomendas.abertas().length, promos = produtosAtivos().filter(emPromo).length;
     const devem = [...app.E.clientes.values()].filter((c) => c.deve > 0).sort((a, b) => b.deve - a.deve);
     const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 3).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 3 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
-    return { titulo: 'Loja', corpo: saldos() + quemDeve
+    return { titulo: 'Loja', corpo: saldos()
+      + blocos('Clientes', [['clientes', 'Clientes', 'data-a="ir" data-tela="meusClientes"', `${app.E.clientes.size || ''}`]])
+      + quemDeve
       + blocos('Dinheiro', [
         ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
         ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechamento do mês', 'data-a="ir" data-tela="fechamento"']])
@@ -423,7 +431,7 @@ const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
-  vender: ['vender', 'cliente', 'fiado'],
+  vender: ['vender', 'cliente', 'fiado', 'meusClientes'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
   producao: ['areaSitio', 'producao', 'ordenha'],
