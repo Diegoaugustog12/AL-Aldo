@@ -203,6 +203,7 @@ export function calcular(lancamentos) {
         if (!t || d.texto) break;
         if (d.marca && t.itens[d.marca.n]) t.itens[d.marca.n].ok = d.marca.ok;
         for (const nome of d.mais || []) t.itens.push({ nome, ok: false });
+        if (d.nome) t.texto = d.nome;
         if (d.fez) { t.ultima = { por: l.autor, em: l.criado_em }; for (const i of t.itens) i.ok = false; } // Repetida: a lista começa de novo.
         if (d.feito !== undefined) { t.feitoPor = l.autor; t.feitoEm = l.criado_em; }
         for (const k of ['data', 'hora', 'rep', 'horas', 'prioridade', 'feito', 'apagada', 'arquivado']) if (d[k] !== undefined) t[k] = d[k];

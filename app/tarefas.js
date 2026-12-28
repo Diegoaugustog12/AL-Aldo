@@ -136,20 +136,20 @@ export const ACOES = {
   },
   mudarTarefa(b) {
     const t = tarefa(b.dataset.id);
-    folha(`<h2>${esc(t.texto)}</h2>${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${camposRepetir(t)}
+    folha(`<h2>${esc(t.texto)}</h2>${campo('O que fazer', 'nome', `required maxlength="60" value="${esc(t.texto)}"`)}${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${camposRepetir(t)}
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, t.prioridade))}
       ${comEquipe() ? paraQuem(t) : ''}
       ${campo('Colocar mais coisas na lista', 'mais', 'maxlength="120" placeholder="Ex.: serrote, luva"')}<button class="botao">Salvar</button>
       <div class="duas">${t.data ? `<button type="button" class="botao claro" data-a="agendarTarefa" data-id="${t.tid}">Pôr na agenda</button>` : ''}<button type="button" class="botao claro" data-a="apagarTarefa" data-id="${t.tid}">Apagar</button></div>`, async (f) => {
       const quando = lerRepetir(f);
       if (!quando) return;
-      const d = { tid: t.tid, ...quando, prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
+      const d = { tid: t.tid, nome: f.elements.nome.value.trim() || t.texto, ...quando, prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
       const para = comEquipe() ? lerDestino(f) : null;
       if (comEquipe() && !para) return torrada('Escolha para quem é a tarefa.');
       const igual = (a, b) => JSON.stringify([a.todos, [...a.grupos].sort(), [...a.pessoas].sort()]) === JSON.stringify([b.todos, [...b.grupos].sort(), [...b.pessoas].sort()]);
       fechar();
       if (!para || igual(para, t)) return void lancar('tarefa', d, 'Tarefa mudada');
-      await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: t.texto, data: d.data, hora: d.hora, rep: d.rep, horas: d.horas, prioridade: d.prioridade,
+      await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: d.nome, data: d.data, hora: d.hora, rep: d.rep, horas: d.horas, prioridade: d.prioridade,
         itens: [...t.itens, ...d.mais.map((nome) => ({ nome, ok: false }))], ...para, de: t.de || banco.meuId(), por: t.por } }], 'Tarefa mudada');
     });
   },

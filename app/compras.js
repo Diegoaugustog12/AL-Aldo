@@ -42,7 +42,7 @@ const textoPedido = (xs) => `Olá! Aqui é ${autor()}, do sítio. Quero pedir:\n
 export const TELAS = {
   lista() {
     const todos = itens(), lista = naLista(), { escolhidos, porLoja, semPreco, unica } = planejar();
-    if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre um fornecedor e o que você compra nele, com o preço.', 'Anotar um preço', 'preco')}` };
+    if (!todos.length) return { titulo: 'Compras', corpo: `${abasCompras('lista')}${vazio('compras', 'Primeiro cadastre um fornecedor e o que você compra nele, com o preço.', 'Anotar um preço', 'preco')}${arquivados('item', [...app.E.itens.values()].filter((i) => i.arquivado && i.ativo !== false))}` };
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
     return { titulo: 'Compras', corpo: `${abasCompras('lista')}
       <h2>O que precisa comprar?</h2>${busca('lista', 'Procurar item')}

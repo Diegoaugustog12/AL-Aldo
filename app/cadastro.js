@@ -116,6 +116,7 @@ export function cartaoBonus(cid) {
 const linha = (tipo, [k, nome]) => {
   const n = emUso(tipo, k).length;
   return `<div class="linha-cadastro">${icone(tipo === 'produto' ? k : 'pata')}<span>${esc(nome)}<small>${n ? `${n} em uso` : 'nenhum'}</small></span>
+    <button class="link" data-a="renomearCategoria" data-tipo="${tipo}" data-id="${k}">Mudar nome</button>
     ${k === 'outro' ? '' : `<button class="link perigo" data-a="excluirCategoria" data-tipo="${tipo}" data-id="${k}">Excluir</button>`}</div>`;
 };
 const porcento = (v) => v == null ? '' : emTexto(v, 100, 2);
@@ -172,6 +173,13 @@ export const FORMULARIOS = {
 };
 
 export const ACOES = {
+  renomearCategoria(b) {
+    const { tipo, id } = b.dataset, atual = opcoes(tipo)[id];
+    folha(`<h2>${esc(atual)}</h2>${campo('Nome', 'nome', `required maxlength="30" value="${esc(atual)}"`)}<button class="botao">Salvar</button>`, async (f) => {
+      const nome = f.elements.nome.value.trim(); if (!nome) return;
+      fechar(); await lancar('categoria', { grupo: tipo, chave: id, nome, apagada: false }, 'Nome mudado');
+    });
+  },
   novaCategoria(b) {
     const tipo = b.dataset.id;
     folha(`<h2>${tipo === 'bicho' ? 'Novo tipo de animal' : 'Nova categoria'}</h2>${campo('Nome', 'nome', `required maxlength="30" placeholder="${tipo === 'bicho' ? 'Ex.: Cabra, Coelho, Peru' : 'Ex.: Mel, Hortaliças'}"`)}<button class="botao">Salvar</button>`, async (f) => {

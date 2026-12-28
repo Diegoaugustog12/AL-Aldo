@@ -1,6 +1,6 @@
 // Cadastro de funcionários: o administrador convida, a pessoa cria a senha.
 import * as banco from './banco.js';
-import { app, esc, simples, fichas, escolha, campo, folha, fechar, torrada, lancar, compartilhar, linkZap } from './comum.js';
+import { app, esc, simples, fichas, escolha, campo, folha, fechar, torrada, lancar, compartilhar, linkZap, filtrar } from './comum.js';
 import { listaPessoas } from './pessoas.js';
 
 export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção e colheita', animais: 'Animais' };
@@ -91,6 +91,7 @@ export const ACOES = {
     if (igual) igual.checked = true;
     else {
       fichasDela.insertAdjacentHTML('beforeend', `<label><input type="checkbox" name="grupo" value="${esc(nome)}" checked><span>${esc(nome)}</span></label>`);
+      filtrar(fichasDela.parentElement);
       if (banco.admin()) await lancar('config', { [`funcao:${simples(nome)}`]: nome }, 'Função criada');
     }
     caixa.querySelector('input').value = '';

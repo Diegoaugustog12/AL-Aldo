@@ -16,7 +16,7 @@ export function listaPessoas() {
     + bloco('Pessoas', ativos.map(linha))
     + (admin ? bloco('Sem acesso', banco.equipe.filter((m) => !m.ativo && !m.arquivado).map(linha)) : '')
     + (admin && arquivados.length ? `<details class="dias"><summary>Arquivados (${arquivados.length})</summary><div class="lista">${arquivados.map(linha).join('')}</div></details>` : '')
-    + (admin && ativos.length > 1 ? '<p class="apoio">Toque para abrir. Segure para mais opções.</p>' : '');
+    + (admin && ativos.length > 1 ? '<p class="apoio">Toque para abrir. Em ⋮ há mais opções.</p>' : '');
 }
 
 export const TELAS = {
