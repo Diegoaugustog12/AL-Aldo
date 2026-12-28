@@ -21,7 +21,7 @@ const dobra = (chave, titulo, corpo, extra = '') => `<details class="dobra" data
 const itemAberto = (x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small class="${x.vence && diasAte(x.vence) < 0 ? 'negativo' : ''}">${quandoVence(x.vence)}</small></span><span class="valor">${reais(x.resta)}</span></button>`;
 function cartaoCliente({ c, lista }) {
   const v = lista.find((i) => i.vence)?.vence;
-  return dobra(`c${c.cid}`, `<span>${esc(c.nome)}${v ? `<small class="${diasAte(v) < 0 ? 'negativo' : ''}">${prazo(v)}</small>` : ''}</span><b>${c.deve > 0 ? reais(c.deve) : c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia'}</b>`,
+  return dobra(`c${c.cid}`, `<span data-segurar="cliente:${c.cid}">${esc(c.nome)}${v ? `<small class="${diasAte(v) < 0 ? 'negativo' : ''}">${prazo(v)}</small>` : ''}</span><b>${c.deve > 0 ? reais(c.deve) : c.deve < 0 ? `crédito ${reais(-c.deve)}` : 'em dia'}</b>`,
     `${lista.length ? `<div class="lista">${lista.map(itemAberto).join('')}</div>` : ''}<div class="duas">${c.deve > 0 ? `<button class="botao" data-a="receber" data-id="${c.cid}">Recebi</button>` : ''}<button class="botao claro" data-a="ir" data-tela="cliente" data-id="${c.cid}">Ver histórico</button></div>${c.deve > 0 ? `<div class="carta"><button class="botao zap" data-a="mandarConta" data-id="${c.cid}">Cobrar no WhatsApp</button></div>` : ''}`, achavel('fiado', c.nome));
 }
 // Tudo do cliente: fiado, pagamentos e compras pagas na hora. Mais recente primeiro.
@@ -94,7 +94,7 @@ const linha = (a, b, classe = '') => `<div class="linha"><span>${a}</span><b cla
 
 export const TELAS = {
   fiado() {
-    const todos = [...app.E.clientes.values()].map((c) => ({ c, lista: abertos(c) }));
+    const todos = [...app.E.clientes.values()].filter((c) => !c.arquivado || c.deve > 0).map((c) => ({ c, lista: abertos(c) }));
     const atrasado = (x) => x.lista.some((i) => i.vence && diasAte(i.vence) < 0);
     const proximo = (x) => x.lista.find((i) => i.vence)?.vence || '9';
     const grupos = [['Atrasados', todos.filter(atrasado)], ['A vencer', todos.filter((x) => x.c.deve > 0 && !atrasado(x))], ['Em dia', todos.filter((x) => x.c.deve <= 0)]];

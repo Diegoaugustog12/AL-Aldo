@@ -204,7 +204,7 @@ export function calcular(lancamentos) {
         if (d.marca && t.itens[d.marca.n]) t.itens[d.marca.n].ok = d.marca.ok;
         for (const nome of d.mais || []) t.itens.push({ nome, ok: false });
         if (d.feito !== undefined) { t.feitoPor = l.autor; t.feitoEm = l.criado_em; }
-        for (const k of ['data', 'hora', 'prioridade', 'feito', 'apagada']) if (d[k] !== undefined) t[k] = d[k];
+        for (const k of ['data', 'hora', 'prioridade', 'feito', 'apagada', 'arquivado']) if (d[k] !== undefined) t[k] = d[k];
         break;
       }
       case 'loja':

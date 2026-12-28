@@ -8,6 +8,7 @@ import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grup
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
+import * as segurar from './segurar.js';
 import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
 import * as tarefas from './tarefas.js';
@@ -36,7 +37,7 @@ const figura = (p) => fotoOk(p.foto) ? `<div class="figura"><img src="${p.foto}"
 const nomeForma = (forma, maquina) => forma === 'cartao' && MAQUINAS[maquina] ? `Cartão ${MAQUINAS[maquina]}` : FORMAS[forma];
 const todosProdutos = () => [...app.E.produtos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const produtosAtivos = () => todosProdutos().filter((p) => p.ativo !== false);
-const clientesOrdenados = () => [...app.E.clientes.values()].sort((a, b) => (b.deve > 0) - (a.deve > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+const clientesOrdenados = () => [...app.E.clientes.values()].filter((c) => !c.arquivado).sort((a, b) => (b.deve > 0) - (a.deve > 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
 const rapidos = (titulo, itens) => blocos(titulo, itens).replace('class="blocos"', 'class="rapidos"');
 const blocos = (titulo, itens) => `${titulo ? `<h2 class="titulo-grupo">${titulo}</h2>` : ''}<div class="blocos">${itens.map(([ic, nome, toque, extra]) => `<button ${toque}>${icone(ic)}<span>${nome}</span>${extra ? `<small>${extra}</small>` : ''}</button>`).join('')}</div>`;
 
@@ -159,16 +160,16 @@ const TELAS = {
   },
 
   meusClientes() {
-    const todos = [...app.E.clientes.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const tudo = [...app.E.clientes.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), todos = tudo.filter((c) => !c.arquivado || c.deve > 0);
     return { titulo: 'Clientes', corpo: `<button class="botao" data-a="novoCliente">+ Cadastrar cliente</button>
-      ${todos.length ? `${busca('meusClientes', 'Procurar cliente')}<div class="lista">${todos.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" ${achavel('meusClientes', c.nome)}><span>${esc(c.nome)}<small>${c.deve > 0 ? 'Devendo' : c.deve < 0 ? 'Tem crédito' : 'Em dia'}</small></span><span class="valor ${c.deve > 0 ? 'negativo' : ''}">${c.deve ? reais(Math.abs(c.deve)) : ''}</span></button>`).join('')}</div>${nada('meusClientes')}` : '<p class="apoio">Nenhum cliente ainda.</p>'}` };
+      ${todos.length ? `${busca('meusClientes', 'Procurar cliente')}<div class="lista">${todos.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" data-segurar="cliente:${c.cid}" ${achavel('meusClientes', c.nome)}><span>${esc(c.nome)}<small>${c.deve > 0 ? 'Devendo' : c.deve < 0 ? 'Tem crédito' : 'Em dia'}</small></span><span class="valor ${c.deve > 0 ? 'negativo' : ''}">${c.deve ? reais(Math.abs(c.deve)) : ''}</span></button>`).join('')}</div>${nada('meusClientes')}` : '<p class="apoio">Nenhum cliente ainda.</p>'}${segurar.arquivados('cliente', tudo.filter((c) => c.arquivado && c.deve <= 0))}` };
   },
 
   areaLoja() {
     const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter((p) => p.estoque <= (p.minimo || 0)).length;
     const pedidos = encomendas.abertas().length, promos = produtosAtivos().filter(emPromo).length;
     const devem = [...app.E.clientes.values()].filter((c) => c.deve > 0).sort((a, b) => b.deve - a.deve);
-    const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 3).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 3 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
+    const quemDeve = devem.length ? `<h2 class="titulo-grupo">Quem está devendo</h2><div class="lista devendo">${devem.slice(0, 3).map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" data-segurar="cliente:${c.cid}"><span>${esc(c.nome)}</span><span class="valor negativo">${reais(c.deve)}</span></button>`).join('')}${devem.length > 3 ? `<button data-a="ir" data-tela="fiado"><span>Ver todos (${devem.length})</span></button>` : ''}</div>` : '';
     return { titulo: 'Loja', corpo: saldos()
       + blocos('Clientes', [['clientes', 'Clientes', 'data-a="ir" data-tela="meusClientes"', `${app.E.clientes.size || ''}`]])
       + quemDeve
@@ -229,7 +230,7 @@ const TELAS = {
 
   estoque() {
     const lista = produtosAtivos(), parados = todosProdutos().filter((p) => p.ativo === false && !p.apagado);
-    const bloco = (titulo, itens) => itens.length ? `<h2>${titulo}</h2><div class="lista">${itens.map((p) => `<button data-a="ir" data-tela="verProduto" data-id="${p.pid}" ${achavel('estoque', p.nome, `${categoria(p)}${p.estoque <= (p.minimo || 0) ? ' acabando' : ''}`)}>
+    const bloco = (titulo, itens) => itens.length ? `<h2>${titulo}</h2><div class="lista">${itens.map((p) => `<button data-a="ir" data-tela="verProduto" data-id="${p.pid}" data-segurar="produto:${p.pid}" ${achavel('estoque', p.nome, `${categoria(p)}${p.estoque <= (p.minimo || 0) ? ' acabando' : ''}`)}>
       <span>${esc(p.nome)}<small>${p.preco ? `${reais(p.preco)} / ${p.un}` : 'Só de casa'}</small></span>
       <span class="valor ${p.estoque <= (p.minimo || 0) ? 'negativo' : ''}">${quantia(p.estoque, p.un)}</span></button>`).join('')}</div>` : '';
     return { titulo: 'Estoque', corpo: `
@@ -327,7 +328,7 @@ const TELAS = {
         <div class="linha"><span>Saiu</span><b class="negativo">${reais(saiu)}</b></div>
         <div class="linha"><b>${entrou < saiu ? 'Faltou' : 'Sobrou'}</b><b>${reais(Math.abs(entrou - saiu))}</b></div></div>
       ${movs.length ? `${filtros('extrato', { '': 'Tudo', entrou: 'Entrou', saiu: 'Saiu' })}
-      <div class="lista">${movs.map((m) => `<button data-a="ver" data-id="${m.id}" ${achavel('extrato', '', m.sentido)}><span>${esc(m.titulo)}<small>${dia(m.quando)} · ${m.sentido === 'fiado' ? 'Fiado' : nomeForma(m.forma, m.maquina)}</small></span><span class="valor ${corDe[m.sentido]}">${sinalDe[m.sentido]} ${reais(m.valor)}</span></button>`).join('')}</div>${nada('extrato')}
+      <div class="lista">${movs.map((m) => `<button data-a="ver" data-id="${m.id}" data-segurar="lanc:${m.id}" ${achavel('extrato', '', m.sentido)}><span>${esc(m.titulo)}<small>${dia(m.quando)} · ${m.sentido === 'fiado' ? 'Fiado' : nomeForma(m.forma, m.maquina)}</small></span><span class="valor ${corDe[m.sentido]}">${sinalDe[m.sentido]} ${reais(m.valor)}</span></button>`).join('')}</div>${nada('extrato')}
       <button class="botao claro" data-a="mandarExtrato">Mandar extrato</button>` : '<p class="apoio">Nada neste período.</p>'}
       ${saldos()}` };
   },
@@ -360,7 +361,7 @@ const TELAS = {
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
       const titulo = d === ultimo ? '' : `${ultimo ? '</div></div>' : ''}<div data-grupo><h3 data-dia>${d}</h3><div class="lista">`; ultimo = d;
-      return `${titulo}<button data-a="ver" data-id="${l.id}" ${achavel('historico', `${t} ${quem(l.autor)}`, AREA[l.tipo] || '')}><span class="${no ? 'riscado' : ''}">${esc(t)}<small>${esc(quem(l.autor))} · ${hora(l.criado_em)}${no ? ' · cancelado' : ''}</small></span><span class="valor ${no ? 'riscado' : ''}">${v}</span></button>`; }).join('');
+      return `${titulo}<button data-a="ver" data-id="${l.id}" data-segurar="lanc:${l.id}" ${achavel('historico', `${t} ${quem(l.autor)}`, AREA[l.tipo] || '')}><span class="${no ? 'riscado' : ''}">${esc(t)}<small>${esc(quem(l.autor))} · ${hora(l.criado_em)}${no ? ' · cancelado' : ''}</small></span><span class="valor ${no ? 'riscado' : ''}">${v}</span></button>`; }).join('');
     return { titulo: 'Histórico', corpo: todos.length ? `${busca('historico', 'Procurar')}${filtros('historico', { '': 'Tudo', vendas: 'Vendas', dinheiro: 'Gastos', loja: 'Estoque', sitio: 'Sítio' })}${linhas}${ultimo ? '</div></div>' : ''}${nada('historico')}
       ${todos.length > quantos ? '<button class="botao claro" data-a="verMais">Ver mais antigos</button>' : ''}` : vazio('relogio', 'Nada lançado ainda.') };
   },
@@ -964,7 +965,7 @@ document.addEventListener('pointerdown', (ev) => {
   soltar(); segurou = false;
   const b = ev.target.closest('[data-segurar], .fichas label'); if (!b) return;
   onde = [ev.clientX, ev.clientY];
-  relogioSegurar = setTimeout(() => { segurou = b.dataset.segurar ? pessoas.ACOES.opcoesPessoa(b.dataset.segurar) : cadastro.segurarOpcao(b); if (segurou) navigator.vibrate?.(15); }, 500);
+  relogioSegurar = setTimeout(() => { segurou = b.dataset.segurar ? (b.dataset.segurar.includes(':') ? segurar.opcoes(b.dataset.segurar) : pessoas.ACOES.opcoesPessoa(b.dataset.segurar)) : cadastro.segurarOpcao(b); if (segurou) navigator.vibrate?.(15); }, 500);
 });
 document.addEventListener('pointermove', (ev) => { if (onde && Math.hypot(ev.clientX - onde[0], ev.clientY - onde[1]) > 10) soltar(); });
 for (const e of ['pointerup', 'pointercancel', 'scroll']) addEventListener(e, soltar, { passive: true });
@@ -977,6 +978,8 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
   if (b && ACOES[b.dataset.a]) ACOES[b.dataset.a](b);
 });
+segurar.ligar(ACOES);
+Object.assign(ACOES, segurar.ACOES);
 Object.assign(TELAS, promo.TELAS, cadastro.TELAS);
 Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },

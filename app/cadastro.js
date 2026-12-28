@@ -55,6 +55,7 @@ export const criarMotivo = (nome) => lancar('config', { [`motivo:${simples(nome)
 export function segurarOpcao(rotulo) {
   const campoDela = rotulo.querySelector('input'), { name, value } = campoDela, texto = rotulo.textContent.trim();
   const tipo = { cat: 'produto', especie: 'bicho' }[name];
+  if (name === 'grupo' && ['Loja', 'Sítio', 'Casa'].includes(value)) return false;
   if (!['cat', 'especie', 'motivo', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
   if ((name === 'motivo' && !banco.pode('dinheiro')) || (name === 'grupo' && !banco.admin())) return false;
   if (tipo && emUso(tipo, value).length) { torrada(`Em uso: ${emUso(tipo, value).map((x) => x.nome).join(', ')}`); return true; }

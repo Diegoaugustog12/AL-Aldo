@@ -4,12 +4,13 @@ import * as banco from './banco.js';
 import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
 import { entender } from './fala.js';
 import { abas, calendario, perguntarCalendario } from './sitio.js';
+import { arquivados } from './segurar.js';
 import { colegas, grupos, meusGrupos, marcas, marcadas, novaFuncao } from './equipe.js';
 
 export const PRIORIDADES = { baixa: 'Pequena', media: 'Média', alta: 'Urgente' };
 const PESO = { alta: 0, media: 1, baixa: 2 };
 const minha = (t) => t.todos || t.de === banco.meuId() || t.pessoas.includes(banco.meuId()) || t.grupos.some((g) => meusGrupos().includes(g));
-const visiveis = () => [...app.E.tarefas.values()].filter((t) => !t.apagada && (banco.admin() || minha(t)));
+const visiveis = () => [...app.E.tarefas.values()].filter((t) => !t.apagada && !t.arquivado && (banco.admin() || minha(t)));
 export const abertas = () => visiveis().filter((t) => !t.feito)
   .sort((a, b) => PESO[a.prioridade] - PESO[b.prioridade] || (a.data || '9').localeCompare(b.data || '9'));
 const nomeDe = (uid) => (uid === banco.meuId() ? 'você' : colegas().find((m) => m.user_id === uid)?.nome);
@@ -46,7 +47,7 @@ export function linha(t) {
   const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
   const n = falta(t).length;
   return `<div class="tarefa ${t.prioridade}" ${achavel('tarefas', t.texto, [...t.grupos, ...t.pessoas].map(chave).join(' '))}><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
-    <div class="corpo"><button class="nome" ${podeMudar(t) ? `data-a="mudarTarefa" data-id="${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}${quem ? `<small>${quem}</small>` : ''}</button>
+    <div class="corpo"><button class="nome" ${podeMudar(t) ? `data-a="mudarTarefa" data-id="${t.tid}" data-segurar="tarefa:${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}${quem ? `<small>${quem}</small>` : ''}</button>
     ${t.itens.length ? `<div class="precisos">${t.itens.map((i, n) => `<button class="preciso" data-a="marcarItem" data-id="${t.tid}" data-n="${n}" aria-pressed="${i.ok}">${esc(i.nome)}</button>`).join('')}</div>` : ''}</div></div>`;
 }
 // Quem fez o quê nos últimos 7 dias.
@@ -69,7 +70,7 @@ export const TELAS = {
     return { titulo: 'Tarefas', corpo: `${(banco.pode('producao') || banco.pode('animais')) ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) : ''}
       <button class="botao" data-a="ir" data-tela="novaTarefa">Adicionar tarefa</button>${filtroDestino(lista)}
       ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo prio ${p}">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
-        || '<p class="apoio">Nenhuma tarefa esperando.</p>'}${nada('tarefas')}${feitas()}` };
+        || '<p class="apoio">Nenhuma tarefa esperando.</p>'}${nada('tarefas')}${feitas()}${arquivados('tarefa', [...app.E.tarefas.values()].filter((t) => t.arquivado && !t.apagada && podeMudar(t)))}` };
   },
   novaTarefa() {
     return { titulo: 'Adicionar tarefa', formulario: true, corpo: `<form data-f="tarefa">

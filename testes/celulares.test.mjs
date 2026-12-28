@@ -154,6 +154,14 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.screenshot({ path: '/tmp/cl.png' });
   });
 
+  await t.test('segurar: cliente arquivado sai da lista e volta', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=meusClientes]');
+    const linha = A.p.locator('main .lista button[data-segurar]:has-text("Zulmira")'), c = await linha.boundingBox();
+    await A.p.mouse.move(c.x + 20, c.y + 10); await A.p.mouse.down(); await A.p.waitForTimeout(700); await A.p.mouse.up();
+    await A.p.click('dialog >> button:has-text("Arquivar")'); await A.p.click('summary:has-text("Arquivados")');
+    await A.p.click('[data-a=itemVoltar]:has-text("Zulmira")'); await linha.waitFor();
+  });
+
   await t.test('retirada: com motivo e sem, aparece detalhada no fechamento e não mexe no lucro', async () => {
     const abrirR = async () => { await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=retirada]'); };
     await abrirR(); await A.p.fill('[name=valor]', '30'); await A.p.click('main summary'); await A.p.getByRole('radio', { name: 'Lanche' }).check(); await A.p.click('button:has-text("Salvar")');

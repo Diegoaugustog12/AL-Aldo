@@ -564,3 +564,4 @@ details.escolha[open] { padding-bottom: 12px; }
 [data-segurar] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .carta .linha b:last-child { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .fichas label { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-segurar] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

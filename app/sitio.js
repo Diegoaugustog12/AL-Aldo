@@ -1,5 +1,6 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
 import { opcoes, criarCategoria } from './cadastro.js';
+import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO } from './nucleo.js';
 import * as banco from './banco.js';
@@ -10,7 +11,7 @@ const CHOCO = { galinha: 21, pato: 28, ganso: 30 }; // dias, aproximado
 const nomeEspecie = (e) => app.E.categorias.get(`bicho:${e}`)?.nome || ESPECIES[e] || e || '';
 const chave = (e) => simples(e || '').replace(/\s+/g, '-');
 const especies = () => opcoes('bicho');
-const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && !a.arquivado && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito && !(l.aids?.length && l.aids.every((x) => app.E.animais.get(x)?.ativo === false))).sort((a, b) => a.data.localeCompare(b.data));
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0 && !t.aids.every((x) => app.E.animais.get(x)?.ativo === false));
@@ -84,10 +85,10 @@ export const TELAS = {
   animais() {
     const lista = animais();
     const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', { '': 'Todos', ...Object.fromEntries(Object.entries(especies()).filter(([k]) => animais().some((a) => a.especie === k)).map(([k, n]) => [chave(k), n])) })}
-      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" ${achavel('animais', a.nome, chave(a.especie))}>
+      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', a.nome, chave(a.especie))}>
         <span>${esc(a.nome)}<small>${esc(nomeEspecie(a.especie))}${a.lote ? ' · grupo' : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
       : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
-    return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}` };
+    return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
   },
 
   animal({ id }) {

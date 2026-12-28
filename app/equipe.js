@@ -5,7 +5,8 @@ import { listaPessoas } from './pessoas.js';
 
 export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção do sítio', animais: 'Animais' };
 export const colegas = () => banco.equipe.filter((m) => m.ativo);
-export const GRUPOS = ['Obras', 'Curral', 'Queijaria', 'Loja'];
+export const SETORES = ['Loja', 'Sítio', 'Casa'];
+export const GRUPOS = [...SETORES, 'Obras', 'Curral', 'Queijaria'];
 const criadas = () => Object.entries(app.E.config).filter(([k]) => k.startsWith('funcao:')).map(([, v]) => v).filter(Boolean);
 export const grupos = () => [...new Set([...GRUPOS, ...criadas(), ...[...banco.equipe, ...banco.convites].flatMap((m) => m.grupos || [])])].filter((g) => app.E.config[`funcao:${simples(g)}`] !== false);
 export const novaFuncao = `<div class="nova-funcao"><input maxlength="20" placeholder="Nova função" aria-label="Nova função"><button type="button" data-a="criarFuncao">+ Adicionar</button></div>`;
@@ -37,7 +38,8 @@ export function formLogin(convite, novo, aviso) {
 }
 
 // "Tudo" marca todas; "É administrador" também libera a Equipe.
-const permissoes = (areas, admin, dele = []) => `${escolha('Funções (recebe as tarefas)', marcas('grupo', grupos().map((g) => [g, g]), dele) + novaFuncao)}
+const permissoes = (areas, admin, dele = []) => `${escolha('Onde trabalha', marcas('grupo', SETORES.map((g) => [g, g]), dele))}
+  ${escolha('Funções (recebe as tarefas)', marcas('grupo', grupos().filter((g) => !SETORES.includes(g)).map((g) => [g, g]), dele) + novaFuncao)}
   ${escolha('Pode abrir no app', `<div class="fichas"><label><input type="checkbox" data-a="marcarTudo" ${banco.AREAS.every((a) => areas.includes(a)) ? 'checked' : ''}><span>Tudo</span></label>
   ${banco.AREAS.map((k) => `<label><input type="checkbox" name="area" value="${k}" ${areas.includes(k) ? 'checked' : ''}><span>${NOMES[k]}</span></label>`).join('')}</div><p class="apoio">Tarefas todos têm.</p>`)}
   ${escolha('É administrador?', fichas('adm', { nao: 'Não', sim: 'Sim (cadastra pessoas)' }, admin ? 'sim' : 'nao'))}`;
@@ -72,6 +74,14 @@ export const FORMULARIOS = {
     try { await banco.convidar(c); app.concluir(() => mandar(c)); } catch (e) { torrada(e.message); }
   },
 };
+
+// Marcar onde a pessoa trabalha já libera as telas de lá; dá para desmarcar depois.
+const TELAS_DO_SETOR = { Loja: ['vender', 'estoque', 'encomendas'], 'Sítio': ['producao', 'animais'] };
+document.addEventListener('change', (ev) => {
+  const c = ev.target;
+  if (c.name !== 'grupo' || !c.checked) return;
+  for (const a of TELAS_DO_SETOR[c.value] || []) { const x = c.form?.querySelector(`[name=area][value=${a}]`); if (x) x.checked = true; }
+});
 
 export const ACOES = {
   async criarFuncao(b) {

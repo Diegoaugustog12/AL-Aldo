@@ -3,6 +3,7 @@ import { cotar, sobra, diaLocal, diasAte, quantia, lerNumero, UNIDADES } from '.
 import * as banco from './banco.js';
 import { app, $, esc, dia, icone, fichas, grupo, campo, num, emTexto, vazio, busca, achavel, nada, folha, fechar, torrada, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, autor, simples, linkZap, confirmar, escolha } from './comum.js';
 import { abas } from './sitio.js';
+import { arquivados } from './segurar.js';
 
 export const acabando = () => itens().filter((i) => { const x = sobra(i); return x && x.dias != null && x.dias <= 7; });
 export function textoSobra(i) {
@@ -11,8 +12,8 @@ export function textoSobra(i) {
   return `Em casa: ${quantia(x.qtd, i.un)}${x.dias == null ? '' : ` · dá ${x.dias} ${x.dias === 1 ? 'dia' : 'dias'}`}`;
 }
 const abasCompras = (a) => abas(a, { lista: 'Lista', precos: 'Preços', fornecedores: 'Fornecedores' });
-const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-export const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const itens = () => [...app.E.itens.values()].filter((i) => i.ativo !== false && !i.arquivado).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const lojas = () => [...app.E.lojas.values()].filter((l) => l.ativo !== false && !l.arquivado).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 // Vai junto no item, então os dois celulares veem a mesma lista.
 const naLista = () => new Map(itens().filter((i) => i.quer > 0).map((i) => [i.iid, i.quer]));
 const querer = (iid, quer) => ({ tipo: 'item', dados: { iid, quer } });
@@ -45,8 +46,9 @@ export const TELAS = {
     const total = [...porLoja.values()].flat().reduce((s, x) => s + x.total, 0);
     return { titulo: 'Compras', corpo: `${abasCompras('lista')}
       <h2>O que precisa comprar?</h2>${busca('lista', 'Procurar item')}
-      <div class="lista">${todos.map((i) => `<button data-a="querer" data-id="${i.iid}" ${achavel('lista', i.nome)} class="${lista.has(i.iid) ? 'marcado' : ''}">
+      <div class="lista">${todos.map((i) => `<button data-a="querer" data-id="${i.iid}" data-segurar="item:${i.iid}" ${achavel('lista', i.nome)} class="${lista.has(i.iid) ? 'marcado' : ''}">
         <span>${esc(i.nome)}<small>${textoSobra(i) || (lista.has(i.iid) ? 'Toque para mudar' : 'Toque para pôr na lista')}</small></span><span class="valor">${lista.has(i.iid) ? quantia(lista.get(i.iid), i.un) : '+'}</span></button>`).join('')}</div>${nada('lista')}
+      ${arquivados('item', [...app.E.itens.values()].filter((i) => i.arquivado && i.ativo !== false))}
       ${escolhidos.length ? `<h2>Onde sai mais barato</h2>
         ${[...porLoja].map(([fid, xs]) => { const l = app.E.lojas.get(fid); return `<div class="carta"><div class="linha"><b>${esc(l.nome)}</b><b>${dinheiro(xs.reduce((s, x) => s + x.total, 0))}</b></div>
           ${xs.map((x) => `<div class="linha apoio"><span>${esc(x.item.nome)} · ${quantia(x.qtd, x.item.un)}${diasAte(diaLocal(new Date(x.quando))) < -30 ? ' · preço antigo' : ` · preço de ${dia(x.quando)}`}</span><span>${dinheiro(x.total)}</span></div>`).join('')}
@@ -80,7 +82,7 @@ export const TELAS = {
 
   fornecedores() {
     return { titulo: 'Fornecedores', corpo: `${abasCompras('fornecedores')}<button class="botao" data-a="ir" data-tela="novaLoja">Cadastrar fornecedor</button>
-      ${lojas().length ? `${busca('lojas', 'Procurar fornecedor')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhum fornecedor ainda.</p>'}` };
+      ${lojas().length ? `${busca('lojas', 'Procurar fornecedor')}<div class="lista">${lojas().map((l) => `<button data-a="ir" data-tela="novaLoja" data-id="${l.fid}" data-segurar="loja:${l.fid}" ${achavel('lojas', l.nome)}><span>${esc(l.nome)}<small>${esc(l.tel)}</small></span><span class="valor">Mudar</span></button>`).join('')}</div>${nada('lojas')}` : '<p class="apoio">Nenhum fornecedor ainda.</p>'}${arquivados('loja', [...app.E.lojas.values()].filter((l) => l.arquivado && l.ativo !== false))}` };
   },
 
   novaLoja({ id }) {
