@@ -146,7 +146,13 @@ export async function recuperar(email, volta) {
 }
 export async function senhaPeloLink(token, senha) {
   const r = await chamar('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: senha }), headers: { Authorization: `Bearer ${token}` } }, false);
-  if (!r.ok) throw new Error('O link venceu. Peça outro.');
+  if (r.ok) return;
+  // O Supabase recusa também senha repetida ou fraca: não é o link.
+  const corpo = await r.json().catch(() => ({})), codigo = corpo.error_code || corpo.code;
+  if (codigo === 'same_password') throw new Error('Essa já é a sua senha. Volte e entre com ela.');
+  if (codigo === 'weak_password') throw new Error('Senha fraca. Use outra, com letras e números.');
+  if (r.status === 401 || r.status === 403) throw new Error('O link venceu. Peça outro.');
+  throw new Error('Não deu para trocar a senha. Tente de novo.');
 }
 
 export async function cadastrar({ email, senha, convite }) {
