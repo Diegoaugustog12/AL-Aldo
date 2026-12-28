@@ -3,7 +3,7 @@ import * as banco from './banco.js';
 import { app, esc, simples, fichas, escolha, campo, folha, fechar, torrada, lancar, compartilhar, linkZap } from './comum.js';
 import { listaPessoas } from './pessoas.js';
 
-export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção do sítio', animais: 'Animais' };
+export const NOMES = { vender: 'Vender', estoque: 'Estoque', encomendas: 'Encomendas', dinheiro: 'Dinheiro e loja toda', producao: 'Produção e colheita', animais: 'Animais' };
 export const colegas = () => banco.equipe.filter((m) => m.ativo);
 export const SETORES = ['Loja', 'Sítio', 'Casa'];
 export const GRUPOS = [...SETORES, 'Obras', 'Curral', 'Queijaria'];
@@ -76,7 +76,7 @@ export const FORMULARIOS = {
 };
 
 // Marcar onde a pessoa trabalha já libera as telas de lá; dá para desmarcar depois.
-const TELAS_DO_SETOR = { Loja: ['vender', 'estoque', 'encomendas'], 'Sítio': ['producao', 'animais'] };
+const TELAS_DO_SETOR = { Loja: ['vender', 'estoque', 'encomendas', 'producao'], 'Sítio': ['producao', 'animais'] };
 document.addEventListener('change', (ev) => {
   const c = ev.target;
   if (c.name !== 'grupo' || !c.checked) return;

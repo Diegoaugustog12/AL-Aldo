@@ -451,7 +451,7 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
@@ -459,13 +459,15 @@ const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado', 'meusClientes'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
-  producao: ['areaSitio', 'producao', 'ordenha'],
+  producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
 const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'] };
 function podeTela(tela) {
   if (banco.admin() || LIVRES.includes(tela)) return true;
   if (tela === 'equipe' || tela === 'novoFuncionario') return false;
+  // Quem é só da loja anota a produção dela, sem abrir a área do sítio.
+  if (tela === 'areaSitio' && !banco.pode('dinheiro') && !banco.pode('animais') && equipe.meusGrupos().includes('Loja') && !equipe.meusGrupos().includes('Sítio')) return false;
   return banco.pode('dinheiro') || Object.entries(TELAS_DE).some(([area, telas]) => telas.includes(tela) && banco.pode(area));
 }
 // Tira da tela os botões que a pessoa não pode usar, e os grupos que ficarem vazios.

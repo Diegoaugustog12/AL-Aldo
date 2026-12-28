@@ -49,7 +49,8 @@ const tiposPara = (a) => {
 
 const agora = () => `${diaLocal()}T${new Date().toTimeString().slice(0, 5)}`;
 export function anotadoHoje() {
-  const hoje = diaLocal(), lista = app.E.producoes.filter((x) => !app.E.anulados.has(x.id) && diaLocal(new Date(x.quando)) === hoje).reverse();
+  const hoje = diaLocal(), lista = app.E.producoes.filter((x) => !app.E.anulados.has(x.id) && diaLocal(new Date(x.quando)) === hoje
+    && ['leite', 'ovo', 'horta'].includes(categoria(app.E.produtos.get(x.pid) || {}))).reverse();
   return lista.length ? `<h2 class="titulo-grupo">Anotado hoje</h2><div class="lista">${lista.map((x) => { const p = app.E.produtos.get(x.pid); return `<button data-a="ver" data-id="${x.id}"><span>${esc(p?.nome || 'Produto')}<small>${x.dia && !x.hora ? '' : `${new Date(x.quando).getHours() < 12 ? 'Manhã' : 'Tarde'} · ${new Date(x.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}</small></span><span class="valor">${quantia(x.qtd, p?.un || '')}</span></button>`; }).join('')}</div>` : '';
 }
 

@@ -43,10 +43,10 @@ export const filtros = (chave, opcoes) => `<div class="filtros">${Object.entries
 export const achavel = (chave, nome, cat = '') => `data-acha="${chave}" data-nome="${esc(simples(nome))}" data-cat="${esc(cat)}"`;
 // Um toque nos três pontinhos abre modificar, arquivar ou excluir (segurar também continua valendo).
 const EDITAVEIS = ['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'parceiro', 'grupo', 'fid'];
-const TRES = '<i class="tres" data-mais role="button" aria-label="Modificar ou excluir"></i>';
+const TRES = '<i class="pontos" data-mais role="button" aria-label="Modificar ou excluir"></i>';
 function porPontinhos(onde) {
   const chips = $$('.fichas input', onde).filter((i) => EDITAVEIS.includes(i.name) && !['', 'novo', 'nova', 'outro'].includes(i.value)).map((i) => i.parentElement);
-  for (const el of [...$$('[data-segurar]', onde), ...chips]) if (!el.querySelector('.tres')) el.insertAdjacentHTML('beforeend', el.tagName === 'LABEL' ? TRES.replace('role="button" aria-label="Modificar ou excluir"', 'aria-hidden="true"') : TRES);
+  for (const el of [...$$('[data-segurar]', onde), ...chips]) if (!el.querySelector('.pontos')) el.insertAdjacentHTML('beforeend', el.tagName === 'LABEL' ? TRES.replace('role="button" aria-label="Modificar ou excluir"', 'aria-hidden="true"') : TRES);
 }
 export function filtrar(onde = document) {
   porPontinhos(onde);
