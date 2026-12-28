@@ -249,7 +249,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
       <div class="duas"><button class="botao" data-a="chegou">Chegou mercadoria</button><button class="botao claro" data-a="ir" data-tela="produto">Novo produto</button></div>
       ${lista.length ? `${busca('estoque', 'Procurar produto')}${filtros('estoque', { '': 'Todos', acabando: 'Acabando', ...CATEGORIAS() })}` : '<p class="apoio">Nenhum produto ainda.</p>'}
       ${Object.entries(CATEGORIAS()).map(([k, nome]) => bloco(nome, lista.filter((p) => (CATEGORIAS()[categoria(p)] ? categoria(p) : 'outro') === k))).join('')}${nada('estoque')}
-      ${parados.length ? `<h2>Parados</h2><div class="lista">${parados.map((p) => `<button data-a="voltarVender" data-id="${p.pid}"><span>${esc(p.nome)}</span><span class="valor">Voltar a vender</span></button>`).join('')}</div>` : ''}` };
+      ${parados.length ? `<h2>Arquivados</h2><div class="lista">${parados.map((p) => `<button data-a="voltarVender" data-id="${p.pid}"><span>${esc(p.nome)}</span><span class="valor">Voltar a vender</span></button>`).join('')}</div>` : ''}` };
   },
 
   verProduto({ id }) {
@@ -286,7 +286,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
       ${id ? '' : campo('Quantos tem agora', 'estoque', 'inputmode="decimal" placeholder="0"')}
       ${campo('Estoque mínimo (avisa abaixo disso)', 'minimo', `inputmode="decimal" placeholder="0" value="${p.minimo ? emTexto(p.minimo, 1000, 0) : ''}"`)}
       <button class="botao">Salvar</button>
-      ${id ? '<button type="button" class="botao perigo" data-a="tirarProduto" data-id="' + id + '">Parar de vender</button><button type="button" class="link perigo" data-a="excluirProduto" data-id="' + id + '">Excluir o produto</button>' : ''}</form>` };
+      ${id ? '<button type="button" class="botao perigo" data-a="tirarProduto" data-id="' + id + '">Arquivar</button><button type="button" class="link perigo" data-a="excluirProduto" data-id="' + id + '">Excluir o produto</button>' : ''}</form>` };
   },
 
   entrada({ id }) {
@@ -436,7 +436,7 @@ function descrever(l) {
     case 'despesa': return [`Despesa: ${d.descricao}`, `− ${reais(d.valor)}`];
     case 'retirada': return [`Retirada: ${d.motivo || 'sem categoria'}${d.obs ? ` (${d.obs})` : ''}`, `− ${reais(d.valor)}`];
     case 'ajuste': return [`${{ perda: 'Estragou', casa: 'Usado em casa', entregue: `Entregue${d.comprador ? ` para ${d.comprador}` : ''}` }[d.motivo] || 'Contagem'}: ${p?.nome || ''}`, quantia(d.delta, p?.un || '')];
-    case 'produto': return [`Produto: ${d.nome || p?.nome}${d.ativo === false ? ' (parou de vender)' : ''}`, d.preco != null ? reais(d.preco) : ''];
+    case 'produto': return [`Produto: ${d.nome || p?.nome}${d.ativo === false ? ' (arquivado)' : ''}`, d.preco != null ? reais(d.preco) : ''];
     case 'cliente': return [`Cliente: ${d.nome || nomeCliente(d.cid)}`, d.deveAntes ? reais(d.deveAntes) : ''];
     case 'animal': return [`Animal: ${d.nome || app.E.animais.get(d.aid)?.nome || ''}`, ''];
     case 'animal_mov': return [`${{ nasceu: 'Nasceu', comprou: 'Comprei', vendeu: 'Vendi', morreu: 'Morreu', abateu: 'Virou carne' }[d.motivo]}: ${app.E.animais.get(d.aid)?.nome || 'animal'}`, d.valor ? reais(d.valor) : String(Math.abs(d.delta))];
@@ -459,13 +459,13 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado', 'meusClientes'],
-  estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
+  estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],

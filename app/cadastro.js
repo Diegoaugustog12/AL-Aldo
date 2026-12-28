@@ -1,6 +1,6 @@
 // Cadastro: categorias, tipos de animal, taxa da maquininha e bônus do cliente.
-import { MAQUINAS, reais, valorItem } from './nucleo.js';
-import { app, esc, icone, fichas, grupo, campo, num, emTexto, folha, fechar, confirmar, lancar, precisaNumero, torrada, simples, categoria } from './comum.js';
+import { MAQUINAS, reais, valorItem, quantia } from './nucleo.js';
+import { app, esc, icone, fichas, grupo, campo, num, emTexto, folha, fechar, confirmar, lancar, precisaNumero, torrada, simples, categoria, lancarVarios } from './comum.js';
 import * as banco from './banco.js';
 
 const BASE = {
@@ -17,6 +17,7 @@ export function opcoes(tipo) {
   if (tipo === 'bicho') for (const a of animaisAqui()) if (a.especie && !o[a.especie]) o[a.especie] = a.especie;
   for (const c of app.E.categorias.values()) {
     if (c.grupo !== tipo) continue;
+    if (c.arquivada && !emUso(tipo, c.chave).length) { delete o[c.chave]; continue; }
     if (c.apagada && !emUso(tipo, c.chave).length) delete o[c.chave]; else o[c.chave] = c.nome || o[c.chave] || c.chave;
   }
   const { outro, ...resto } = o;
@@ -117,8 +118,20 @@ const linha = (tipo, [k, nome]) => {
   const n = emUso(tipo, k).length;
   return `<div class="linha-cadastro">${icone(tipo === 'produto' ? k : 'pata')}<span>${esc(nome)}<small>${n ? `${n} em uso` : 'nenhum'}</small></span>
     <button class="link" data-a="renomearCategoria" data-tipo="${tipo}" data-id="${k}">Mudar nome</button>
+    ${tipo === 'produto' && k !== 'outro' ? `<button class="link" data-a="arquivarCategoria" data-id="${k}">Arquivar</button>` : ''}
     ${k === 'outro' ? '' : `<button class="link perigo" data-a="excluirCategoria" data-tipo="${tipo}" data-id="${k}">Excluir</button>`}</div>`;
 };
+const arquivadas = () => [...app.E.categorias.values()].filter((c) => c.grupo === 'produto' && c.arquivada && !c.apagada);
+const daCat = (k) => [...app.E.produtos.values()].filter((p) => categoria(p) === k && !p.apagado);
+// Tudo o que já se sabe de uma categoria, mesmo arquivada: preço, custo, quanto vendeu e de quem veio.
+function ficha(p) {
+  const vendidos = app.E.vendas.flatMap((v) => v.itens).filter((i) => i.pid === p.pid);
+  const qtd = vendidos.reduce((s, i) => s + i.qtd, 0), valor = vendidos.reduce((s, i) => s + valorItem(i.preco, i.qtd), 0);
+  const fornecedores = [...new Set(app.E.historico.filter((l) => l.tipo === 'entrada' && l.dados.pid === p.pid && l.dados.fornecedor).map((l) => l.dados.fornecedor))];
+  const li = (a, b) => `<div class="linha"><span>${a}</span><b>${b}</b></div>`;
+  return `<div class="carta"><h2>${esc(p.nome)}</h2>${li('Preço', p.preco ? `${reais(p.preco)} / ${p.un}` : 'sem preço')}${li('Custo', p.custo == null ? 'não informado' : reais(Math.round(p.custo)))}
+    ${p.custo != null && p.preco ? li('Lucro em cada', reais(Math.round(p.preco - p.custo))) : ''}${li('Já vendeu', `${quantia(qtd, p.un)} · ${reais(valor)}`)}${fornecedores.length ? li('Fornecedores', esc(fornecedores.join(', '))) : ''}</div>`;
+}
 const porcento = (v) => v == null ? '' : emTexto(v, 100, 2);
 
 export const TELAS = {
@@ -134,7 +147,12 @@ export const TELAS = {
     return { titulo: 'Cadastro do sítio', corpo: `<div class="blocos">${bloco('novoAnimal', 'pata', 'Novo animal')}${bloco('tiposBicho', 'sitio', 'Tipos de animal')}</div>` };
   },
   tiposProduto() {
-    return { titulo: 'Categorias', corpo: `<button class="botao" data-a="novaCategoria" data-id="produto">Nova categoria</button><div class="lista">${Object.entries(opcoes('produto')).map((x) => linha('produto', x)).join('')}</div>` };
+    return { titulo: 'Categorias', corpo: `<button class="botao" data-a="novaCategoria" data-id="produto">Nova categoria</button><div class="lista">${Object.entries(opcoes('produto')).map((x) => linha('produto', x)).join('')}</div>
+      ${arquivadas().length ? `<h2 class="titulo-grupo">Arquivadas</h2><div class="lista">${arquivadas().map((c) => `<button data-a="ir" data-tela="historicoCategoria" data-id="${c.chave}"><span>${esc(c.nome || c.chave)}<small>ver histórico</small></span><span class="valor">›</span></button>`).join('')}</div>` : ''}` };
+  },
+  historicoCategoria({ id }) {
+    const c = app.E.categorias.get(`produto:${id}`);
+    return { titulo: esc(c?.nome || id), corpo: `<button class="botao" data-a="voltarCategoria" data-id="${id}">Voltar a trabalhar com ela</button>${daCat(id).map(ficha).join('') || '<p class="apoio">Nenhum produto.</p>'}` };
   },
   tiposBicho() {
     return { titulo: 'Tipos de animal', corpo: `<button class="botao" data-a="novaCategoria" data-id="bicho">Novo tipo</button><div class="lista">${Object.entries(opcoes('bicho')).map((x) => linha('bicho', x)).join('')}</div>` };
@@ -179,6 +197,19 @@ export const ACOES = {
       const nome = f.elements.nome.value.trim(); if (!nome) return;
       fechar(); await lancar('categoria', { grupo: tipo, chave: id, nome, apagada: false }, 'Nome mudado');
     });
+  },
+  arquivarCategoria(b) {
+    const id = b.dataset.id, nome = opcoes('produto')[id], dela = daCat(id).filter((p) => p.ativo !== false);
+    confirmar(`Arquivar “${nome}”?`, `${dela.length ? `Os produtos saem da venda: ${dela.map((p) => p.nome).join(', ')}. ` : ''}O histórico fica guardado e dá para voltar.`, 'Arquivar', async () => {
+      await lancarVarios([{ tipo: 'categoria', dados: { grupo: 'produto', chave: id, nome, arquivada: true, junto: dela.map((p) => p.pid) } },
+        ...dela.map((p) => ({ tipo: 'produto', dados: { pid: p.pid, nome: p.nome, ativo: false } }))], 'Categoria arquivada');
+    });
+  },
+  async voltarCategoria(b) {
+    const id = b.dataset.id, c = app.E.categorias.get(`produto:${id}`);
+    await lancarVarios([{ tipo: 'categoria', dados: { grupo: 'produto', chave: id, arquivada: false } },
+      ...(c.junto || []).map((pid) => app.E.produtos.get(pid)).filter((p) => p && !p.apagado).map((p) => ({ tipo: 'produto', dados: { pid: p.pid, nome: p.nome, ativo: true } }))], 'Categoria de volta');
+    app.concluir();
   },
   novaCategoria(b) {
     const tipo = b.dataset.id;
