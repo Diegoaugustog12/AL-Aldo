@@ -149,6 +149,7 @@ export const TELAS = {
       ${campo('O que aplicou', 'remedio', 'required maxlength="60" placeholder="Nome do frasco"')}
       <fieldset><legend>Em quem (pode marcar vários)</legend>${busca('emquem', 'Procurar animal')}<div class="fichas">${lista.map((a) =>
         `<label ${achavel('emquem', a.nome)}><input type="checkbox" name="aid" value="${a.aid}" ${a.aid === id ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div></fieldset>
+      <button type="button" class="link" data-a="ir" data-tela="novoAnimal">+ Novo animal</button>
       ${campo('Dia', 'data', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
       ${grupo('Precisa repetir?', fichas('repetir', [['', 'Não'], ['15', '15 dias'], ['21', '21 dias'], ['30', '30 dias'], ['180', '6 meses'], ['365', '1 ano'], ['outra', 'Outra data']], ''))}
       <div data-so="outra" hidden>${campo('Repetir no dia', 'quando', 'type="date"')}</div>
@@ -234,12 +235,12 @@ export const ACOES = {
     if (um ? categoria(um) === 'queijo' : b.dataset.id === 'queijo') return ACOES.fazerQueijo();
     if (b.dataset.id === 'horta' && !daCategoria('horta').length) return ACOES.novaProducao(b);
     const tipo = um ? 'outro' : b.dataset.id, lista = um ? [um] : daCategoria(tipo);
-    const titulo = um ? `Fiz ${esc(um.nome)}` : PRODUCOES[tipo].titulo;
+    const titulo = um ? `${um.colhe ? 'Colhi' : 'Fiz'} ${esc(um.nome)}` : PRODUCOES[tipo].titulo;
     if (!lista.length) return folha(`<h2>${PRODUCOES[tipo].titulo}</h2><p>${PRODUCOES[tipo].falta}</p><button type="button" class="botao" data-a="novoDaProducao">Cadastrar produto</button>`);
-    const leites = tipo === 'queijo' || um ? daCategoria('leite') : [];
+    const leites = tipo === 'queijo' || (um && !um.colhe) ? daCategoria('leite') : [];
     const p0 = lista[0], rotulo = tipo === 'ovo' ? 'Quantos ovos' : tipo === 'leite' ? 'Quantos litros' : `Quanto fez (${lista.length > 1 ? 'un ou kg' : p0.un})`;
     // O sítio não guarda estoque: o que se colhe vai para a loja, menos o que ficou em casa ou saiu para fora.
-    const colheita = !um && ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
+    const colheita = um ? Boolean(um.colhe) : ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
     const destino = !colheita ? '' : `<h3>Para onde vai?</h3><p class="apoio">O que não for marcado abaixo vai para a loja.</p>
       ${campo('Ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}
       ${campo('Foi para cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
@@ -308,9 +309,9 @@ export const ACOES = {
     });
   },
   novaProducao(b) {
-    const queijo = b.dataset.id === 'queijo', horta = b.dataset.id === 'horta';
-    folha(`<h2>${queijo ? 'Novo tipo de queijo' : horta ? 'Nova planta da horta' : 'Nova produção'}</h2>
-      ${campo(horta ? 'O que você planta' : 'O que você faz', 'nome', `required maxlength="40" list="ideias" placeholder="${queijo ? 'Ex.: Queijo meia cura' : horta ? 'Ex.: Alface' : 'Ex.: Manteiga'}"`)}
+    const queijo = b.dataset.id === 'queijo', horta = b.dataset.id === 'horta', colhe = b.dataset.id === 'sitio';
+    folha(`<h2>${queijo ? 'Novo tipo de queijo' : horta ? 'Nova planta da horta' : colhe ? 'O que mais o sítio dá?' : 'Nova produção'}</h2>
+      ${campo(horta ? 'O que você planta' : colhe ? 'Nome' : 'O que você faz', 'nome', `required maxlength="40" list="ideias" placeholder="${queijo ? 'Ex.: Queijo meia cura' : horta ? 'Ex.: Alface' : colhe ? 'Ex.: Mel, banana, lenha' : 'Ex.: Manteiga'}"`)}
       <datalist id="ideias">${['Manteiga', 'Requeijão', 'Doce de leite', 'Iogurte', 'Linguiça', 'Mel'].map((x) => `<option value="${x}">`).join('')}</datalist>
       ${grupo('Conta em', fichas('un', { un: 'unidade', kg: 'quilo', L: 'litro' }, queijo ? 'un' : 'kg'))}
       ${campo('Preço de venda (R$)', 'preco', num, 'Deixe vazio se é só para casa.')}<button class="botao">Criar</button>`, async (f) => {
@@ -318,7 +319,7 @@ export const ACOES = {
       if ([...app.E.produtos.values()].some((p) => !p.apagado && simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
       let preco = 0;
       if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
-      fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : horta ? 'horta' : 'derivado', ativo: true, ...(!queijo && !horta && { faz: true }) }, `${nome} criado`);
+      fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : horta ? 'horta' : colhe ? 'outro' : 'derivado', ativo: true, ...(colhe && { colhe: true }), ...(!queijo && !horta && !colhe && { faz: true }) }, `${nome} criado`);
       if (queijo) ACOES.fazerQueijo(); // volta para o lote, já com o queijo novo
       if (horta) ACOES.produzir(b);
     });

@@ -43,6 +43,7 @@ export const TELAS = {
       ${e ? '' : `${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
       ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}`}
       ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)).join('')) : ''}
+      <button type="button" class="link" data-a="ir" data-tela="produto">+ Novo produto</button>
       ${campo('Outra coisa ou observação', 'obs', `maxlength="100" placeholder="Ex.: 1 leitão limpo" value="${esc(e?.obs || '')}"`)}
       ${campo('Valor combinado (R$)', 'total', `${num} value="${e && e.total !== soma ? emTexto(e.total, 100, 2) : ''}"`, 'Vazio = soma dos produtos')}
       ${campo('Entregar no dia', 'data', `type="date" required value="${e?.data || somarDias(diaLocal(), 1)}" min="${e && e.data < diaLocal() ? e.data : diaLocal()}"`)}

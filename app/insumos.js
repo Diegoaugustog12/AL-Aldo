@@ -42,6 +42,7 @@ export const TELAS = {
       <h2 class="titulo-grupo">Buscar ou entregar (se quiser)</h2>
       ${campo('Valor já fechado da viagem (R$)', 'valor', `${num} value="${valorDe(r.viagem?.valor)}"`, 'Se não souber, preencha abaixo.')}
       ${lista('carro:').length ? grupo('Carro', fichas('carro', Object.fromEntries(lista('carro:').map((c) => [c.id, c.nome])), r.viagem?.carro || '')) : ''}
+      <button type="button" class="link" data-a="carro" data-id="">+ Novo carro</button>
       ${campo('Km ida e volta', 'km', `inputmode="decimal" value="${numeroDe(r.viagem?.km)}"`)}
       ${campo('Dia de serviço (R$)', 'dia', `${num} value="${valorDe(r.viagem?.dia)}"`)}
       ${campo('Frete ou pedágio (R$)', 'pedagio', `${num} value="${valorDe(r.viagem?.pedagio)}"`)}
@@ -56,6 +57,7 @@ function ficha(chave, id, titulo, corpo, ler) {
   folha(`<h2>${titulo}</h2>${corpo}<button class="botao">Salvar</button>${id ? '<button type="button" class="link perigo" id="tirar">Excluir</button>' : ''}`, async (f) => {
     const d = ler(f); if (!d) return;
     fechar(); await lancar('config', { [`${chave}:${id || banco.novoId()}`]: d }, 'Salvo');
+    app.desenhar();
   });
   const tirar = document.querySelector('#tirar');
   if (tirar) tirar.onclick = () => { fechar(); confirmar('Excluir?', 'Sai da conta.', 'Excluir', () => lancar('config', { [`${chave}:${id}`]: null }, 'Excluído')); };
@@ -101,7 +103,7 @@ export const ACOES = {
     folha(`<h2>O que vai no ${esc(p.nome)}</h2>${grupo('Insumo', fichas('iid', Object.fromEntries(todos.map((i) => [i.iid, `${i.nome} (${Object.keys(MEDIDAS[i.un]).join(' ou ')})`])), todos[0].iid))}
       ${campo('Quanto', 'qtd', 'inputmode="decimal" required')}${grupo('Medida', fichas('medida', { g: 'g', kg: 'kg', ml: 'ml', L: 'litro', un: 'unidade' }, ''))}
       ${campo('A cada quantos', 'cada', 'inputmode="decimal" required value="1"')}${grupo('De quê', fichas('base', { un: `${p.un} pronto`, ...(feito && { leite: 'litro de leite' }) }, 'un'))}
-      <button class="botao">Adicionar</button>`, async (f) => {
+      <button class="botao">Adicionar</button><button type="button" class="link" data-a="insumo" data-id="loja:">+ Novo insumo</button>`, async (f) => {
       const i = app.E.itens.get(f.querySelector('[name=iid]:checked').value), medidas = MEDIDAS[i.un];
       const marcada = f.querySelector('[name=medida]:checked')?.value, vale = medidas[marcada || Object.keys(medidas)[0]];
       if (!vale) return torrada(`${i.nome} é medido em ${Object.keys(medidas).join(' ou ')}.`);

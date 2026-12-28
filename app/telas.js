@@ -204,7 +204,9 @@ const TELAS = {
     const feito = (cat) => app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === cat).reduce((t, x) => t + x.qtd, 0);
 return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Lembretes' }) + rapidos('Anotar colheita',
       // O sítio tira e colhe; quem prepara para vender é a loja.
-      [['leite', 'Tirei leite'], ['ovo', 'Colhi ovos'], ['horta', 'Colhi na horta']].filter(([c]) => cadastro.temCategoria(c)).map(([c, nome]) => [c, nome, `data-a="produzir" data-id="${c}"`]))
+      [['leite', 'Tirei leite'], ['ovo', 'Colhi ovos'], ['horta', 'Colhi na horta']].filter(([c]) => cadastro.temCategoria(c)).map(([c, nome]) => [c, nome, `data-a="produzir" data-id="${c}"`])
+        .concat(produtosAtivos().filter((p) => p.colhe).map((p) => ['horta', `Colhi ${esc(p.nome)}`, `data-a="produzir" data-id="${p.pid}"`]),
+          banco.pode('producao') || banco.pode('animais') ? [['mais', 'Mais', 'data-a="novaProducao" data-id="sitio"']] : []))
       + sitio.anotadoHoje()
       + blocos('Animais', [
         ['leite', 'Vacas de leite', 'data-a="ir" data-tela="ordenha"'],
