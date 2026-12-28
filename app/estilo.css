@@ -587,3 +587,15 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .opcao input { accent-color: var(--tinta); }
 .rapidos { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
 .produto .preco { font-size: 14px; white-space: nowrap; }
+
+/* Ranking dos mais vendidos */
+.ranking { background: linear-gradient(160deg, #2a2118, #111); border-radius: 22px; padding: 14px 12px 12px; margin: 14px 0 6px; }
+.ranking h2 { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; color: #ffd66b; font-size: 21px; }
+.ranking h2 svg { width: 26px; height: 26px; }
+.ranking .produtos { grid-template-columns: 1fr; gap: 8px; }
+.ranking .produto { position: relative; padding-left: 52px; }
+.posto { position: absolute; left: 10px; top: 50%; translate: 0 -50%; z-index: 1; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 15px; background: #e9e9ee; color: #111; pointer-events: none; }
+.posto-1 .posto { background: linear-gradient(145deg, #ffe28a, #e6a400); box-shadow: 0 0 0 3px rgba(255, 214, 107, .45); width: 40px; height: 40px; left: 8px; font-size: 17px; }
+.posto-2 .posto { background: linear-gradient(145deg, #f4f6f8, #a9b2bd); box-shadow: 0 0 0 3px rgba(169, 178, 189, .4); }
+.posto-3 .posto { background: linear-gradient(145deg, #f0bf8f, #b06f36); box-shadow: 0 0 0 3px rgba(176, 111, 54, .35); }
+.ranking .produto.posto-1 { background: linear-gradient(100deg, #fff4cf, #fff 70%); }
