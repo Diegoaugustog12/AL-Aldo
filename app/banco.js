@@ -222,6 +222,13 @@ export async function mudarAcesso(alvo, email, senha) {
   if (email && alvo === meuId()) situacao.sessao.email = email;
   await sincronizar();
 }
+// Foto do perfil: na nuvem, para a equipe ver; sem nuvem, só neste aparelho.
+export const minhaFoto = () => { try { return temNuvem ? equipe.find((m) => m.user_id === meuId())?.foto || '' : localStorage.getItem('sitio-foto') || ''; } catch { return ''; } };
+export async function salvarFoto(foto) {
+  if (!temNuvem) { try { localStorage.setItem('sitio-foto', foto); } catch { /* sem guardar */ } return; }
+  await funcao('salvar_foto', { foto });
+  await sincronizar();
+}
 export async function zerar() {
   if (temNuvem) { await funcao('zerar_tudo', {}); return sincronizar(); }
   await gravar((s) => s.clear());

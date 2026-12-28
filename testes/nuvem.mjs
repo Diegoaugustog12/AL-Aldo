@@ -63,7 +63,8 @@ export async function servidor(db, porta) {
       }
       if (u.pathname === '/rest/v1/zeragem') return fim(200, await como(db, uid, 'select quando from zeragem'));
       if (u.pathname.startsWith('/rest/v1/rpc/')) {
-        if (u.pathname.endsWith('zerar_tudo')) await como(db, uid, 'select zerar_tudo()');
+        if (u.pathname.endsWith('salvar_foto')) await como(db, uid, 'select salvar_foto($1)', [j.foto]);
+        else if (u.pathname.endsWith('zerar_tudo')) await como(db, uid, 'select zerar_tudo()');
         else await como(db, uid, 'select mudar_acesso($1,$2,$3)', [j.alvo, j.novo_email, j.nova_senha]);
         return fim(204);
       }

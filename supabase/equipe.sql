@@ -166,4 +166,16 @@ end $$;
 revoke all on function public.mudar_acesso(uuid, text, text), public.zerar_tudo() from public, anon;
 grant execute on function public.mudar_acesso(uuid, text, text), public.zerar_tudo() to authenticated;
 
+-- Foto do perfil (imagem pequena, cada um muda a própria).
+alter table public.membros add column if not exists foto text not null default '';
+create or replace function public.salvar_foto(foto text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not coalesce(public.sou_membro(), false) then raise exception 'sem_permissao'; end if;
+  if foto <> '' and (length(foto) > 150000 or foto !~ '^data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+$') then raise exception 'foto_invalida'; end if;
+  update public.membros set foto = salvar_foto.foto where user_id = auth.uid();
+end $$;
+revoke all on function public.salvar_foto(text) from public, anon;
+grant execute on function public.salvar_foto(text) to authenticated;
+
 select nome, admin, ativo from public.membros order by ativo desc, nome;

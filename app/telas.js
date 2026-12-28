@@ -129,7 +129,7 @@ function inicioEquipe() {
     <h2 class="titulo-grupo">Suas tarefas de hoje</h2>${minhas.length ? `<div class="lista">${minhas.map(tarefas.linha).join('')}</div>` : '<p class="apoio">Nada para hoje.</p>'}
     ${[['vender', 'Vender'], ['fiado', 'Receber fiado'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
     <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>
-    <button class="link" data-a="situacao">Perfil e ajustes</button>` };
+` };
 }
 
 const TELAS = {
@@ -152,7 +152,6 @@ const TELAS = {
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
       ${avisos.lembretes}
-      <button class="link" data-a="situacao">Perfil e ajustes</button>
       ${banco.demo ? '<button class="botao claro" data-a="demo" data-sim="">Sair da demonstração</button>' : ''}
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
@@ -345,11 +344,10 @@ const TELAS = {
 
   ajustes() {
     const s = banco.situacao, n = banco.pendentes();
-    return { titulo: 'Ajustes', corpo: `
-      <button class="botao" data-a="ir" data-tela="perfil">Meu perfil</button>
-      <div class="carta"><h2>${banco.demo ? 'Demonstração' : !banco.temNuvem ? 'Modo teste' : n ? `${n} esperando para enviar` : 'Tudo salvo na nuvem'}</h2>
-        <p>${banco.demo ? 'Dados inventados. Nada é salvo nem enviado.' : s.soMemoria ? 'Aqui na prévia nada fica guardado: ao fechar, some tudo.' : !banco.temNuvem ? 'Tudo fica só neste aparelho. A nuvem ainda não foi ligada.' : n ? 'Está guardado neste celular. Vai sozinho quando tiver internet com o app aberto.' : 'O outro celular já pode receber.'}</p>
-        ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>
+    return { titulo: 'Ajustes', corpo: `<h2 class="titulo-grupo">Ajustes</h2>
+      ${banco.demo ? '' : `<div class="carta"><h2>${!banco.temNuvem ? 'Modo teste' : n ? `${n} esperando para enviar` : 'Tudo salvo na nuvem'}</h2>
+        <p>${s.soMemoria ? 'Aqui na prévia nada fica guardado: ao fechar, some tudo.' : !banco.temNuvem ? 'Tudo fica só neste aparelho. A nuvem ainda não foi ligada.' : n ? 'Está guardado neste celular. Vai sozinho quando tiver internet com o app aberto.' : 'O outro celular já pode receber.'}</p>
+        ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>`}
       ${s.recusados ? `<p class="negativo">${s.recusados} lançamento(s) sem permissão não foram enviados.</p>` : ''}
       ${banco.temNuvem ? `<button class="botao" data-a="sincronizar">Enviar agora</button><button class="botao claro" data-a="sairApp">Sair deste login</button>` : ''}
       <button class="botao claro" data-a="letraMaior">Letra grande: ligar ou desligar</button>
@@ -419,7 +417,7 @@ Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS
 const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
-const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'ajustes', 'perfil'];
+const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'fornecedores', 'novaLoja', 'promocoes'],
@@ -463,7 +461,7 @@ function desenhar(rolarTopo) {
   const de = { animal: app.E.animais, verProduto: app.E.produtos, entrada: app.E.produtos, cliente: app.E.clientes }[tela];
   if (de && !de.has(id)) return voltar();
   const t = TELAS[tela]({ id });
-  $('#topo').innerHTML = `${pilha.length > 1 ? '<button class="voltar" data-a="voltar" aria-label="Voltar">‹</button>' : `<img class="marca" src="${MARCA}" alt="AL Produtos Caipira">`}<h1>${t.titulo}</h1><button class="sinal" id="sinal" data-a="situacao"></button>`;
+  $('#topo').innerHTML = `${pilha.length > 1 ? '<button class="voltar" data-a="voltar" aria-label="Voltar">‹</button>' : `<button class="avatar" data-a="situacao" aria-label="Meu perfil"><img class="marca" src="${esc(banco.minhaFoto() || MARCA)}" alt=""></button>`}<h1>${t.titulo}</h1><button class="sinal" id="sinal" data-a="situacao"></button>`;
   const m = $('main');
   m.innerHTML = (banco.situacao.precisaEntrar ? '<div class="carta aviso"><h2>Entre de novo para enviar</h2><p>Pode continuar usando. O que lançar fica guardado aqui.</p><button class="botao" data-a="reentrar">Entrar</button></div>' : '') + t.corpo;
   m.className = t.carrinho && carrinho.size ? (cestaAberta ? 'com-carrinho aberta' : 'com-carrinho') : '';
@@ -632,7 +630,7 @@ const ACOES = {
     });
   },
   letraMaior() { letraGrande(!document.documentElement.classList.contains('letra-grande')); },
-  situacao: () => { if (aqui().tela !== 'ajustes') ir('ajustes'); },
+  situacao: () => { if (aqui().tela !== 'perfil') ir('perfil'); },
   sincronizar: () => banco.sincronizar().then(() => desenhar()),
   reentrar: () => desenharLogin(),
   trocarLogin(b) { cadastrando = Boolean(b.dataset.novo); desenharLogin(); },
@@ -932,6 +930,10 @@ Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
 Object.assign(TELAS, rebanho.TELAS, equipe.TELAS);
+// Perfil e ajustes são uma página só, aberta pela foto no canto.
+const ajustes = TELAS.ajustes;
+delete TELAS.ajustes;
+TELAS.perfil = () => { const p = perfil.TELAS.perfil(); return { ...p, corpo: p.corpo + ajustes().corpo }; };
 Object.assign(FORMULARIOS, cadastro.FORMULARIOS);
 Object.assign(ACOES, promo.ACOES, sitio.ACOES, compras.ACOES, analise.ACOES, prazoFiado.ACOES, valer.ACOES, encomendas.ACOES, tarefas.ACOES, equipe.ACOES);
 Object.assign(FORMULARIOS, sitio.FORMULARIOS, compras.FORMULARIOS, valer.FORMULARIOS, encomendas.FORMULARIOS, tarefas.FORMULARIOS, equipe.FORMULARIOS);
@@ -967,6 +969,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'repetir' && $('[data-so=outra]')) $('[data-so=outra]').hidden = c.value !== 'outra';
   if (c.name === 'origem' && $('[data-so=compra]')) $('[data-so=compra]').hidden = c.value !== 'compra';
+  if (c.dataset.a === 'foto' && c.files[0]) await perfil.escolherFoto(c.files[0]);
   if (c.dataset.a === 'restaurar' && c.files[0]) {
     try { const n = await banco.importar(JSON.parse(await c.files[0].text())); torrada(n ? `${n} lançamentos trazidos` : 'Já estava tudo aqui'); }
     catch { torrada('Esse arquivo não é uma cópia do app.'); }

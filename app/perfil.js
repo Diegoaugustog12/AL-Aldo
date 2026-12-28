@@ -1,7 +1,20 @@
 // Perfil: a própria senha e e-mail, demonstração e começar de verdade.
 import * as banco from './banco.js';
+import { MARCA } from './marca.js';
 import { app, esc, autor, campo, folha, fechar, torrada, confirmar } from './comum.js';
 import { senha, verificarSenhas } from './equipe.js';
+
+// A foto é cortada em quadrado e diminuída antes de guardar.
+export async function escolherFoto(arquivo) {
+  let foto = '';
+  if (arquivo) try {
+    const img = await createImageBitmap(arquivo), lado = Math.min(img.width, img.height), tela = document.createElement('canvas');
+    tela.width = tela.height = 192;
+    tela.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 192, 192);
+    foto = tela.toDataURL('image/jpeg', 0.82);
+  } catch { return torrada('Não abriu essa imagem. Tente outra.'); }
+  try { await banco.salvarFoto(foto); torrada(foto ? 'Foto salva' : 'Foto tirada'); app.desenhar(); } catch (e) { torrada(e.message); }
+}
 
 const emailCampo = (valor) => campo('E-mail', 'email', `type="email" autocapitalize="none" required value="${esc(valor)}"`);
 const duas = `${senha('senha', 'Senha nova (6 ou mais)', 'minlength="6" autocomplete="new-password"')}${senha('repete', 'Escreva a senha de novo', 'minlength="6" autocomplete="new-password"')}`;
@@ -30,14 +43,18 @@ const demonstracao = () => (banco.demo
 export const TELAS = {
   perfil() {
     const s = banco.situacao.sessao;
-    const conta = !s ? '' : `<div class="carta"><h2>${esc(autor())}</h2><span>${esc(s.email || '')}</span><span class="apoio">${banco.admin() ? 'Administrador' : 'Funcionário'}</span></div>
-      <button class="botao" data-a="minhaSenha">Trocar minha senha</button>
-      ${banco.admin() ? '<button class="botao claro" data-a="meuEmail">Trocar meu e-mail</button><button class="botao claro" data-a="ir" data-tela="equipe">Senhas e e-mails da equipe</button><p class="apoio">Esqueceu a senha? Outro administrador troca para você.</p>' : ''}`;
-    return { titulo: 'Meu perfil', corpo: `${conta}${demonstracao()}` };
+    const foto = banco.minhaFoto();
+    const quem = `<div class="perfil-topo">${foto ? `<img src="${esc(foto)}" alt="">` : `<img src="${MARCA}" alt="">`}<h2>${esc(autor())}</h2>${s ? `<span>${esc(s.email || '')}</span><span class="apoio">${banco.admin() ? 'Administrador' : 'Funcionário'}</span>` : ''}
+      <label class="botao claro">${foto ? 'Trocar foto' : 'Colocar foto ou logo'}<input type="file" accept="image/*" data-a="foto" hidden></label>
+      ${foto ? '<button class="link" data-a="tirarFoto">Tirar a foto</button>' : ''}</div>`;
+    const conta = !s ? '' : `<button class="botao" data-a="minhaSenha">Trocar minha senha</button>
+      ${banco.admin() ? '<button class="botao claro" data-a="meuEmail">Trocar meu e-mail</button><button class="botao claro" data-a="ir" data-tela="equipe">Equipe: funcionários e senhas</button>' : ''}`;
+    return { titulo: 'Meu perfil', corpo: `${quem}${conta}${demonstracao()}` };
   },
 };
 
 export const ACOES = {
+  tirarFoto() { escolherFoto(null); },
   minhaSenha() { trocarSenha(banco.meuId()); },
   meuEmail() { trocarEmail(banco.meuId(), banco.situacao.sessao.email || ''); },
   demo(b) { banco.ligarDemo(Boolean(b.dataset.sim)); location.reload(); },

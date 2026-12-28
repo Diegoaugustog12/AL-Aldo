@@ -197,7 +197,10 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await ctx.close();
 });
 test('perfil: troca a senha e zera tudo nos dois celulares', async () => {
-  await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('main >> text=Perfil e ajustes'); await A.p.click('text=Meu perfil');
+  await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('[aria-label="Meu perfil"]');
+  const png = await A.p.screenshot();
+  await A.p.setInputFiles('[data-a=foto]', { name: 'f.png', mimeType: 'image/png', buffer: png }); await A.p.waitForSelector('text=Foto salva');
+  await A.p.waitForSelector('.perfil-topo img[src^="data:image/jpeg"]');
   await A.p.click('text=Trocar minha senha'); await A.p.fill('dialog [name=senha]', 'nova123'); await A.p.fill('dialog [name=repete]', 'nova123');
   await A.p.click('text=Trocar a senha'); await A.p.waitForSelector('text=Senha trocada');
   await A.p.click('text=Zerar e começar'); await A.p.fill('dialog [name=palavra]', 'zerar'); await A.p.click('text=Zerar tudo'); await A.p.waitForSelector('text=Zerado');
