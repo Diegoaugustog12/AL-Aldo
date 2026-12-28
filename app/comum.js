@@ -44,7 +44,9 @@ export const achavel = (chave, nome, cat = '') => `data-acha="${chave}" data-nom
 export function filtrar(onde = document) {
   const achados = new Map();
   for (const el of $$('[data-acha]', onde)) {
-    const k = el.dataset.acha, ok = el.dataset.nome.includes(simples(app.busca[k] || '')) && (!app.filtro[k] || el.dataset.cat.split(' ').includes(app.filtro[k]));
+    const k = el.dataset.acha, ok = el.dataset.nome.includes(simples(app.busca[k] || '')) && (!app.filtro[k] || el.dataset.cat.split(' ').includes(app.filtro[k]))
+      // Na busca em "Todos", o mesmo produto não aparece duas vezes.
+      && !('repetido' in el.dataset && app.busca[k] && !app.filtro[k]);
     el.hidden = !ok;
     achados.set(k, (achados.get(k) || 0) + ok);
   }

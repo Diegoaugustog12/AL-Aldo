@@ -5,6 +5,7 @@ import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, 
 import { entender } from './fala.js';
 import { abas, calendario, perguntarCalendario } from './sitio.js';
 import { arquivados } from './segurar.js';
+import { camposRepetir, lerRepetir, outroHorario, proxima, resumo, regraAgenda } from './repetir.js';
 import { colegas, grupos, meusGrupos, marcas, marcadas, novaFuncao } from './equipe.js';
 
 export const PRIORIDADES = { baixa: 'Pequena', media: 'Média', alta: 'Urgente' };
@@ -35,7 +36,7 @@ function lerDestino(f) {
 }
 export const falta = (t) => t.itens.filter((i) => !i.ok).map((i) => i.nome);
 const tarefa = (tid) => app.E.tarefas.get(tid);
-const naAgenda = (t) => ({ rid: t.tid, data: t.data, hora: t.hora, texto: t.texto, nota: t.itens.map((i) => i.nome).join(', ') });
+const naAgenda = (t) => ({ rid: t.tid, data: t.data, hora: t.hora, horas: t.horas, regra: regraAgenda(t.rep), texto: t.texto, nota: t.itens.map((i) => i.nome).join(', ') });
 const item = (nome, ok = false) => `<button type="button" class="preciso" data-a="tenho_" data-nome="${esc(nome)}" aria-pressed="${ok}">${esc(nome)}</button>`;
 const naTela = (f) => [...f.querySelectorAll('.preciso')].map((b) => ({ nome: b.dataset.nome, ok: b.getAttribute('aria-pressed') === 'true' }));
 function juntar(f, texto) { f.querySelector('.precisos').insertAdjacentHTML('beforeend', linhas(texto).map((n) => item(n)).join('')); }
@@ -44,10 +45,10 @@ const linhas = (texto) => texto.split(/[\n,;]+/).map((s) => s.trim().slice(0, 40
 export function linha(t) {
   const para = comEquipe() ? destino(t) : [];
   const quem = !comEquipe() ? '' : `${para.length ? `para ${esc(para.join(', '))}` : 'sem destino'}${t.de && t.de !== banco.meuId() ? ` · por ${esc(colegas().find((m) => m.user_id === t.de)?.nome || quem(t.por))}` : ''}`;
-  const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora].filter(Boolean).join(' · ');
+  const quando = [t.data ? `${prazo(t.data)} · ${dataBr(t.data)}` : '', t.hora, resumo(t)].filter(Boolean).join(' · ');
   const n = falta(t).length;
   return `<div class="tarefa ${t.prioridade}" ${achavel('tarefas', t.texto, [...t.grupos, ...t.pessoas].map(chave).join(' '))}><button class="marca" data-a="tarefaFeita" data-id="${t.tid}" aria-label="Feito: ${esc(t.texto)}"></button>
-    <div class="corpo"><button class="nome" ${podeMudar(t) ? `data-a="mudarTarefa" data-id="${t.tid}" data-segurar="tarefa:${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}${quem ? `<small>${quem}</small>` : ''}</button>
+    <div class="corpo"><button class="nome" ${podeMudar(t) ? `data-a="mudarTarefa" data-id="${t.tid}" data-segurar="tarefa:${t.tid}"` : ''}>${esc(t.texto)}${n ? ` <em class="selo importante">falta ${n}</em>` : ''}${quando ? `<small class="${diasAte(t.data) < 0 ? 'negativo' : ''}">${quando}</small>` : ''}${quem ? `<small>${quem}</small>` : ''}${t.ultima ? `<small>última: ${dia(t.ultima.em)}</small>` : ''}</button>
     ${t.itens.length ? `<div class="precisos">${t.itens.map((i, n) => `<button class="preciso" data-a="marcarItem" data-id="${t.tid}" data-n="${n}" aria-pressed="${i.ok}">${esc(i.nome)}</button>`).join('')}</div>` : ''}</div></div>`;
 }
 // Quem fez o quê nos últimos 7 dias.
@@ -77,7 +78,7 @@ export const TELAS = {
       <div class="com-mic">${campo('O que fazer', 'texto', `required maxlength="60" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
       ${comEquipe() ? paraQuem() : ''}
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, 'media'))}
-      <div class="duas">${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}${campo('Hora', 'hora', 'type="time"')}</div>
+      ${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}${camposRepetir()}
       <div class="com-mic">${campo('O que preciso', 'novoItem', 'maxlength="40" placeholder="Ex.: martelo" enterkeyhint="done"')}<button type="button" class="mic" data-a="porItem" aria-label="Pôr na lista">${icone('mais')}</button></div>
       <div class="precisos"></div>
       <button class="botao">Salvar</button></form>` };
@@ -86,16 +87,19 @@ export const TELAS = {
 
 export const FORMULARIOS = {
   async tarefa(f) {
-    const texto = f.elements.texto.value.trim(), data = f.elements.data.value;
+    const texto = f.elements.texto.value.trim();
     if (!texto) return;
+    const quando = lerRepetir(f);
+    if (!quando) return;
     const para = comEquipe() ? lerDestino(f) : {};
     if (!para) return torrada('Escolha para quem é a tarefa.');
-    const d = { tid: banco.novoId(), texto, data, ...para, de: banco.meuId(), prioridade: f.elements.prioridade.value, hora: data ? f.elements.hora.value : '', itens: [...naTela(f), ...linhas(f.elements.novoItem.value).map((nome) => ({ nome, ok: false }))] };
-    if (await lancar('tarefa', d, 'Tarefa anotada')) app.concluir(data ? () => perguntarCalendario(naAgenda(d)) : undefined);
+    const d = { tid: banco.novoId(), texto, ...quando, ...para, de: banco.meuId(), prioridade: f.elements.prioridade.value, itens: [...naTela(f), ...linhas(f.elements.novoItem.value).map((nome) => ({ nome, ok: false }))] };
+    if (await lancar('tarefa', d, 'Tarefa anotada')) app.concluir(d.data ? () => perguntarCalendario(naAgenda(d)) : undefined);
   },
 };
 
 export const ACOES = {
+  outroHorario,
   porItem(b) { const c = b.form.elements.novoItem; juntar(b.form, c.value); c.value = ''; c.focus(); },
   tenho_(b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); },
   falarTarefa(b) {
@@ -119,7 +123,12 @@ export const ACOES = {
     const n = Number(b.dataset.n);
     await lancar('tarefa', { tid: b.dataset.id, marca: { n, ok: !tarefa(b.dataset.id).itens[n].ok } });
   },
-  async tarefaFeita(b) { await lancar('tarefa', { tid: b.dataset.id, feito: true }, 'Tarefa feita'); },
+  async tarefaFeita(b) {
+    const t = tarefa(b.dataset.id);
+    if (!t.rep) return void await lancar('tarefa', { tid: t.tid, feito: true }, 'Tarefa feita');
+    const p = proxima(t);
+    await lancar('tarefa', { tid: t.tid, fez: true, ...p }, `Feita. Próxima: ${dataBr(p.data)} ${p.hora}`);
+  },
   async reabrirTarefa(b) { await lancar('tarefa', { tid: b.dataset.id, feito: false }, 'Voltou para a lista'); },
   agendarTarefa(b) {
     if (app.previa) return torrada('Na prévia a agenda não abre.');
@@ -127,18 +136,20 @@ export const ACOES = {
   },
   mudarTarefa(b) {
     const t = tarefa(b.dataset.id);
-    folha(`<h2>${esc(t.texto)}</h2><div class="duas">${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${campo('Hora', 'hora', `type="time" value="${t.hora || ''}"`)}</div>
+    folha(`<h2>${esc(t.texto)}</h2>${campo('Dia (se quiser)', 'data', `type="date" value="${t.data}"`)}${camposRepetir(t)}
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, t.prioridade))}
       ${comEquipe() ? paraQuem(t) : ''}
       ${campo('Colocar mais coisas na lista', 'mais', 'maxlength="120" placeholder="Ex.: serrote, luva"')}<button class="botao">Salvar</button>
       <div class="duas">${t.data ? `<button type="button" class="botao claro" data-a="agendarTarefa" data-id="${t.tid}">Pôr na agenda</button>` : ''}<button type="button" class="botao claro" data-a="apagarTarefa" data-id="${t.tid}">Apagar</button></div>`, async (f) => {
-      const d = { tid: t.tid, data: f.elements.data.value, hora: f.elements.data.value ? f.elements.hora.value : '', prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
+      const quando = lerRepetir(f);
+      if (!quando) return;
+      const d = { tid: t.tid, ...quando, prioridade: f.elements.prioridade.value, mais: linhas(f.elements.mais.value) };
       const para = comEquipe() ? lerDestino(f) : null;
       if (comEquipe() && !para) return torrada('Escolha para quem é a tarefa.');
       const igual = (a, b) => JSON.stringify([a.todos, [...a.grupos].sort(), [...a.pessoas].sort()]) === JSON.stringify([b.todos, [...b.grupos].sort(), [...b.pessoas].sort()]);
       fechar();
       if (!para || igual(para, t)) return void lancar('tarefa', d, 'Tarefa mudada');
-      await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: t.texto, data: d.data, hora: d.hora, prioridade: d.prioridade,
+      await lancarVarios([{ tipo: 'tarefa', dados: { tid: t.tid, apagada: true } }, { tipo: 'tarefa', dados: { tid: banco.novoId(), texto: t.texto, data: d.data, hora: d.hora, rep: d.rep, horas: d.horas, prioridade: d.prioridade,
         itens: [...t.itens, ...d.mais.map((nome) => ({ nome, ok: false }))], ...para, de: t.de || banco.meuId(), por: t.por } }], 'Tarefa mudada');
     });
   },
@@ -153,3 +164,15 @@ globalThis.document?.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.name !== 'novoItem') return;
   e.preventDefault(); juntar(e.target.form, e.target.value); e.target.value = '';
 });
+
+// Com o app aberto, avisa na hora da tarefa. Com ele fechado, quem toca é a agenda do celular.
+const avisadas = new Set();
+setInterval(() => {
+  if (!app.E) return;
+  const agora = new Date(), hora = agora.toTimeString().slice(0, 5);
+  for (const t of abertas()) {
+    const marca = t.tid + t.data + t.hora;
+    if (t.data !== diaLocal(agora) || !t.hora || t.hora > hora || avisadas.has(marca)) continue;
+    avisadas.add(marca); navigator.vibrate?.(300); torrada(`Hora: ${t.texto}`);
+  }
+}, 30000);

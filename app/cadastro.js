@@ -4,7 +4,7 @@ import { app, esc, icone, fichas, grupo, campo, num, emTexto, folha, fechar, con
 import * as banco from './banco.js';
 
 const BASE = {
-  produto: { queijo: 'Queijos', leite: 'Leite', ovo: 'Ovos', derivado: 'Manteiga e doces', carne: 'Carnes', outro: 'Outros' },
+  produto: { queijo: 'Queijos', leite: 'Leite', ovo: 'Ovos', horta: 'Horta', derivado: 'Manteiga e doces', carne: 'Carnes', outro: 'Outros' },
   bicho: { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' },
 };
 const ativos = () => [...app.E.produtos.values()].filter((p) => p.ativo !== false);
@@ -42,7 +42,7 @@ export async function criarCategoria(tipo, nome) {
 }
 
 // ---------- Listas livres: categorias que são só um nome ----------
-const BASE_LIVRE = { motivo: ['Casa', 'Lanche', 'Empréstimo', 'Doação'], gbicho: ['Leite de manhã', 'Leite de manhã e tarde', 'Leite à tarde', 'Na seca', 'Parindo'],
+const BASE_LIVRE = { parceiro: [], motivo: ['Casa', 'Lanche', 'Empréstimo', 'Doação'], gbicho: ['Leite de manhã', 'Leite de manhã e tarde', 'Leite à tarde', 'Na seca', 'Parindo'],
   avtipo: ['Vacinar', 'Dar remédio', 'Não tirar leite', 'Mudar de pasto', 'Observação'] };
 export function lista(tipo) {
   const todos = new Map(BASE_LIVRE[tipo].map((m) => [`${tipo}:${simples(m)}`, m]));
@@ -63,12 +63,12 @@ function janela(html) {
   document.body.append(d); d.showModal();
   return d;
 }
-const DONO = { motivo: 'dinheiro', gbicho: 'dinheiro', avtipo: 'dinheiro' };
+const DONO = { parceiro: 'dinheiro', motivo: 'dinheiro', gbicho: 'dinheiro', avtipo: 'dinheiro' };
 export function segurarOpcao(rotulo) {
   const campoDela = rotulo.querySelector('input'), { name, value } = campoDela, texto = rotulo.textContent.trim();
   const tipo = { cat: 'produto', especie: 'bicho' }[name];
   if (name === 'grupo' && (['Loja', 'Sítio', 'Casa'].includes(value) || !banco.admin())) return false;
-  if (!['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
+  if (!['cat', 'especie', 'motivo', 'gbicho', 'avtipo', 'parceiro', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
   if (DONO[name] && !banco.pode(DONO[name])) return false;
   const d = janela(`<h2>${esc(texto)}</h2>${name === 'grupo' ? '' : `<label class="campo">Nome<input value="${esc(texto)}" maxlength="30"></label><button type="button" class="botao" data-salvar>Salvar novo nome</button>`}
     <button type="button" class="botao perigo" data-excluir>Excluir</button>`);

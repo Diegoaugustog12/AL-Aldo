@@ -55,6 +55,7 @@ export function anotadoHoje() {
 
 const PRODUCOES = { leite: { titulo: 'Tirei leite', falta: 'Cadastre o produto Leite (categoria Leite, do nosso sítio).' },
   ovo: { titulo: 'Colhi ovos', falta: 'Cadastre o produto Ovos (categoria Ovos, do nosso sítio).' },
+  horta: { titulo: 'Colhi na horta', falta: 'O que você colheu? Cadastre a primeira planta.' },
   queijo: { titulo: 'Fiz queijo', falta: 'Cadastre o queijo (categoria Queijos, do nosso sítio).' } };
 
 export const TELAS = {
@@ -158,8 +159,12 @@ export const TELAS = {
 // Evento para o calendário do celular, que toca mesmo com o app fechado.
 export async function calendario(l) {
   const d = l.data.replaceAll('-', ''), limpa = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, ' ');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', 'BEGIN:VEVENT', `UID:${l.rid}@sitio`, `DTSTAMP:${d}T000000Z`,
-    `DTSTART:${d}T${(l.hora || '07:00').replace(':', '')}00`, 'DURATION:PT30M', ...(l.cada ? [`RRULE:FREQ=HOURLY;INTERVAL=${l.cada};COUNT=${l.vezes}`] : []), `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const regra = l.regra || (l.cada ? `FREQ=HOURLY;INTERVAL=${l.cada};COUNT=${l.vezes}` : '');
+  // Um evento por horário: "a cada 3 dias, às 15h e às 18h" são duas repetições.
+  const eventos = (l.horas?.length ? l.horas : [l.hora || '07:00']).flatMap((h, n) => ['BEGIN:VEVENT', `UID:${l.rid}-${n}@sitio`, `DTSTAMP:${d}T000000Z`,
+    `DTSTART:${d}T${h.replace(':', '')}00`, 'DURATION:PT30M', ...(regra ? [`RRULE:${regra}`] : []), `SUMMARY:${limpa(l.texto)}`, ...(l.nota ? [`DESCRIPTION:${limpa(l.nota)}`] : []),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(l.nota || 'Lembrete')}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']);
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sitio//PT', ...eventos, 'END:VCALENDAR'].join('\r\n');
   const arquivo = new File([ics], 'lembrete.ics', { type: 'text/calendar' });
   if (navigator.canShare?.({ files: [arquivo] })) { try { await navigator.share({ files: [arquivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const u = URL.createObjectURL(arquivo);
@@ -185,10 +190,13 @@ export const ACOES = {
     });
   },
   fazerQueijo() {
-    const queijos = daCategoria('queijo'), leites = daCategoria('leite');
+    const queijos = daCategoria('queijo'), leites = daCategoria('leite'), parceiros = listaLivre('parceiro');
     folha(`<h2>Fiz queijo</h2>${avisoCarencia('leite')}
-      ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
-      ${leites.length ? campo('Litros de leite que usou (total)', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
+      ${grupo('O leite veio de onde?', fichas('veio', { sitio: 'Do sítio', parceiro: 'De parceiro' }, 'sitio'))}
+      <div data-so="parceiro" hidden>${grupo('Qual sítio ou fazenda?', fichas('parceiro', [...parceiros.map((x) => [x, x]), ['novo', '+ Adicionar']], parceiros[0] || 'novo'))}
+        <div data-so="parceiroNovo" ${parceiros.length ? 'hidden' : ''}>${campo('Nome do parceiro', 'parceiroNovo', 'maxlength="30"')}</div></div>
+      ${leites.length > 1 ? `<div data-so="doSitio">${grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid))}</div>` : ''}
+      ${campo('Litros de leite que usou (total)', 'uso', 'inputmode="decimal" placeholder="0"')}
       <h3>Quantos fez de cada queijo?</h3>
       ${queijos.map((p) => campo(`${esc(p.nome)} (${UNIDADES[p.un]})`, `q_${p.pid}`, 'inputmode="decimal" placeholder="0"')).join('') || '<p class="apoio">Cadastre o primeiro queijo.</p>'}
       <button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro queijo</button>
@@ -200,8 +208,15 @@ export const ACOES = {
         feitos.push({ pid: p.pid, qtd: q });
       }
       if (!feitos.length) return torrada('Escreva quantos queijos fez.');
-      if (f.elements.uso?.value.trim()) {
-        const usoQtd = precisaNumero(f, 'uso', 'peso'); if (usoQtd == null) return;
+      const usou = f.elements.uso.value.trim() ? precisaNumero(f, 'uso', 'peso') : 0; if (usou == null) return;
+      // Leite de parceiro não sai do estoque do sítio: fica anotado de quem veio.
+      if (f.elements.veio.value === 'parceiro') {
+        let nome = f.elements.parceiro.value;
+        if (nome === 'novo') { nome = f.elements.parceiroNovo.value.trim(); if (!nome) return torrada('Escreva o nome do parceiro.'); await criarNaLista('parceiro', nome); }
+        for (const d of feitos) d.parceiro = nome;
+        if (usou) feitos[0].leiteParceiro = usou;
+      } else if (usou && leites.length) {
+        const usoQtd = usou;
         const usoPid = f.elements.leite?.value || leites[0].pid, leite = app.E.produtos.get(usoPid);
         if (usoQtd > leite.estoque && !f.dataset.semLeite) { f.dataset.semLeite = 1; return torrada(`Só tem ${quantia(leite.estoque, leite.un)} de leite. Toque em Salvar de novo para anotar.`); }
         Object.assign(feitos[0], { usoQtd, usoPid }); // o leite do lote sai uma vez só
@@ -213,7 +228,8 @@ export const ACOES = {
   },
   produzir(b) {
     const um = app.E.produtos.get(b.dataset.id);
-    if (!um && b.dataset.id === 'queijo') return ACOES.fazerQueijo();
+    if (um ? categoria(um) === 'queijo' : b.dataset.id === 'queijo') return ACOES.fazerQueijo();
+    if (b.dataset.id === 'horta' && !daCategoria('horta').length) return ACOES.novaProducao(b);
     const tipo = um ? 'outro' : b.dataset.id, lista = um ? [um] : daCategoria(tipo);
     const titulo = um ? `Fiz ${esc(um.nome)}` : PRODUCOES[tipo].titulo;
     if (!lista.length) return folha(`<h2>${PRODUCOES[tipo].titulo}</h2><p>${PRODUCOES[tipo].falta}</p><button type="button" class="botao" data-a="novoDaProducao">Cadastrar produto</button>`);
@@ -225,7 +241,7 @@ export const ACOES = {
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
       ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
       ${leites.length ? campo('Litros de leite que usou', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
-      ${campo('Dia e hora', 'quando', `type="datetime-local" required value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}`, async (f) => {
+      ${campo('Dia e hora', 'quando', `type="datetime-local" required value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}${tipo === 'horta' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="horta">+ Outra planta</button>' : ''}`, async (f) => {
       const p = app.E.produtos.get(f.elements.pid.value);
       let q = precisaNumero(f, 'qtd', tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
       if (tipo === 'ovo' && p.un === 'dz') q /= 12; // sem arredondar: 12 ovos fecham 1 dúzia
@@ -255,9 +271,9 @@ export const ACOES = {
     });
   },
   novaProducao(b) {
-    const queijo = b.dataset.id === 'queijo';
-    folha(`<h2>${queijo ? 'Novo tipo de queijo' : 'Nova produção'}</h2>
-      ${campo('O que você faz', 'nome', `required maxlength="40" list="ideias" placeholder="${queijo ? 'Ex.: Queijo meia cura' : 'Ex.: Manteiga'}"`)}
+    const queijo = b.dataset.id === 'queijo', horta = b.dataset.id === 'horta';
+    folha(`<h2>${queijo ? 'Novo tipo de queijo' : horta ? 'Nova planta da horta' : 'Nova produção'}</h2>
+      ${campo(horta ? 'O que você planta' : 'O que você faz', 'nome', `required maxlength="40" list="ideias" placeholder="${queijo ? 'Ex.: Queijo meia cura' : horta ? 'Ex.: Alface' : 'Ex.: Manteiga'}"`)}
       <datalist id="ideias">${['Manteiga', 'Requeijão', 'Doce de leite', 'Iogurte', 'Linguiça', 'Mel'].map((x) => `<option value="${x}">`).join('')}</datalist>
       ${grupo('Conta em', fichas('un', { un: 'unidade', kg: 'quilo', L: 'litro' }, queijo ? 'un' : 'kg'))}
       ${campo('Preço de venda (R$)', 'preco', num, 'Deixe vazio se é só para casa.')}<button class="botao">Criar</button>`, async (f) => {
@@ -265,8 +281,9 @@ export const ACOES = {
       if ([...app.E.produtos.values()].some((p) => !p.apagado && simples(p.nome) === simples(nome))) return torrada('Já existe um produto com esse nome.');
       let preco = 0;
       if (f.elements.preco.value.trim()) { preco = precisaNumero(f, 'preco', 'dinheiro'); if (preco == null) return; }
-      fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : 'derivado', ativo: true, ...(!queijo && { faz: true }) }, `${nome} criado`);
+      fechar(); await lancar('produto', { pid: banco.novoId(), nome, preco, un: f.elements.un.value, origem: 'sitio', cat: queijo ? 'queijo' : horta ? 'horta' : 'derivado', ativo: true, ...(!queijo && !horta && { faz: true }) }, `${nome} criado`);
       if (queijo) ACOES.fazerQueijo(); // volta para o lote, já com o queijo novo
+      if (horta) ACOES.produzir(b);
     });
   },
   novoDaProducao() { fechar(); app.ir('produto'); },

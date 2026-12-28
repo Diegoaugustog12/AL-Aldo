@@ -180,7 +180,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
 
   await t.test('queijo em lote e estoque mínimo', async () => {
-    await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-a=produzir][data-id=queijo]');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-a=produzir][data-id=queijo]');
     if (!(await A.p.locator('dialog [name^=q_]').count())) {
       await A.p.click('dialog >> text=+ Outro queijo').catch(() => A.p.click('dialog >> text=Cadastrar produto'));
     }
@@ -206,6 +206,32 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.waitForSelector('text=Dar remédio: Estrela'); await A.p.waitForSelector('text=de 8 em 8 horas');
     await A.p.click('main .carta button:has-text("Feito")'); await A.p.waitForSelector('text=Próximo:');
     await A.p.screenshot({ path: '/tmp/av.png' });
+  });
+
+  await t.test('tarefa que se repete com dois horários', async () => {
+    await inicio(A.p); await noSitio(A.p, 'tarefas'); await A.p.click('text=Adicionar tarefa');
+    await A.p.fill('[name=texto]', 'Aplicar remédio');
+    await A.p.click('summary:has-text("Para qual")'); await A.p.click('main label:has-text("Todos")');
+    await A.p.fill('[name=hora]', '15:00'); await A.p.click('text=+ Outro horário'); await A.p.locator('[name=hora]').nth(1).fill('18:00');
+    await A.p.click('main label:has-text("A cada X dias")'); await A.p.fill('[name=repDias]', '3'); await A.p.click('text=Salvar');
+    await A.p.waitForSelector('#porCalendario'); await A.p.keyboard.press('Escape'); await A.p.waitForSelector('#porCalendario', { state: 'hidden' });
+    const t = A.p.locator('main .tarefa:has-text("Aplicar remédio")');
+    await t.waitFor(); assert.match(await t.innerText(), /15:00[^]*a cada 3 dias \(15:00 e 18:00\)/);
+    await t.locator('.marca').click(); await A.p.waitForSelector('main .tarefa:has-text("18:00 · a cada")');
+    await t.locator('.marca').click(); await A.p.waitForSelector('main .tarefa:has-text("em 3 dias")');
+    await A.p.screenshot({ path: '/tmp/rep.png' });
+  });
+
+  await t.test('queijo com leite de parceiro e vender separado por categoria', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Fiz queijo")');
+    await A.p.click('dialog label:has-text("De parceiro")');
+    await A.p.fill('dialog [name=parceiroNovo]', 'Fazenda Boa Vista'); await A.p.fill('dialog [name=uso]', '40');
+    await A.p.locator('dialog [name^=q_]').first().fill('2'); await A.p.click('dialog >> button:has-text("Salvar")');
+    await A.p.waitForSelector('text=Queijos anotados');
+    await inicio(A.p); await A.p.click('.principal');
+    await A.p.waitForSelector('main h2:has-text("Mais vendidos")');
+    assert.ok(await A.p.locator('main [data-repetido]').count() <= 6);
+    await A.p.screenshot({ path: '/tmp/vender.png' });
   });
 
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
