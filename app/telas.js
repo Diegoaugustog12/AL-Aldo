@@ -1000,7 +1000,13 @@ try {
   $('main').innerHTML = '<div class="carta erro-caixa"><h2>O app não conseguiu abrir os dados</h2><p>Feche e abra de novo. Se continuar, não apague o ícone: o que não foi enviado está guardado nele.</p></div>';
 }
 if ('serviceWorker' in navigator && raiz) {
-  navigator.serviceWorker.register(`${raiz}sw.js`).catch(console.error);
+  // Versão nova: recarrega sozinho, sem precisar fechar o app. Nunca em cima de quem está digitando.
+  let jaTinha = Boolean(navigator.serviceWorker.controller), falta = false;
+  const recarregar = () => { if (falta && !$('main form') && !$('#folha').open && !carrinho.size) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { falta = jaTinha; jaTinha = true; recarregar(); });
+  navigator.serviceWorker.register(`${raiz}sw.js`, { updateViaCache: 'none' }).then((r) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { recarregar(); r.update().catch(() => {}); } });
+  }).catch(console.error);
 }
 
 // Nome do produto novo já marca a categoria; quem escolher outra, fica a escolhida.
