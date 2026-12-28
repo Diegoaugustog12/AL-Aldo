@@ -41,6 +41,31 @@ export async function criarCategoria(tipo, nome) {
   return ok ? chave : null;
 }
 
+// ---------- Motivos de retirada ----------
+const MOTIVOS = ['Casa', 'Lanche', 'Empréstimo', 'Doação'];
+export function motivos() {
+  const todos = new Map(MOTIVOS.map((m) => [`motivo:${simples(m)}`, m]));
+  for (const [k, v] of Object.entries(app.E.config)) if (k.startsWith('motivo:')) { if (v) todos.set(k, v); else todos.delete(k); }
+  return [...todos.values()];
+}
+export const criarMotivo = (nome) => lancar('config', { [`motivo:${simples(nome)}`]: nome });
+
+// ---------- Segurar uma categoria para excluir ----------
+// window.confirm não fecha a janela aberta, então o que já foi preenchido fica.
+export function segurarOpcao(rotulo) {
+  const campoDela = rotulo.querySelector('input'), { name, value } = campoDela, texto = rotulo.textContent.trim();
+  const tipo = { cat: 'produto', especie: 'bicho' }[name];
+  if (!['cat', 'especie', 'motivo', 'grupo', 'fid'].includes(name) || ['', 'novo', 'nova', 'outro'].includes(value)) return false;
+  if ((name === 'motivo' && !banco.pode('dinheiro')) || (name === 'grupo' && !banco.admin())) return false;
+  if (tipo && emUso(tipo, value).length) { torrada(`Em uso: ${emUso(tipo, value).map((x) => x.nome).join(', ')}`); return true; }
+  if (!window.confirm(`Excluir “${texto}”?`)) return true;
+  const feito = tipo ? lancar('categoria', { grupo: tipo, chave: value, nome: texto, apagada: true }, 'Excluído')
+    : name === 'fid' ? lancar('loja', { fid: value, ativo: false }, 'Fornecedor excluído')
+      : lancar('config', { [`${name === 'motivo' ? 'motivo' : 'funcao'}:${simples(value)}`]: false }, 'Excluído');
+  feito.then((ok) => ok && rotulo.remove());
+  return true;
+}
+
 // ---------- Bônus ----------
 export const PREMIOS = { desconto: 'Desconto', porcento: 'Porcentagem', valor: 'Valor em dinheiro', produto: 'Um produto' };
 export function bonusDe(cid) {

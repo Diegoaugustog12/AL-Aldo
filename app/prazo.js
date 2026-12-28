@@ -79,13 +79,16 @@ function contas() {
   const soma = (s) => movs.filter((m) => m.sentido === s).reduce((t, m) => t + m.valor, 0);
   const gastos = new Map();
   for (const m of movs) {
-    if (m.sentido !== 'saiu') continue;
+    if (m.sentido !== 'saiu' || m.retirada) continue;
     const chave = m.texto.trim().toLowerCase(), area = m.area === 'sitio' ? 'sitio' : 'loja', g = gastos.get(area + chave) || { titulo: m.texto, area, valor: 0 };
     g.valor += m.valor; gastos.set(area + chave, g);
   }
   const receber = [...app.E.clientes.values()].map((c) => ({ c, valor: emAberto(c).filter((x) => !x.vence || x.vence <= ate).reduce((t, x) => t + x.resta, 0) })).filter((x) => x.valor > 0);
   const pagar = [...app.E.aPagar.values()].filter((x) => !x.vence || x.vence <= ate);
-  return { de, ate, entrou: soma('entrou'), saiu: soma('saiu'), gastos: [...gastos.values()].sort((a, b) => b.valor - a.valor), receber, pagar };
+  const porMotivo = new Map();
+  for (const m of movs.filter((x) => x.retirada).sort((a, b) => a.quando.localeCompare(b.quando))) porMotivo.set(m.retirada, [...(porMotivo.get(m.retirada) || []), m]);
+  const retiradas = [...porMotivo].map(([motivo, l]) => ({ motivo, l, total: l.reduce((t, m) => t + m.valor, 0) })).sort((a, b) => b.total - a.total);
+  return { retiradas, de, ate, entrou: soma('entrou'), saiu: soma('saiu'), gastos: [...gastos.values()].sort((a, b) => b.valor - a.valor), receber, pagar };
 }
 const linha = (a, b, classe = '') => `<div class="linha"><span>${a}</span><b class="${classe}">${b}</b></div>`;
 
@@ -128,6 +131,7 @@ export const TELAS = {
       <div class="carta"><span class="apoio">${curta(x.de)} a ${curta(x.ate)}</span><span class="grande ${sobrou < 0 ? 'negativo' : ''}">${reais(sobrou)}</span>
         ${linha('Entrou', reais(x.entrou), 'barato')}${linha('Saiu', reais(x.saiu), 'negativo')}</div>
       ${[['sitio', 'Despesas do sítio'], ['loja', 'Despesas da loja']].map(([area, nome]) => { const l = x.gastos.filter((g) => g.area === area); return l.length ? dobra(`g${area}`, `<span>${nome}</span><b>${reais(l.reduce((s, g) => s + g.valor, 0))}</b>`, `<div class="carta">${l.map((g) => linha(esc(g.titulo), reais(g.valor))).join('')}</div>`) : ''; }).join('')}
+      ${x.retiradas.length ? dobra('retiradas', `<span>Retiradas pessoais</span><b>${reais(x.retiradas.reduce((s, g) => s + g.total, 0))}</b>`, x.retiradas.map((g) => `<div class="carta">${linha(`<b>${esc(g.motivo)}</b>`, reais(g.total))}</div><div class="lista">${g.l.map((m) => `<button data-a="ver" data-id="${m.id}"><span>${curta(diaLocal(new Date(m.quando)))}${m.obs ? ` · ${esc(m.obs)}` : ''}</span><span class="valor">${reais(m.valor)}</span></button>`).join('')}</div>`).join('')) : ''}
       ${anterior ? '' : `${x.receber.length ? dobra('receber', `<span>Receber até ${curta(x.ate)}</span><b>${reais(aReceber)}</b>`, `<div class="carta">${x.receber.map((r) => linha(esc(r.c.nome), reais(r.valor))).join('')}</div>`) : ''}<div class="carta">${linha('Pagar', reais(aPagar))}${linha('Fecha com', reais(sobrou + aReceber - aPagar), sobrou + aReceber - aPagar < 0 ? 'negativo' : '')}</div>`}
       <button class="botao claro" data-a="diaFechamento">Fecha ${fechaDia() ? `todo dia ${fechaDia()}` : 'no fim do mês'} · mudar</button>
       <button class="botao" data-a="mandarFechamento">Mandar fechamento</button>` };
@@ -144,7 +148,7 @@ export const ACOES = {
   },
   mandarFechamento() {
     const x = contas();
-    compartilhar(`FECHAMENTO ${curta(x.de)} a ${curta(x.ate)}\n\nEntrou ${reais(x.entrou)}\nSaiu ${reais(x.saiu)}\nSobrou ${reais(x.entrou - x.saiu)}${x.gastos.length ? `\n\nDespesas:\n${x.gastos.map((g) => `${g.titulo}: ${reais(g.valor)}`).join('\n')}` : ''}`);
+    compartilhar(`FECHAMENTO ${curta(x.de)} a ${curta(x.ate)}\n\nEntrou ${reais(x.entrou)}\nSaiu ${reais(x.saiu)}\nSobrou ${reais(x.entrou - x.saiu)}${x.gastos.length ? `\n\nDespesas:\n${x.gastos.map((g) => `${g.titulo}: ${reais(g.valor)}`).join('\n')}` : ''}${x.retiradas.length ? `\n\nRetiradas pessoais: ${reais(x.retiradas.reduce((s, g) => s + g.total, 0))}\n${x.retiradas.map((g) => `${g.motivo}: ${reais(g.total)}\n${g.l.map((m) => `  ${curta(diaLocal(new Date(m.quando)))} ${reais(m.valor)}${m.obs ? ` ${m.obs}` : ''}`).join('\n')}`).join('\n')}` : ''}`);
   },
 };
 export const escolherFecho = (v) => { anterior = v === 'anterior'; };

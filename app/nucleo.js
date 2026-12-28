@@ -164,6 +164,10 @@ export function calcular(lancamentos) {
           if (d.motivo === 'perda') perdas.push({ quando: l.criado_em, pid: d.pid, qtd: -d.delta, custo: p.custo });
         }
         break;
+      // Dinheiro tirado para uso pessoal: sai do caixa, mas não é gasto do negócio.
+      case 'retirada':
+        mov(l, 'saiu', d.valor, d.forma, `Retirada: ${d.motivo || 'sem categoria'}${d.obs ? ` (${d.obs})` : ''}`, { retirada: d.motivo || 'Sem categoria', obs: d.obs });
+        break;
       case 'despesa':
         mov(l, 'saiu', d.valor, d.forma, d.descricao, { despesa: true, area: d.area });
         for (const c of d.chegou || []) { // Compra do sítio que repõe o que se acompanha em casa.
@@ -281,6 +285,7 @@ export function resumo(estado, desde, ate) {
     if (!dentro(m.quando)) continue;
     r[m.sentido] += m.valor;
     if (m.animal) r.animais = (r.animais || 0) + m.valor;
+    if (m.retirada) r.retiradas = (r.retiradas || 0) + m.valor;
     if (m.despesa) r[m.area === 'sitio' ? 'despesasSitio' : 'despesasLoja'] += m.valor;
     if (m.sentido === 'entrou') {
       const k = m.forma === 'cartao' ? `cartao:${m.maquina || ''}` : m.forma;

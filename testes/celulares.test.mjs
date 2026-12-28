@@ -154,6 +154,23 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.screenshot({ path: '/tmp/cl.png' });
   });
 
+  await t.test('retirada: com motivo e sem, aparece detalhada no fechamento e não mexe no lucro', async () => {
+    const abrirR = async () => { await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=retirada]'); };
+    await abrirR(); await A.p.fill('[name=valor]', '30'); await A.p.click('main summary'); await A.p.getByRole('radio', { name: 'Lanche' }).check(); await A.p.click('button:has-text("Salvar")');
+    await A.p.waitForSelector('text=Retirada anotada');
+    await abrirR(); await A.p.fill('[name=valor]', '12'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('main [data-tela=fechamento]');
+    await A.p.click('main [data-tela=fechamento]'); await A.p.click('summary:has-text("Retiradas pessoais")');
+    const txt = await A.p.textContent('main');
+    assert.match(txt, /Retiradas pessoais\s*R\$\s*42,00/); assert.match(txt, /Lanche/); assert.match(txt, /Sem categoria/);
+    await abrirR(); await A.p.click('main summary'); await A.p.click('main label:has-text("+ Adicionar")'); await A.p.fill('[name=novoMotivo]', 'Feira'); await A.p.fill('[name=valor]', '5'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('main [data-tela=retirada]');
+    await abrirR(); await A.p.click('main summary');
+    const ficha = A.p.locator('main .fichas label:has-text("Feira")'), caixa = await ficha.boundingBox();
+    A.p.once('dialog', (d) => d.accept());
+    await A.p.mouse.move(caixa.x + 10, caixa.y + 10); await A.p.mouse.down(); await A.p.waitForTimeout(700); await A.p.mouse.up();
+    await ficha.waitFor({ state: 'detached' });
+    await A.p.screenshot({ path: '/tmp/re.png', fullPage: true });
+  });
+
   await t.test('nada estoura a largura e nenhum erro na página', async () => {
     const cabe = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), onde);
     for (const { p } of [A, L]) {

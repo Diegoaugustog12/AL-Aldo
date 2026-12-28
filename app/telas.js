@@ -174,7 +174,7 @@ const TELAS = {
       + quemDeve
       + blocos('Dinheiro', [
         ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
-        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['relogio', 'Fechamento do mês', 'data-a="ir" data-tela="fechamento"']])
+        ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['moeda', 'Retirada', 'data-a="ir" data-tela="retirada"'], ['relogio', 'Fechamento do mês', 'data-a="ir" data-tela="fechamento"']])
       + blocos('Produtos', [
         ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro da loja', 'data-a="ir" data-tela="cadastro"']])
       + blocos('Pedidos e ofertas', [
@@ -307,6 +307,7 @@ const TELAS = {
         <div class="linha"><b>Entrou</b><b>${reais(r.entrou)}</b></div>
         ${formas.map(([k, v]) => `<div class="linha apoio"><span>${nomeForma(...k.split(':'))}</span><span>${reais(v)}</span></div>`).join('')}
         <div class="linha"><b>Saiu</b><b>${reais(r.saiu)}</b></div>
+        ${r.retiradas ? `<div class="linha apoio"><span>Retiradas pessoais (fora do lucro)</span><span>${reais(r.retiradas)}</span></div>` : ''}
         ${r.animais || r.vendeuAnimais ? `<div class="linha apoio"><span>Venda de animais (fora do lucro da loja)</span><span>${reais((r.animais || 0) + r.vendeuAnimais)}</span></div>` : ''}
         ${r.despesasSitio ? `<div class="linha apoio"><span>Despesas do sítio</span><span>${reais(r.despesasSitio)}</span></div>` : ''}</div>
       ${r.ranking.length ? `<div class="carta"><h2>O que mais vende</h2>${r.ranking.slice(0, 8).map((x) => { const p = app.E.produtos.get(x.pid); return `<div>
@@ -341,8 +342,20 @@ const TELAS = {
       <button class="botao">Salvar</button></form>` };
   },
 
+  retirada() {
+    return { titulo: 'Retirada', formulario: true, corpo: `<form data-f="retirada">
+      <p class="apoio">Dinheiro tirado para uso pessoal.</p>
+      ${campo('Quanto (R$)', 'valor', `${num} required`)}
+      ${escolha('Categoria (se quiser)', fichas('motivo', [['', 'Sem categoria'], ...cadastro.motivos().map((x) => [x, x]), ['novo', '+ Adicionar']], ''))}
+      <div data-so="motivo" hidden>${campo('Nova categoria', 'novoMotivo', 'maxlength="30"')}</div>
+      ${campo('O que foi ou para onde (se quiser)', 'obs', 'maxlength="60" placeholder="Ex.: lanche, para o João"')}
+      ${campo('Dia', 'dia', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
+      ${grupo('Saiu como', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'dinheiro'))}
+      <button class="botao">Salvar</button></form>` };
+  },
+
   historico() {
-    const AREA = { encomenda: 'vendas', venda: 'vendas', recebimento: 'vendas', despesa: 'dinheiro', pagamento: 'dinheiro', conta: 'dinheiro', producao: 'sitio', entrada: 'loja', ajuste: 'loja', produto: 'loja', cliente: 'vendas', animal: 'sitio', animal_mov: 'sitio', tratamento: 'sitio', lembrete: 'sitio', loja: 'compras', item: 'compras', preco: 'compras' };
+    const AREA = { encomenda: 'vendas', venda: 'vendas', recebimento: 'vendas', despesa: 'dinheiro', retirada: 'dinheiro', pagamento: 'dinheiro', conta: 'dinheiro', producao: 'sitio', entrada: 'loja', ajuste: 'loja', produto: 'loja', cliente: 'vendas', animal: 'sitio', animal_mov: 'sitio', tratamento: 'sitio', lembrete: 'sitio', loja: 'compras', item: 'compras', preco: 'compras' };
     const todos = app.E.historico.filter((l) => !['anula', 'distintas', 'loja', 'item', 'preco', 'lembrete', 'tarefa', 'custos', 'config'].includes(l.tipo)).reverse();
     let ultimo = '';
     const linhas = todos.slice(0, quantos).map((l) => { const [t, v] = descrever(l); const no = app.E.anulados.has(l.id), d = dia(l.criado_em);
@@ -402,6 +415,7 @@ function descrever(l) {
     case 'recebimento': return [`${nomeCliente(d.cid)} pagou`, reais(d.valor)];
     case 'entrada': return [`Chegou ${quantia(d.qtd, p?.un || '')} ${p?.nome || ''}`, d.origem === 'compra' ? `− ${reais(d.valor)}` : ''];
     case 'despesa': return [`Despesa: ${d.descricao}`, `− ${reais(d.valor)}`];
+    case 'retirada': return [`Retirada: ${d.motivo || 'sem categoria'}${d.obs ? ` (${d.obs})` : ''}`, `− ${reais(d.valor)}`];
     case 'ajuste': return [`${{ perda: 'Estragou', casa: 'Usado em casa' }[d.motivo] || 'Contagem'}: ${p?.nome || ''}`, quantia(d.delta, p?.un || '')];
     case 'produto': return [`Produto: ${d.nome || p?.nome}${d.ativo === false ? ' (parou de vender)' : ''}`, d.preco != null ? reais(d.preco) : ''];
     case 'cliente': return [`Cliente: ${d.nome || nomeCliente(d.cid)}`, d.deveAntes ? reais(d.deveAntes) : ''];
@@ -426,7 +440,7 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', tiposProduto: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'sitio', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
@@ -928,6 +942,13 @@ const FORMULARIOS = {
     }
     if (await lancar('entrada', d, `Entrou ${quantia(qtd, p.un)}`)) concluir();
   },
+  async retirada(f) {
+    const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
+    let motivo = f.elements.motivo.value;
+    if (motivo === 'novo') { motivo = f.elements.novoMotivo.value.trim(); if (!motivo) return torrada('Escreva a categoria.'); await cadastro.criarMotivo(motivo); }
+    const dia = f.elements.dia.value, obs = f.elements.obs.value.trim();
+    if (await lancar('retirada', { valor, forma: f.elements.forma.value, ...(motivo && { motivo }), ...(obs && { obs }), ...(dia && dia !== diaLocal() && { dia }) }, 'Retirada anotada')) concluir();
+  },
   async despesa(f) {
     const descricao = f.elements.descricao.value.trim(); if (!descricao) return;
     const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
@@ -941,13 +962,13 @@ let relogioSegurar = null, segurou = false, onde = null;
 const soltar = () => clearTimeout(relogioSegurar);
 document.addEventListener('pointerdown', (ev) => {
   soltar(); segurou = false;
-  const b = ev.target.closest('[data-segurar]'); if (!b) return;
+  const b = ev.target.closest('[data-segurar], .fichas label'); if (!b) return;
   onde = [ev.clientX, ev.clientY];
-  relogioSegurar = setTimeout(() => { segurou = pessoas.ACOES.opcoesPessoa(b.dataset.segurar); if (segurou) navigator.vibrate?.(15); }, 500);
+  relogioSegurar = setTimeout(() => { segurou = b.dataset.segurar ? pessoas.ACOES.opcoesPessoa(b.dataset.segurar) : cadastro.segurarOpcao(b); if (segurou) navigator.vibrate?.(15); }, 500);
 });
 document.addEventListener('pointermove', (ev) => { if (onde && Math.hypot(ev.clientX - onde[0], ev.clientY - onde[1]) > 10) soltar(); });
 for (const e of ['pointerup', 'pointercancel', 'scroll']) addEventListener(e, soltar, { passive: true });
-document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-segurar]')) ev.preventDefault(); });
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-segurar], .fichas label')) ev.preventDefault(); });
 // O toque que sobra depois de segurar não pode apertar nada.
 document.addEventListener('click', (ev) => { if (segurou) { segurou = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('change', () => resumirEscolhas());
@@ -1002,6 +1023,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'fid' && $('[data-so=fid]')) $('[data-so=fid]').hidden = c.value !== 'novo';
   if (c.name === 'cat' && $('[data-so=cat]')) $('[data-so=cat]').hidden = c.value !== 'nova';
   if (c.name === 'especie' && $('[data-so=especie]')) $('[data-so=especie]').hidden = c.value !== 'novo';
+  if (c.name === 'motivo' && $('[data-so=motivo]')) $('[data-so=motivo]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'repetir' && $('[data-so=outra]')) $('[data-so=outra]').hidden = c.value !== 'outra';
   if (c.name === 'origem' && $('[data-so=compra]')) $('[data-so=compra]').hidden = c.value !== 'compra';
