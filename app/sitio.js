@@ -1,7 +1,7 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
 import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
 import { arquivados } from './segurar.js';
-import { FASES, controles, daLeite } from './rebanho.js';
+import { FASES, controles, daLeite, vacas } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples, escolha } from './comum.js';
@@ -51,7 +51,7 @@ const agora = () => `${diaLocal()}T${new Date().toTimeString().slice(0, 5)}`;
 export function anotadoHoje() {
   const hoje = diaLocal(), lista = app.E.producoes.filter((x) => !app.E.anulados.has(x.id) && diaLocal(new Date(x.quando)) === hoje
     && ['leite', 'ovo', 'horta'].includes(categoria(app.E.produtos.get(x.pid) || {}))).reverse();
-  return lista.length ? `<h2 class="titulo-grupo">Anotado hoje</h2><div class="lista">${lista.map((x) => { const p = app.E.produtos.get(x.pid); return `<button data-a="ver" data-id="${x.id}"><span>${esc(p?.nome || 'Produto')}<small>${x.dia && !x.hora ? '' : `${new Date(x.quando).getHours() < 12 ? 'Manhã' : 'Tarde'} · ${new Date(x.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}</small></span><span class="valor">${quantia(x.qtd, p?.un || '')}</span></button>`; }).join('')}</div>` : '';
+  return lista.length ? `<h2 class="titulo-grupo">Anotado hoje</h2><div class="lista">${lista.map((x) => { const p = app.E.produtos.get(x.pid); return `<button data-a="ver" data-id="${x.id}"><span>${esc(p?.nome || 'Produto')}<small>${x.dia && !x.hora ? '' : `${(x.turno ? x.turno === 'manha' : new Date(x.quando).getHours() < 12) ? 'Manhã' : 'Tarde'} · ${new Date(x.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${x.vacas?.length ? ` · ${x.vacas.length} ${x.vacas.length > 1 ? 'vacas' : 'vaca'}` : ''}`}</small></span><span class="valor">${quantia(x.qtd, p?.un || '')}</span></button>`; }).join('')}</div>` : '';
 }
 
 const PRODUCOES = { leite: { titulo: 'Tirei leite', falta: 'Cadastre o produto Leite (categoria Leite, do nosso sítio).' },
@@ -189,6 +189,20 @@ const fimDaPrenhez = (aid, extra, texto) => {
 const outroMomento = () => `<label class="opcao"><input type="checkbox" data-abre="quando"> Foi em outro momento</label>
   <div data-so="quando" hidden>${campo('Dia e hora', 'quando', `type="datetime-local" value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}</div>`;
 
+// Ordenha: manhã ou tarde, a hora e de quais vacas (as dos grupos de "Vacas de leite").
+function ordenha() {
+  const turno = new Date().getHours() < 12 ? 'manha' : 'tarde', hora = agora().slice(11), todas = vacas();
+  const bloco = (fase) => {
+    const g = todas.filter((a) => (a.fase || '') === fase);
+    const vai = (a, t) => (a.fase === 'leite' && a[t] !== false ? 1 : 0);
+    return g.length ? `<small class="apoio">${FASES[fase]}</small><div class="fichas">${g.map((a) => `<label><input type="checkbox" name="vaca" value="${a.aid}" data-manha="${vai(a, 'manha')}" data-tarde="${vai(a, 'tarde')}" ${vai(a, turno) ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div>` : '';
+  };
+  return `${grupo('Ordenha', fichas('turno', { manha: 'Manhã', tarde: 'Tarde' }, turno))}
+    ${campo('Horário', 'hora', `type="time" value="${hora}" data-de="${hora}"`)}
+    <div class="partes"><h3>Vacas desta ordenha</h3>${['leite', 'secando', ''].map(bloco).join('') || '<p class="apoio">Nenhuma vaca cadastrada.</p>'}
+      <button type="button" class="link" data-a="ir" data-tela="${todas.length ? 'ordenha' : 'novoAnimal'}">${todas.length ? 'Mudar os grupos' : 'Cadastrar vaca'}</button></div>`;
+}
+
 export const ACOES = {
   excluirAnimal(b) {
     const a = app.E.animais.get(b.dataset.id);
@@ -248,7 +262,7 @@ export const ACOES = {
     const colheita = um ? Boolean(um.colhe) : ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
     // Tudo vai para a loja; só quem marcar outro destino vê o campo de quantidade.
     const marca = (v, n) => `<label class="opcao"><input type="checkbox" name="destino" value="${v}"> ${n}</label>`;
-    const destino = !colheita ? '' : `<h3>Separou alguma parte?</h3>
+    const destino = !colheita ? '' : `<div class="partes"><h3>Separou alguma parte?</h3>
       ${marca('casa', 'Ficou em casa')}
       <div data-so="casa" hidden>${campo('Quanto ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}</div>
       ${marca('fora', 'Foi para a cooperativa')}
@@ -256,15 +270,16 @@ export const ACOES = {
         ${compradores.length ? grupo('Qual?', fichas('comprador', [...compradores.map((x) => [x, x]), ['novo', '+ Adicionar']], compradores[0])) : '<input type="hidden" name="comprador" value="novo">'}
         <div data-so="compradorNovo" ${compradores.length ? 'hidden' : ''}>${campo('Nome da cooperativa (se vendeu)', 'compradorNovo', 'maxlength="30"')}</div>
         ${banco.pode('vender') || banco.pode('dinheiro') ? campo('Quanto vão pagar (R$, se quiser)', 'valor', num, 'Fica em "Receber fiado" até pagarem.') : ''}</div>
-      <p class="carta" data-loja="${tipo === 'ovo' ? 'ovos' : tipo === 'leite' ? 'L' : ''}" aria-live="polite"><b>Para a loja: tudo</b></p>`;
+      <p class="linha total" data-loja="${tipo === 'ovo' ? 'ovos' : tipo === 'leite' ? 'L' : ''}" aria-live="polite"><span>Para a loja</span><b>tudo</b></p></div>`;
     folha(`<h2>${titulo}</h2>
       ${avisoCarencia(tipo === 'queijo' || tipo === 'outro' ? 'leite' : tipo)}
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}
       ${campo(rotulo, 'qtd', 'inputmode="decimal" required placeholder="0"')}
+      ${tipo === 'leite' ? ordenha() : ''}
       ${destino}
       ${leites.length > 1 ? grupo('De qual leite', fichas('leite', Object.fromEntries(leites.map((p) => [p.pid, p.nome])), leites[0].pid)) : ''}
       ${leites.length ? campo('Litros de leite que usou', 'uso', 'inputmode="decimal" placeholder="0"') : ''}
-      ${outroMomento()}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}${tipo === 'horta' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="horta">+ Outra planta</button>' : ''}`, async (f) => {
+      ${tipo === 'leite' ? `<label class="opcao"><input type="checkbox" data-abre="data"> Foi outro dia</label><div data-so="data" hidden>${campo('Dia', 'data', `type="date" value="${diaLocal()}" max="${diaLocal()}"`)}</div>` : outroMomento()}<button class="botao">Salvar</button>${tipo === 'ovo' ? '<button type="button" class="botao claro" data-a="semOvo">Hoje não teve ovo</button>' : ''}${tipo === 'queijo' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="queijo">+ Outro tipo de queijo</button>' : ''}${tipo === 'horta' ? '<button type="button" class="botao claro" data-a="novaProducao" data-id="horta">+ Outra planta</button>' : ''}`, async (f) => {
       const p = app.E.produtos.get(f.elements.pid.value);
       let q = precisaNumero(f, 'qtd', tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;
       if (tipo === 'ovo' && p.un === 'dz') q /= 12; // sem arredondar: 12 ovos fecham 1 dúzia
@@ -277,7 +292,13 @@ export const ACOES = {
       if (leite && d.usoQtd > leite.estoque && !f.dataset.semLeite) { f.dataset.semLeite = 1; return torrada(`Só tem ${quantia(leite.estoque, leite.un)} de leite. Toque em Salvar de novo para anotar.`); }
       if (q > 1000000 && !f.dataset.conferido) { f.dataset.conferido = 1; return torrada(`${quantia(q, p.un)}? Confira. Se estiver certo, toque em Salvar de novo.`); }
       const quando = f.elements.quando;
-      if (!quando.closest('[data-so]').hidden && quando.value && quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
+      if (quando && !quando.closest('[data-so]').hidden && quando.value && quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
+      if (tipo === 'leite') {
+        const hora = f.elements.hora, outro = f.elements.data.closest('[data-so]').hidden ? '' : f.elements.data.value;
+        if (outro || (hora.value && hora.value !== hora.dataset.de)) Object.assign(d, { dia: outro || diaLocal(), hora: hora.value || hora.dataset.de });
+        d.turno = f.elements.turno.value;
+        d.vacas = [...f.querySelectorAll('[name=vaca]:checked')].map((x) => x.value);
+      }
       if (!colheita) { fechar(); return void await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`); }
       const parte = (nome) => {
         if (f.elements[nome]?.closest('[data-so]').hidden || !f.elements[nome]?.value.trim()) return 0; // desmarcado não conta

@@ -242,10 +242,13 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await noSitio(A.p, 'producao'); await inicio(A.p); await A.p.click('#nav [data-tela=areaSitio]'); await A.p.click('main [data-a=produzir][data-id=leite]');
     await A.p.fill('dialog [name=qtd]', '60');
     assert.equal(await A.p.isVisible('dialog [name=casa]'), false);
+    await A.p.screenshot({ path: '/tmp/fechado.png', animations: 'disabled' });
+    assert.equal(await A.p.locator('dialog [name=turno]:checked').count(), 1);
+    assert.match(await A.p.inputValue('dialog [name=hora]'), /^\d\d:\d\d$/);
     await A.p.check('dialog input[value=casa]'); await A.p.check('dialog input[value=fora]');
     await A.p.fill('dialog [name=casa]', '10'); await A.p.fill('dialog [name=fora]', '30');
     await A.p.fill('dialog [name=compradorNovo]', 'Cooperativa do Vale'); await A.p.fill('dialog [name=valor]', '75');
-    await A.p.waitForSelector('dialog >> text=Para a loja: 20 L');
+    await A.p.waitForSelector('dialog .total:has-text("20 L")');
     await A.p.screenshot({ path: '/tmp/destino.png', animations: 'disabled' });
     await A.p.click('dialog >> button:has-text("Salvar")');
     await A.p.waitForSelector('text=20 L de Leite da roça na loja');

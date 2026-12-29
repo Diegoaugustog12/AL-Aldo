@@ -7,7 +7,7 @@ export const daLeite = (a) => Boolean(a) && !a.lote && !a.saiu && a.ativo !== fa
 export const FASES = { leite: 'No leite', secando: 'Secando', seca: 'Seca', '': 'Não marcada' };
 const manha = (a) => a.fase === 'leite' && a.manha !== false;
 const tarde = (a) => a.fase === 'leite' && a.tarde !== false;
-const vacas = () => [...app.E.animais.values()].filter(daLeite).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const vacas = () => [...app.E.animais.values()].filter(daLeite).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
 const botao = (acao, a, texto, extra = '') => `<button data-a="${acao}" data-id="${a.aid}" ${extra}>${texto}</button>`;
 const fase = (a, f, texto) => botao('fase', a, texto, `data-fase="${f}"`);

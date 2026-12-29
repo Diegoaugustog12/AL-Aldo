@@ -1017,7 +1017,7 @@ for (const e of ['input', 'change']) document.addEventListener(e, (ev) => {
   const f = ev.target.form, p = f && $('[data-loja]', f); if (!p) return;
   const n = (nome) => (f.elements[nome].closest('[data-so]')?.hidden ? 0 : lerNumero(f.elements[nome].value, 'peso') || 0);
   const saiu = n('casa') + n('fora'), sobra = n('qtd') - saiu;
-  p.firstElementChild.textContent = !saiu ? 'Para a loja: tudo' : sobra < 0 ? 'Passou do total colhido.' : `Para a loja: ${(sobra / 1000).toLocaleString('pt-BR')} ${p.dataset.loja}`;
+  p.lastElementChild.textContent = !saiu ? 'tudo' : sobra < 0 ? 'passou do total' : `${(sobra / 1000).toLocaleString('pt-BR')} ${p.dataset.loja}`;
 });
 new MutationObserver(() => resumirEscolhas($('#folha'))).observe($('#folha'), { childList: true, subtree: true });
 document.addEventListener('click', (ev) => {
@@ -1084,6 +1084,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'veio' && c.form) { $('[data-so=parceiro]').hidden = c.value !== 'parceiro'; const s = $('[data-so=doSitio]'); if (s) s.hidden = c.value === 'parceiro'; }
   if (c.name === 'destino') $(`[data-so=${c.value}]`, c.form).hidden = !c.checked;
+  if (c.name === 'turno' && c.form) for (const v of $$('[name=vaca]', c.form)) v.checked = v.dataset[c.value] === '1';
   if (c.dataset.abre) $(`[data-so="${c.dataset.abre}"]`, c.form).hidden = !c.checked;
   if (c.name === 'area' && c.form && $('[data-so=atividade]', c.form)) $('[data-so=atividade]', c.form).hidden = c.value !== 'sitio';
   if (c.name === 'forma' && c.form && $('[data-so=vence]', c.form)) $('[data-so=vence]', c.form).hidden = !['depois', 'fiado'].includes(c.value);
