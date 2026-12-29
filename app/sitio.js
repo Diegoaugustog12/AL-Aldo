@@ -241,12 +241,15 @@ export const ACOES = {
     const p0 = lista[0], rotulo = tipo === 'ovo' ? 'Quantos ovos' : tipo === 'leite' ? 'Quantos litros' : `Quanto fez (${lista.length > 1 ? 'un ou kg' : p0.un})`;
     // O sítio não guarda estoque: o que se colhe vai para a loja, menos o que ficou em casa ou saiu para fora.
     const colheita = um ? Boolean(um.colhe) : ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
-    const destino = !colheita ? '' : `<h3>Para onde vai?</h3><p class="apoio">O que não for marcado abaixo vai para a loja.</p>
-      ${campo('Ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}
-      ${campo('Foi para cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
-      ${compradores.length ? grupo('Qual?', fichas('comprador', [...compradores.map((x) => [x, x]), ['novo', '+ Adicionar']], compradores[0])) : '<input type="hidden" name="comprador" value="novo">'}
-      <div data-so="compradorNovo" ${compradores.length ? 'hidden' : ''}>${campo('Nome da cooperativa (se vendeu)', 'compradorNovo', 'maxlength="30"')}</div>
-      ${banco.pode('vender') || banco.pode('dinheiro') ? campo('Quanto vão pagar (R$, se quiser)', 'valor', num, 'Fica em "Receber fiado" até pagarem.') : ''}`;
+    // Tudo vai para a loja; só quem marcar outro destino vê o campo de quantidade.
+    const destino = !colheita ? '' : `<h3>Vai tudo para a loja</h3>
+      <div class="fichas">${[['casa', 'Parte ficou em casa'], ['fora', 'Parte foi para cooperativa']].map(([v, n]) => `<label><input type="checkbox" name="destino" value="${v}"><span>${n}</span></label>`).join('')}</div>
+      <div data-so="casa" hidden>${campo('Quanto ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}</div>
+      <div data-so="fora" hidden style="display:grid;gap:14px">${campo('Quanto foi para cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
+        ${compradores.length ? grupo('Qual?', fichas('comprador', [...compradores.map((x) => [x, x]), ['novo', '+ Adicionar']], compradores[0])) : '<input type="hidden" name="comprador" value="novo">'}
+        <div data-so="compradorNovo" ${compradores.length ? 'hidden' : ''}>${campo('Nome da cooperativa (se vendeu)', 'compradorNovo', 'maxlength="30"')}</div>
+        ${banco.pode('vender') || banco.pode('dinheiro') ? campo('Quanto vão pagar (R$, se quiser)', 'valor', num, 'Fica em "Receber fiado" até pagarem.') : ''}</div>
+      <p class="apoio" data-loja="${tipo === 'ovo' ? 'ovos' : tipo === 'leite' ? 'L' : ''}" aria-live="polite" hidden></p>`;
     folha(`<h2>${titulo}</h2>
       ${avisoCarencia(tipo === 'queijo' || tipo === 'outro' ? 'leite' : tipo)}
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}
@@ -270,7 +273,7 @@ export const ACOES = {
       if (quando.value !== quando.dataset.de) [d.dia, d.hora] = quando.value.split('T');
       if (!colheita) { fechar(); return void await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`); }
       const parte = (nome) => {
-        if (!f.elements[nome]?.value.trim()) return 0;
+        if (f.elements[nome]?.closest('[data-so]').hidden || !f.elements[nome]?.value.trim()) return 0; // desmarcado não conta
         const n = precisaNumero(f, nome, tipo === 'ovo' || p.un === 'un' ? 'inteiro' : 'peso');
         return n == null ? null : tipo === 'ovo' && p.un === 'dz' ? n / 12 : n;
       };

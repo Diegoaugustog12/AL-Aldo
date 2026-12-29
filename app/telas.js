@@ -1021,6 +1021,14 @@ document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-
 // O toque que sobra depois de segurar não pode apertar nada.
 document.addEventListener('click', (ev) => { if (segurou) { segurou = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('change', () => resumirEscolhas());
+// Mostra quanto sobra para a loja enquanto a pessoa preenche os destinos.
+for (const e of ['input', 'change']) document.addEventListener(e, (ev) => {
+  const f = ev.target.form, p = f && $('[data-loja]', f); if (!p) return;
+  const n = (nome) => (f.elements[nome].closest('[data-so]')?.hidden ? 0 : lerNumero(f.elements[nome].value, 'peso') || 0);
+  const saiu = n('casa') + n('fora'), sobra = n('qtd') - saiu;
+  p.hidden = !saiu;
+  p.textContent = sobra < 0 ? 'Passou do total colhido.' : `Para a loja: ${(sobra / 1000).toLocaleString('pt-BR')} ${p.dataset.loja}`;
+});
 new MutationObserver(() => resumirEscolhas($('#folha'))).observe($('#folha'), { childList: true, subtree: true });
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-a]');
@@ -1085,6 +1093,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'motivo' && $('[data-so=motivo]')) $('[data-so=motivo]').hidden = c.value !== 'novo';
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'veio' && c.form) { $('[data-so=parceiro]').hidden = c.value !== 'parceiro'; const s = $('[data-so=doSitio]'); if (s) s.hidden = c.value === 'parceiro'; }
+  if (c.name === 'destino') $(`[data-so=${c.value}]`, c.form).hidden = !c.checked;
   if (c.name === 'comprador' && $('[data-so=compradorNovo]')) $('[data-so=compradorNovo]').hidden = c.value !== 'novo';
   if (c.name === 'parceiro' && $('[data-so=parceiroNovo]')) $('[data-so=parceiroNovo]').hidden = c.value !== 'novo';
   if (c.name === 'rep' && c.form) mostrarRepetir(c);
