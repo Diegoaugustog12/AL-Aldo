@@ -1,3 +1,4 @@
+import { dobra } from './prazo.js';
 import { emAberto, calcular, resumo, diaLocal, quandoFoi, valorItem, lerNumero, reais, quantia, diasAte, FORMAS, MAQUINAS, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { ligarVoz } from './voz.js';
@@ -137,7 +138,7 @@ function inicioEquipe() {
   return { titulo: `Olá, ${esc(autor())}`, corpo: `${cartaInstalar()}
     <h2 class="titulo-grupo">Suas tarefas de hoje</h2>${minhas.length ? `<div class="lista">${minhas.map(tarefas.linha).join('')}</div>` : '<p class="apoio">Nada para hoje.</p>'}
     ${podeTela('lembretes') ? sitio.lembretesAbertos().filter((l) => diasAte(l.data) <= 0).map(sitio.cartaLembrete).join('') : ''}
-    ${[['vender', 'Vender'], ['fiado', 'Receber fiado'], ['meusClientes', 'Clientes'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
+    ${[['vender', 'Vender'], ['fiado', 'Clientes e fiado'], ['estoque', 'Estoque'], ['encomendas', 'Encomendas'], ['areaSitio', 'Sítio']].filter(([t]) => podeTela(t)).map(([t, n]) => `<button class="botao" data-a="ir" data-tela="${t}">${n}</button>`).join('')}
     <button class="botao claro" data-a="ir" data-tela="tarefas">Todas as tarefas</button>
 ` };
 }
@@ -166,12 +167,6 @@ const TELAS = {
       ${app.previa ? `<div class="carta"><p class="apoio">Prévia com dados de exemplo.</p><div class="duas">${Object.entries(PERFIS).map(([k, x]) => `<button class="botao ${k === app.perfil ? '' : 'claro'}" data-a="verComo" data-id="${k}">App ${k === 'aldo' ? 'do' : 'da'} ${x.nome}</button>`).join('')}</div></div>` : ''}` };
   },
 
-  meusClientes() {
-    const tudo = [...app.E.clientes.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), todos = tudo.filter((c) => !c.arquivado || c.deve > 0);
-    return { titulo: 'Clientes', corpo: `<button class="botao" data-a="novoCliente">+ Cadastrar cliente</button>
-      ${todos.length ? `${busca('meusClientes', 'Procurar cliente')}<div class="lista">${todos.map((c) => `<button data-a="ir" data-tela="cliente" data-id="${c.cid}" data-segurar="cliente:${c.cid}" ${achavel('meusClientes', c.nome)}><span>${esc(c.nome)}<small>${c.deve > 0 ? 'Devendo' : c.deve < 0 ? 'Tem crédito' : 'Em dia'}</small></span><span class="valor ${c.deve > 0 ? 'negativo' : ''}">${c.deve ? reais(Math.abs(c.deve)) : ''}</span></button>`).join('')}</div>${nada('meusClientes')}` : '<p class="apoio">Nenhum cliente ainda.</p>'}${segurar.arquivados('cliente', tudo.filter((c) => c.arquivado && c.deve <= 0))}` };
-  },
-
   areaLoja() {
     const mes = resumo(app.E, ...intervalo('mes')), baixos = produtosAtivos().filter(estoqueBaixo).length;
     const pedidos = encomendas.abertas().length, promos = produtosAtivos().filter(emPromo).length;
@@ -184,18 +179,18 @@ const TELAS = {
       + `<button class="link" data-a="ir" data-tela="producao">O que foi produzido</button>`;
     return { titulo: 'Loja', corpo: saldos()
       + producao
-      + blocos('Clientes', [['clientes', 'Clientes', 'data-a="ir" data-tela="meusClientes"', `${app.E.clientes.size || ''}`]])
+      + blocos('Pedidos e ofertas', [
+        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
+      + blocos('Clientes', [['clientes', 'Clientes e fiado', 'data-a="ir" data-tela="fiado"', `${app.E.clientes.size || ''}`]])
       + quemDeve
+      + blocos('Produtos', [
+        ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro da loja', 'data-a="ir" data-tela="cadastro"']])
       + blocos('Dinheiro', [
         ['moeda', 'Extrato', 'data-a="ir" data-tela="extrato"'], ['lucro', 'Lucro', 'data-a="ir" data-tela="dinheiro"', reais(mes.lucro)],
         ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="loja"'], ['moeda', 'Retirada', 'data-a="ir" data-tela="retirada"'], ['relogio', 'Fechamento do mês', 'data-a="ir" data-tela="fechamento"']])
-      + blocos('Produtos', [
-        ['caixa', 'Estoque', 'data-a="ir" data-tela="estoque"', baixos ? `${baixos} acabando` : ''], ['loja', 'Fornecedores', 'data-a="ir" data-tela="fornecedores"'], ['mais', 'Cadastro da loja', 'data-a="ir" data-tela="cadastro"']])
-      + blocos('Pedidos e ofertas', [
-        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
-      + blocos('Vale a pena?', [
+      + dobra('valeAPena', '<span>Vale a pena?<small>Margem, custos e melhores clientes</small></span>', blocos('', [
         ['margem', 'Margem', 'data-a="ir" data-tela="margens"'], ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'], ['caixa', 'Insumos', 'data-a="ir" data-tela="insumos" data-id="loja"'], ['grafico', 'Produzir ou comprar', 'data-a="ir" data-tela="valer"'],
-        ['moeda', 'Quanto pagar', 'data-a="ir" data-tela="calc"'], ['clientes', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']]) };
+        ['moeda', 'Quanto pagar', 'data-a="ir" data-tela="calc"'], ['clientes', 'Melhores clientes', 'data-a="ir" data-tela="clientes"']])) };
   },
 
   areaSitio() {
@@ -218,7 +213,6 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
         ${[['Leite', quantia(feito('leite'), 'L')], ['Ovos', quantia(feito('ovo'), 'dz')], ['Horta', `${app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === 'horta').length} colheitas`], ...(banco.pode('dinheiro') ? [['Gastos', reais(mes.despesasSitio)]] : [])].map(([n, v]) => `<span><small>${n}</small><b>${v}</b></span>`).join('')}</button>${banco.pode('dinheiro') ? '<button class="link" data-a="ir" data-tela="extrato">Ver os gastos</button>' : ''}`
       + blocos('Controle', [
         ['grafico', 'Custo de produção', 'data-a="ir" data-tela="custo"'], ['caixa', 'Insumos', 'data-a="ir" data-tela="insumos" data-id="sitio"'],
-        ['casa', 'Usei em casa', 'data-a="usarEmCasa"'],
         ['compras', 'Compras', 'data-a="ir" data-tela="lista"', `${[...app.E.itens.values()].filter((i) => i.quer > 0 && i.ativo !== false).length || ''}`],
         ['mais', 'Gastei', 'data-a="ir" data-tela="despesa" data-id="sitio"']]) };
   },
@@ -471,13 +465,13 @@ const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
-  vender: ['vender', 'cliente', 'fiado', 'meusClientes'],
+  vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
-const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'], novaCategoria: ['estoque', 'producao', 'animais'] };
+const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'], novaCategoria: ['estoque', 'producao', 'animais'] };
 function podeTela(tela) {
   if (banco.admin() || LIVRES.includes(tela)) return true;
   if (tela === 'equipe' || tela === 'novoFuncionario') return false;
@@ -494,6 +488,7 @@ function esconder(m) {
     // Nome de vaca, por exemplo, continua aparecendo: só deixa de ser toque.
     if (b.classList.contains('nome')) b.removeAttribute('data-a'); else b.remove();
   }
+  for (const d of $$('details.dobra', m)) { const b = d.querySelector(':scope > .blocos'); if (b && !b.children.length) d.remove(); }
   for (const h of $$('h2.titulo-grupo', m)) if (h.nextElementSibling && !h.nextElementSibling.children.length && !h.nextElementSibling.textContent.trim()) { h.nextElementSibling.remove(); h.remove(); }
 }
 function desenharNav() {
@@ -785,11 +780,6 @@ const ACOES = {
       if (!delta) return torrada('Já estava certo');
       await lancar('ajuste', { pid: p.pid, delta, total: q, motivo: 'contagem' }, 'Estoque corrigido');
     });
-  },
-  usarEmCasa() {
-    const lista = produtosAtivos().filter((p) => p.origem === 'sitio');
-    if (!lista.length) return torrada('Cadastre primeiro o produto.');
-    folha(`<h2>O que usou em casa?</h2><div class="lista rolavel">${lista.map((p) => `<button type="button" data-a="usei" data-id="${p.pid}"><span>${esc(p.nome)}</span><span class="valor">${quantia(p.estoque, p.un)}</span></button>`).join('')}</div>`);
   },
   usei(b) {
     const p = app.E.produtos.get(b.dataset.id);

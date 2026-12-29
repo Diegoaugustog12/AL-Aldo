@@ -5,9 +5,9 @@ export const porMes = (x) => x.valor * (PERIODOS_FIXO[x.cada]?.[1] || 1);
 
 export const precoInsumo = (estado, iid) => {
   const i = estado.itens.get(iid);
-  if (i?.custoPreco > 0 && i.custoTam > 0) return i.custoPreco / i.custoTam;
-  // Sem valor no cadastro, vale a compra mais recente anotada em Preços.
   const p = [...estado.precos.values()].filter((x) => x.iid === iid && x.preco > 0 && x.tam > 0).sort((a, b) => b.quando.localeCompare(a.quando))[0];
+  // Vale o mais novo: o "Paguei" do cadastro ou a compra anotada depois em Preços.
+  if (i?.custoPreco > 0 && i.custoTam > 0 && !(p && p.quando > i.custoEm)) return i.custoPreco / i.custoTam;
   return p ? p.preco / p.tam : null;
 };
 

@@ -147,16 +147,17 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.equal(await A.p.locator('.atalhos >> text=Gastei').count(), 0);
   });
   await t.test('clientes: achar pela Loja, cadastrar e procurar', async () => {
-    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=meusClientes]');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main .blocos [data-tela=fiado]');
     await A.p.click('text=+ Cadastrar cliente'); await A.p.fill('dialog [name=nome]', 'Zulmira'); await A.p.click('dialog >> button:has-text("Salvar")');
-    await A.p.waitForSelector('main .lista >> text=Zulmira');
-    await A.p.fill('main input[type=search]', 'zul'); assert.equal(await A.p.locator('main .lista button:visible').count(), 1);
+    await A.p.waitForSelector('main summary >> text=Zulmira');
+    await A.p.fill('main input[type=search]', 'zul'); assert.equal(await A.p.locator('main details.dobra:visible').count(), 1);
     await A.p.screenshot({ path: '/tmp/cl.png' });
+    await A.p.fill('main input[type=search]', '');
   });
 
   await t.test('segurar: cliente arquivado sai da lista e volta', async () => {
-    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=meusClientes]');
-    const linha = A.p.locator('main .lista button[data-segurar]:has-text("Zulmira")'), c = await linha.boundingBox();
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main .blocos [data-tela=fiado]');
+    const linha = A.p.locator('main summary [data-segurar]:has-text("Zulmira")'), c = await linha.boundingBox();
     await A.p.mouse.move(c.x + 20, c.y + 10); await A.p.mouse.down(); await A.p.waitForTimeout(700); await A.p.mouse.up();
     await A.p.click('dialog >> button:has-text("Arquivar")'); await A.p.click('summary:has-text("Arquivados")');
     await A.p.click('[data-a=itemVoltar]:has-text("Zulmira")'); await linha.waitFor();
@@ -262,7 +263,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
 
   await t.test('insumo entra na receita do queijo', async () => {
-    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main [data-tela=insumos]');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('summary:has-text("Vale a pena")'); await A.p.click('main [data-tela=insumos]');
     await A.p.click('text=Novo insumo'); await A.p.fill('dialog [name=nome]', 'Coalho'); await A.p.check('dialog input[value=L]'); await A.p.fill('dialog [name=preco]', '30'); await A.p.fill('dialog [name=tam]', '1');
     await A.p.click('dialog >> button:has-text("Salvar")'); await A.p.waitForSelector('main >> text=R$');
     await inicio(A.p); await abrir(A.p, 'estoque'); await A.p.click('main .lista button:has-text("minas")'); await A.p.click('text=Mudar preço ou dados'); await A.p.click('text=Receita e custos');

@@ -1,3 +1,4 @@
+import { precoInsumo } from '../app/receitaConta.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcular, resumo, lerNumero, valorItem, cotar, sobra, contaCaminho, emAberto, ciclo, pontualidade } from '../app/nucleo.js';
@@ -189,4 +190,13 @@ test('pontualidade conta o que foi pago até o vencimento', () => {
     venda(1, 'fiado', { cid: 'j', vence: '2027-01-20' }), venda(1, 'fiado', { cid: 'j', vence: '2027-01-10' }),
     l('recebimento', { cid: 'j', valor: 3500, forma: 'pix' })]); // lançado em 15/01/2027
   assert.deepEqual(pontualidade(e.clientes.get('j'), '2027-02-01'), { emDia: 0, atrasou: 2 });
+});
+
+test('insumo: compra anotada depois do "Paguei" passa a valer', () => {
+  const l = (n, tipo, dados) => ({ id: `p${n}`, tipo, dados, criado_em: `2026-01-0${n}T10:00:00.000Z` });
+  const item = { iid: 'i', nome: 'Coalho', un: 'L', custoPreco: 3000, custoTam: 1000 };
+  const antes = [l(1, 'preco', { iid: 'i', fid: 'f', tam: 1000, preco: 2000 }), l(2, 'item', item)];
+  assert.equal(precoInsumo(calcular(antes), 'i'), 3);
+  const depois = [...antes, l(3, 'preco', { iid: 'i', fid: 'f', tam: 1000, preco: 5000 }), l(4, 'item', { ...item, nome: 'Coalho líquido' })];
+  assert.equal(precoInsumo(calcular(depois), 'i'), 5);
 });

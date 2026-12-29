@@ -1,3 +1,4 @@
+import * as segurar from './segurar.js';
 // Prazo do fiado, conta do cliente e fechamento do mês do sítio.
 import { cartaoBonus } from './cadastro.js';
 import { emAberto, pontualidade, ciclo, maisDias, diaLocal, diasAte, valorItem, quantia, reais, FORMAS } from './nucleo.js';
@@ -17,7 +18,7 @@ export const atrasados = () => [...app.E.clientes.values()].filter((c) => emAber
 // ---------- Peças que abrem ao tocar ----------
 const abertas = new Set(); // continuam abertas quando a tela redesenha
 document.addEventListener('toggle', (ev) => { const k = ev.target.dataset?.abre; if (k) abertas[ev.target.open ? 'add' : 'delete'](k); }, true);
-const dobra = (chave, titulo, corpo, extra = '') => `<details class="dobra" data-abre="${chave}" ${abertas.has(chave) ? 'open' : ''} ${extra}><summary>${titulo}</summary>${corpo}</details>`;
+export const dobra = (chave, titulo, corpo, extra = '') => `<details class="dobra" data-abre="${chave}" ${abertas.has(chave) ? 'open' : ''} ${extra}><summary>${titulo}</summary>${corpo}</details>`;
 const itemAberto = (x) => `<button data-a="ver" data-id="${x.id}"><span>${esc(x.texto)}<small class="${x.vence && diasAte(x.vence) < 0 ? 'negativo' : ''}">${quandoVence(x.vence)}</small></span><span class="valor">${reais(x.resta)}</span></button>`;
 function cartaoCliente({ c, lista }) {
   const v = lista.find((i) => i.vence)?.vence;
@@ -98,11 +99,12 @@ export const TELAS = {
     const atrasado = (x) => x.lista.some((i) => i.vence && diasAte(i.vence) < 0);
     const proximo = (x) => x.lista.find((i) => i.vence)?.vence || '9';
     const grupos = [['Atrasados', todos.filter(atrasado)], ['A vencer', todos.filter((x) => x.c.deve > 0 && !atrasado(x))], ['Em dia', todos.filter((x) => x.c.deve <= 0)]];
-    return { titulo: 'Fiado', corpo: `
+    return { titulo: 'Clientes e fiado', corpo: `
+      <button class="botao" data-a="novoCliente">+ Cadastrar cliente</button>
       <div class="carta"><span class="apoio">Total a receber</span><span class="grande">${reais(todos.reduce((s, x) => s + Math.max(0, x.c.deve), 0))}</span></div>
       ${todos.length ? busca('fiado', 'Procurar cliente') + grupos.filter(([, l]) => l.length).map(([nome, l]) => `<section data-grupo><h2 class="titulo-grupo">${nome} (${l.length})</h2>${l.sort((a, b) => proximo(a).localeCompare(proximo(b)) || a.c.nome.localeCompare(b.c.nome, 'pt-BR')).map(cartaoCliente).join('')}</section>`).join('') + nada('fiado')
-        : '<p class="apoio">Os clientes aparecem aqui quando você vende fiado.</p>'}
-      <button class="botao claro" data-a="novoCliente">Novo cliente</button>
+        : '<p class="apoio">Nenhum cliente ainda.</p>'}
+      ${segurar.arquivados('cliente', [...app.E.clientes.values()].filter((c) => c.arquivado && c.deve <= 0))}
       <button class="link" data-a="chavePix">${app.E.config.pix ? `Chave Pix: ${esc(app.E.config.pix)} · mudar` : 'Pôr a chave Pix nas cobranças'}</button>` };
   },
   cliente({ id }) {

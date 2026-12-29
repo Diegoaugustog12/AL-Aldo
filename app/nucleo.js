@@ -52,6 +52,7 @@ export function calcular(lancamentos) {
     const d = l.dados, conta = aPagar.get(d.alvo);
     if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto, conta.despesa ? { despesa: true, area: conta.area } : {}); aPagar.delete(d.alvo); }
   };
+  const pagos = new Map(); // Quando cada "Paguei" de insumo mudou pela última vez.
   const soltos = []; // Pagamentos lidos antes da conta, quando um relógio está adiantado.
   for (const { id, tipo, dados: d, autor } of lista) {
     if (anulados.has(id)) continue;
@@ -219,6 +220,7 @@ export function calcular(lancamentos) {
         lojas.set(d.fid, { ...lojas.get(d.fid), ...d });
         break;
       case 'item':
+        if (d.custoPreco > 0 && pagos.get(d.iid)?.valor !== `${d.custoPreco}/${d.custoTam}`) pagos.set(d.iid, { valor: `${d.custoPreco}/${d.custoTam}`, quando: l.criado_em });
         itens.set(d.iid, { ...itens.get(d.iid), ...d });
         break;
       case 'preco': // Vale o último preço anotado de cada item em cada loja.
@@ -228,6 +230,7 @@ export function calcular(lancamentos) {
   }
 
   soltos.forEach(pagar);
+  for (const [iid, x] of pagos) { const i = itens.get(iid); if (i) itens.set(iid, { ...i, custoEm: x.quando }); }
 
   for (const p of produtos.values()) p.estoque = Math.round(p.estoque * 1000) / 1000;
   for (const [rid, x] of lembretes) {
