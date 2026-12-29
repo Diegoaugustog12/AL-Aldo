@@ -247,14 +247,16 @@ export const ACOES = {
     // O sítio não guarda estoque: o que se colhe vai para a loja, menos o que ficou em casa ou saiu para fora.
     const colheita = um ? Boolean(um.colhe) : ['leite', 'ovo', 'horta'].includes(tipo), compradores = colheita ? listaLivre('comprador') : [];
     // Tudo vai para a loja; só quem marcar outro destino vê o campo de quantidade.
-    const destino = !colheita ? '' : `<h3>Vai tudo para a loja</h3>
-      <div class="fichas">${[['casa', 'Parte ficou em casa'], ['fora', 'Parte foi para cooperativa']].map(([v, n]) => `<label><input type="checkbox" name="destino" value="${v}"><span>${n}</span></label>`).join('')}</div>
+    const marca = (v, n) => `<label class="opcao"><input type="checkbox" name="destino" value="${v}"> ${n}</label>`;
+    const destino = !colheita ? '' : `<h3>Separou alguma parte?</h3>
+      ${marca('casa', 'Ficou em casa')}
       <div data-so="casa" hidden>${campo('Quanto ficou em casa', 'casa', 'inputmode="decimal" placeholder="0"')}</div>
-      <div data-so="fora" hidden style="display:grid;gap:14px">${campo('Quanto foi para cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
+      ${marca('fora', 'Foi para a cooperativa')}
+      <div data-so="fora" hidden>${campo('Quanto foi para a cooperativa ou agropecuária', 'fora', 'inputmode="decimal" placeholder="0"')}
         ${compradores.length ? grupo('Qual?', fichas('comprador', [...compradores.map((x) => [x, x]), ['novo', '+ Adicionar']], compradores[0])) : '<input type="hidden" name="comprador" value="novo">'}
         <div data-so="compradorNovo" ${compradores.length ? 'hidden' : ''}>${campo('Nome da cooperativa (se vendeu)', 'compradorNovo', 'maxlength="30"')}</div>
         ${banco.pode('vender') || banco.pode('dinheiro') ? campo('Quanto vão pagar (R$, se quiser)', 'valor', num, 'Fica em "Receber fiado" até pagarem.') : ''}</div>
-      <p class="apoio" data-loja="${tipo === 'ovo' ? 'ovos' : tipo === 'leite' ? 'L' : ''}" aria-live="polite" hidden></p>`;
+      <p class="carta" data-loja="${tipo === 'ovo' ? 'ovos' : tipo === 'leite' ? 'L' : ''}" aria-live="polite"><b>Para a loja: tudo</b></p>`;
     folha(`<h2>${titulo}</h2>
       ${avisoCarencia(tipo === 'queijo' || tipo === 'outro' ? 'leite' : tipo)}
       ${lista.length > 1 ? grupo('Qual', fichas('pid', Object.fromEntries(lista.map((p) => [p.pid, p.nome])), p0.pid)) : `<input type="hidden" name="pid" value="${p0.pid}">`}

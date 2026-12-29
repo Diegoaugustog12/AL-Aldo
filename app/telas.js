@@ -1017,8 +1017,7 @@ for (const e of ['input', 'change']) document.addEventListener(e, (ev) => {
   const f = ev.target.form, p = f && $('[data-loja]', f); if (!p) return;
   const n = (nome) => (f.elements[nome].closest('[data-so]')?.hidden ? 0 : lerNumero(f.elements[nome].value, 'peso') || 0);
   const saiu = n('casa') + n('fora'), sobra = n('qtd') - saiu;
-  p.hidden = !saiu;
-  p.textContent = sobra < 0 ? 'Passou do total colhido.' : `Para a loja: ${(sobra / 1000).toLocaleString('pt-BR')} ${p.dataset.loja}`;
+  p.firstElementChild.textContent = !saiu ? 'Para a loja: tudo' : sobra < 0 ? 'Passou do total colhido.' : `Para a loja: ${(sobra / 1000).toLocaleString('pt-BR')} ${p.dataset.loja}`;
 });
 new MutationObserver(() => resumirEscolhas($('#folha'))).observe($('#folha'), { childList: true, subtree: true });
 document.addEventListener('click', (ev) => {

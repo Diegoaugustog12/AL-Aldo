@@ -42,8 +42,9 @@ export const TELAS = {
     return { titulo: e ? `Pedido de ${esc(nomeDe(e))}` : 'Nova encomenda', formulario: true, corpo: `${e ? '' : '<button type="button" class="botao claro" data-a="colarPedido">Colar mensagem do WhatsApp</button>'}<form data-f="encomenda">
       ${e ? '' : `${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
       ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}`}
-      ${lista.length ? grupo('O que pediu', `<div class="fichas">${lista.map((p) => `<label><input type="checkbox" data-abre="q_${p.pid}" ${antes.has(p.pid) ? 'checked' : ''}><span>${esc(p.nome)}</span></label>`).join('')}</div>`) : ''}
-      ${lista.map((p) => `<div data-so="q_${p.pid}" ${antes.has(p.pid) ? '' : 'hidden'}>${campo(`Quanto de ${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)}</div>`).join('')}
+      ${lista.length ? '<h3>O que pediu</h3>' : ''}
+      ${lista.map((p) => `<label class="opcao"><input type="checkbox" data-abre="q_${p.pid}" ${antes.has(p.pid) ? 'checked' : ''}> ${esc(p.nome)}</label>
+      <div data-so="q_${p.pid}" ${antes.has(p.pid) ? '' : 'hidden'}>${campo(`Quanto (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)}</div>`).join('')}
       <button type="button" class="link" data-a="ir" data-tela="produto">+ Novo produto</button>
       ${campo('Outra coisa ou observação', 'obs', `maxlength="100" placeholder="Ex.: 1 leitão limpo" value="${esc(e?.obs || '')}"`)}
       ${campo('Valor combinado (R$)', 'total', `${num} value="${e && e.total !== soma ? emTexto(e.total, 100, 2) : ''}"`, 'Vazio = soma dos produtos')}
