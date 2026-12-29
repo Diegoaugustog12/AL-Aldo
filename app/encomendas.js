@@ -42,7 +42,8 @@ export const TELAS = {
     return { titulo: e ? `Pedido de ${esc(nomeDe(e))}` : 'Nova encomenda', formulario: true, corpo: `${e ? '' : '<button type="button" class="botao claro" data-a="colarPedido">Colar mensagem do WhatsApp</button>'}<form data-f="encomenda">
       ${e ? '' : `${campo('Quem pediu', 'nome', 'required maxlength="40" list="quemPede"')}<datalist id="quemPede">${[...app.E.clientes.values()].map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>
       ${campo('WhatsApp com DDD (se for novo)', 'tel', 'type="tel" maxlength="20"')}`}
-      ${lista.length ? grupo('Quanto de cada um', lista.map((p) => campo(`${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)).join('')) : ''}
+      ${lista.length ? grupo('O que pediu', `<div class="fichas">${lista.map((p) => `<label><input type="checkbox" data-abre="q_${p.pid}" ${antes.has(p.pid) ? 'checked' : ''}><span>${esc(p.nome)}</span></label>`).join('')}</div>`) : ''}
+      ${lista.map((p) => `<div data-so="q_${p.pid}" ${antes.has(p.pid) ? '' : 'hidden'}>${campo(`Quanto de ${esc(p.nome)} (${p.un}) · ${reais(antes.get(p.pid)?.preco ?? precoDe(p))}`, `q_${p.pid}`, `inputmode="decimal" placeholder="0" value="${antes.has(p.pid) ? emTexto(antes.get(p.pid).qtd, 1000, 0) : ''}"`)}</div>`).join('')}
       <button type="button" class="link" data-a="ir" data-tela="produto">+ Novo produto</button>
       ${campo('Outra coisa ou observação', 'obs', `maxlength="100" placeholder="Ex.: 1 leitão limpo" value="${esc(e?.obs || '')}"`)}
       ${campo('Valor combinado (R$)', 'total', `${num} value="${e && e.total !== soma ? emTexto(e.total, 100, 2) : ''}"`, 'Vazio = soma dos produtos')}
@@ -59,7 +60,7 @@ export const FORMULARIOS = {
     const nome = e ? '' : f.elements.nome.value.trim(); if (!e && !nome) return;
     const itens = [];
     for (const p of app.E.produtos.values()) {
-      const el = f.elements[`q_${p.pid}`]; if (!el?.value.trim()) continue;
+      const el = f.elements[`q_${p.pid}`]; if (!el || el.closest('[data-so]').hidden || !el.value.trim()) continue; // desmarcado não entra
       const qtd = precisaNumero(f, `q_${p.pid}`, p.un === 'un' ? 'inteiro' : 'peso'); if (qtd == null) return;
       itens.push({ pid: p.pid, qtd, preco: e?.itens.find((i) => i.pid === p.pid)?.preco ?? precoDe(p) });
     }
@@ -91,7 +92,7 @@ export const FORMULARIOS = {
 export function preencher(texto) {
   const f = document.querySelector('form[data-f=encomenda]'); if (!f) return;
   const itens = lerPedido(texto, [...app.E.produtos.values()].filter((p) => p.ativo !== false && p.preco > 0));
-  for (const [pid, q] of itens) { const campoQtd = f.elements[`q_${pid}`]; if (campoQtd) campoQtd.value = emTexto(q, 1000, 0); }
+  for (const [pid, q] of itens) { const campoQtd = f.elements[`q_${pid}`]; if (campoQtd) { campoQtd.value = emTexto(q, 1000, 0); campoQtd.closest('[data-so]').hidden = false; f.querySelector(`[data-abre="q_${pid}"]`).checked = true; } }
   f.elements.obs.value = texto.replace(/\s+/g, ' ').trim().slice(0, 100);
   torrada(itens.size ? 'Confira e salve.' : 'Não entendi as quantidades. Preencha os campos.');
 }
@@ -109,7 +110,7 @@ export const ACOES = {
     const e = app.E.encomendas.get(b.dataset.id), falta = e.total - e.sinal;
     folha(`<h2>${esc(nomeDe(e))}: entregou?</h2><p>${esc(oQue(e))}</p>${falta ? `<span class="grande">Falta ${reais(falta)}</span>
       ${grupo('Como pagou o resto', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', ...Object.fromEntries(Object.entries(MAQUINAS).map(([k, t]) => [`cartao:${k}`, `Cartão ${t}`])), fiado: 'Fiado' }, 'pix'))}
-      ${campo('Se for fiado, paga quando?', 'vence', `type="date" value="${somarDias(diaLocal(), 7)}" min="${diaLocal()}"`)}` : '<p>Já está tudo pago.</p>'}
+      <div data-so="vence" hidden>${campo('Paga quando?', 'vence', `type="date" value="${somarDias(diaLocal(), 7)}" min="${diaLocal()}"`)}</div>` : '<p>Já está tudo pago.</p>'}
       <button class="botao">Entreguei</button>`, async (f) => {
       const [forma, maquina] = (f.elements.forma?.value || 'pix').split(':');
       const d = { eid: e.eid, cid: e.cid, itens: e.itens, total: e.total, sinal: e.sinal, obs: e.obs, forma, ...(maquina && { maquina }), ...(forma === 'fiado' && f.elements.vence.value && { vence: f.elements.vence.value }) };

@@ -115,7 +115,7 @@ export const ACOES = {
   },
   querer(b) {
     const i = app.E.itens.get(b.dataset.id), lista = naLista();
-    folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : ''}"`)}<button class="botao">Pôr na lista</button>
+    folha(`<h2>${esc(i.nome)}</h2>${campo(`Quanto precisa (${UNIDADES[i.un]})`, 'qtd', `inputmode="decimal" required value="${lista.has(i.iid) ? emTexto(lista.get(i.iid), 1000, 0) : '1'}"`)}<button class="botao">Pôr na lista</button>
       <button type="button" class="botao claro" data-a="tenho" data-id="${i.iid}">Anotar quanto tem em casa</button>
       ${lista.has(i.iid) ? `<button type="button" class="botao perigo" data-a="tirarDaLista" data-id="${i.iid}">Tirar da lista</button>` : ''}`, (f) => {
       const q = precisaNumero(f, 'qtd', i.un === 'un' ? 'inteiro' : 'peso'); if (q == null) return;

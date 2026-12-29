@@ -48,6 +48,11 @@ export function calcular(lancamentos) {
 
   // Relógios de dois celulares nunca batem: os cadastros entram antes, para nada
   // que foi lançado "antes" do cadastro se perder.
+  const pagar = (l) => {
+    const d = l.dados, conta = aPagar.get(d.alvo);
+    if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto, conta.despesa ? { despesa: true, area: conta.area } : {}); aPagar.delete(d.alvo); }
+  };
+  const soltos = []; // Pagamentos lidos antes da conta, quando um relógio está adiantado.
   for (const { id, tipo, dados: d, autor } of lista) {
     if (anulados.has(id)) continue;
     if (tipo === 'produto' && !produtos.has(d.pid)) produtos.set(d.pid, { estoque: 0, custo: null, ativo: true, ...d });
@@ -140,8 +145,7 @@ export function calcular(lancamentos) {
       }
       case 'pagamento': {
         // Se os dois marcarem a mesma conta como paga, vale só a primeira.
-        const conta = aPagar.get(d.alvo);
-        if (conta) { mov(l, 'saiu', conta.valor, d.forma, conta.texto, conta.despesa ? { despesa: true, area: conta.area } : {}); aPagar.delete(d.alvo); }
+        if (aPagar.has(d.alvo)) pagar(l); else soltos.push(l);
         break;
       }
       case 'conta':
@@ -162,7 +166,7 @@ export function calcular(lancamentos) {
         if (p) {
           // Contagem vale pelo número contado: se os dois contarem igual, não soma duas vezes.
           if (d.motivo === 'contagem' && d.total != null) { p.estoque = d.total; contado.set(d.pid, diaLocal(new Date(l.criado_em))); }
-          else p.estoque += d.delta;
+          else if (!jaContado(l, d.pid)) p.estoque += d.delta;
           if (d.motivo === 'perda') perdas.push({ quando: l.criado_em, pid: d.pid, qtd: -d.delta, custo: p.custo });
         }
         break;
@@ -223,6 +227,8 @@ export function calcular(lancamentos) {
     }
   }
 
+  soltos.forEach(pagar);
+
   for (const p of produtos.values()) p.estoque = Math.round(p.estoque * 1000) / 1000;
   for (const [rid, x] of lembretes) {
     if (!x.texto) { lembretes.delete(rid); continue; } // Sobrou de uma vacina cancelada.
@@ -263,10 +269,11 @@ function acharParecidos(lista, distintas) {
   for (const l of ordenar(lista)) {
     const chave = assinatura(l);
     const grupo = grupos.get(chave) || [];
-    for (const o of grupo) {
-      const perto = Date.parse(l.criado_em) - Date.parse(o.criado_em) <= 15 * 60000;
+    for (let i = grupo.length - 1; i >= 0; i--) { // Do mais novo para trás: só os últimos 15 minutos.
+      const o = grupo[i];
+      if (Date.parse(l.criado_em) - Date.parse(o.criado_em) > 15 * 60000) break;
       // "depois" é sempre a mesma nos dois celulares: se ambos responderem, anulam a mesma.
-      if (perto && o.autor !== l.autor && !distintas.has(chavePar(o.id, l.id))) pares.push({ antes: o, depois: l });
+      if (o.autor !== l.autor && !distintas.has(chavePar(o.id, l.id))) pares.push({ antes: o, depois: l });
     }
     grupo.push(l);
     grupos.set(chave, grupo);

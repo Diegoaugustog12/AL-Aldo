@@ -304,7 +304,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
         ${campo('Quanto pagou no total (R$)', 'valor', num)}
         ${campo('De quem comprou', 'fornecedor', `maxlength="40" list="fornecedores" value="${esc(ultimoFornecedor(id) || app.E.lojas.get(p.fid)?.nome || '')}"`)}<datalist id="fornecedores">${compras.lojas().map((l) => `<option value="${esc(l.nome)}">`).join('')}</datalist>
         ${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', depois: 'Pagar depois' }, 'dinheiro'))}
-        ${campo('Se for pagar depois: vence quando?', 'vence', 'type="date"')}
+        <div data-so="vence" hidden>${campo('Vence quando?', 'vence', 'type="date"')}</div>
       </div>
       <button class="botao">Salvar</button></form>` };
   },
@@ -356,11 +356,12 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
     return { titulo: 'Gastei', formulario: true, corpo: `<form data-f="despesa">
       ${campo('Com o que gastou', 'descricao', 'required maxlength="60" placeholder="Ex.: ração, embalagem, luz"')}
       ${campo('Quanto (R$)', 'valor', `${num} required`)}
-      ${campo('Dia', 'dia', `type="date" required value="${diaLocal()}" max="${diaLocal()}"`)}
       ${grupo('Foi para', fichas('area', { loja: 'A loja', sitio: 'O sítio' }, id || (app.perfil === 'aldo' ? 'sitio' : 'loja')))}
-      ${grupo('Se foi o sítio: gasto de quê?', fichas('atividade', { '': 'O app decide', ...ATIVIDADES }, ''))}
-      ${grupo('Vale por quanto tempo?', fichas('meses', { '': 'Só este mês', 12: '1 ano', 24: '2 anos', 60: '5 anos' }, ''))}
-      <p class="apoio">Construção, animal comprado ou máquina: escolha os anos.</p>
+      <div data-so="atividade" ${(id || (app.perfil === 'aldo' ? 'sitio' : 'loja')) === 'sitio' ? '' : 'hidden'}>${grupo('Gasto de quê?', fichas('atividade', { '': 'O app decide', ...ATIVIDADES }, ''))}</div>
+      <label class="opcao"><input type="checkbox" data-abre="extra"> Outro dia ou compra grande</label>
+      <div data-so="extra" hidden>${campo('Dia', 'dia', `type="date" value="${diaLocal()}" max="${diaLocal()}"`)}
+        ${grupo('Vale por quanto tempo?', fichas('meses', { '': 'Só este mês', 12: '1 ano', 24: '2 anos', 60: '5 anos' }, ''))}
+        <p class="apoio">Construção, animal comprado ou máquina: escolha os anos.</p></div>
       ${grupo('Como pagou', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão' }, 'dinheiro'))}
       <button class="botao">Salvar</button></form>` };
   },
@@ -394,7 +395,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
       ${banco.demo ? '' : `<div class="carta"><h2>${!banco.temNuvem ? 'Modo teste' : n ? `${n} esperando para enviar` : 'Tudo salvo na nuvem'}</h2>
         <p>${s.soMemoria ? 'Aqui na prévia nada fica guardado: ao fechar, some tudo.' : !banco.temNuvem ? 'Tudo fica só neste aparelho. A nuvem ainda não foi ligada.' : n ? 'Está guardado neste celular. Vai sozinho quando tiver internet com o app aberto.' : 'O outro celular já pode receber.'}</p>
         ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>`}
-      ${s.recusados ? `<p class="negativo">${s.recusados} lançamento(s) sem permissão não foram enviados.</p>` : ''}
+      ${banco.recusados() ? `<p class="negativo">${banco.recusados()} lançamento(s) sem permissão não foram enviados.</p>` : ''}
       ${banco.temNuvem ? `<button class="botao" data-a="sincronizar">Enviar agora</button><button class="botao claro" data-a="sairApp">Sair deste login</button>` : ''}
       <button class="botao claro" data-a="letraMaior">Letra grande: ligar ou desligar</button>
       ${app.previa || banco.demo || !banco.admin() ? '' : `<button class="botao claro" data-a="copia">Guardar uma cópia de tudo</button>
@@ -476,7 +477,7 @@ const TELAS_DE = {
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
-const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'] };
+const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], usarEmCasa: ['producao', 'estoque'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'], novaCategoria: ['estoque', 'producao', 'animais'] };
 function podeTela(tela) {
   if (banco.admin() || LIVRES.includes(tela)) return true;
   if (tela === 'equipe' || tela === 'novoFuncionario') return false;
@@ -535,9 +536,9 @@ function desenhar(rolarTopo) {
 
 function desenharSinal() {
   const s = $('#sinal'); if (!s) return;
-  const n = banco.pendentes(), erro = banco.situacao.erro && banco.situacao.erro !== 'internet';
+  const r = banco.recusados(), n = banco.pendentes(), erro = banco.situacao.erro && banco.situacao.erro !== 'internet';
   const [classe, texto] = !banco.temNuvem ? ['espera', banco.demo ? 'Demonstração' : 'Teste'] : erro || banco.situacao.precisaEntrar ? ['erro', n ? `${n} não enviado${n > 1 ? 's' : ''}` : 'Sem envio']
-    : n ? ['espera', `${n} esperando`] : !navigator.onLine || banco.situacao.erro ? ['espera', 'Sem internet'] : ['', 'Salvo'];
+    : r ? ['erro', `${r} não aceito${r > 1 ? 's' : ''}`] : n ? ['espera', `${n} esperando`] : !navigator.onLine || banco.situacao.erro ? ['espera', 'Sem internet'] : ['', 'Salvo'];
   s.className = `sinal ${classe}`; s.innerHTML = `<i></i>${texto}`;
 }
 
@@ -1000,8 +1001,8 @@ const FORMULARIOS = {
   async despesa(f) {
     const descricao = f.elements.descricao.value.trim(); if (!descricao) return;
     const valor = precisaNumero(f, 'valor', 'dinheiro'); if (valor == null) return;
-    const dia = f.elements.dia.value;
-    const atividade = f.elements.atividade.value, meses = Number(f.elements.meses.value);
+    const extra = !f.elements.dia.closest('[data-so]').hidden, dia = extra ? f.elements.dia.value : '';
+    const atividade = f.elements.area.value === 'sitio' ? f.elements.atividade.value : '', meses = extra ? Number(f.elements.meses.value) : 0;
     if (await lancar('despesa', { descricao, valor, area: f.elements.area.value, ...(atividade && { atividade }), ...(meses && { meses }), forma: f.elements.forma.value, ...(dia && dia !== diaLocal() && { dia }) }, 'Despesa lançada')) concluir();
   },
 };
@@ -1094,6 +1095,9 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'lote' && $('[data-so=grupo]')) $('[data-so=grupo]').hidden = c.value !== 'grupo';
   if (c.name === 'veio' && c.form) { $('[data-so=parceiro]').hidden = c.value !== 'parceiro'; const s = $('[data-so=doSitio]'); if (s) s.hidden = c.value === 'parceiro'; }
   if (c.name === 'destino') $(`[data-so=${c.value}]`, c.form).hidden = !c.checked;
+  if (c.dataset.abre) $(`[data-so="${c.dataset.abre}"]`, c.form).hidden = !c.checked;
+  if (c.name === 'area' && c.form && $('[data-so=atividade]', c.form)) $('[data-so=atividade]', c.form).hidden = c.value !== 'sitio';
+  if (c.name === 'forma' && c.form && $('[data-so=vence]', c.form)) $('[data-so=vence]', c.form).hidden = !['depois', 'fiado'].includes(c.value);
   if (c.name === 'comprador' && $('[data-so=compradorNovo]')) $('[data-so=compradorNovo]').hidden = c.value !== 'novo';
   if (c.name === 'parceiro' && $('[data-so=parceiroNovo]')) $('[data-so=parceiroNovo]').hidden = c.value !== 'novo';
   if (c.name === 'rep' && c.form) mostrarRepetir(c);

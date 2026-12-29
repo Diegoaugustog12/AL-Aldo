@@ -1,5 +1,6 @@
 // Guarda tudo no celular e conversa com a nuvem (Supabase) quando há internet.
 import { CONFIG } from './config.js';
+import { ordenar } from './nucleo.js';
 
 // Demonstração: dados inventados, só na memória.
 export const demo = (() => { try { return localStorage.getItem('sitio-demo') === '1'; } catch { return false; } })();
@@ -11,7 +12,7 @@ const NOME = temNuvem ? `sitio-${new URL(CONFIG.url).host}` : 'sitio-teste';
 export const lancamentos = new Map();
 export const AREAS = ['vender', 'estoque', 'encomendas', 'dinheiro', 'producao', 'animais', 'arquivar'];
 export let equipe = [], convites = [];
-export const situacao = { recusados: 0, sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
+export const situacao = { sessao: null, enviando: false, erro: null, precisaEntrar: false, soMemoria: false };
 let bd = null, avisar = () => {}, rodando = null, repetir = false, ultimoSeq = 0;
 
 const pedido = (r) => new Promise((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
@@ -60,6 +61,7 @@ export async function abrir(aoMudar) {
 }
 
 export const pendentes = () => [...lancamentos.values()].filter((l) => !l.enviado).length;
+export const recusados = () => [...lancamentos.values()].filter((l) => l.enviado === 2).length;
 
 // Sem nuvem (ou banco ainda sem equipe.sql) quem está no aparelho pode tudo.
 export const ativo = () => situacao.sessao?.ativo !== false;
@@ -336,7 +338,8 @@ async function marcar(lista, enviado) {
 }
 
 async function enviar() {
-  const fila = [...lancamentos.values()].filter((l) => !l.enviado);
+  // Na ordem em que foram feitos: a nuvem recusa um cancelamento que chegue antes da venda.
+  const fila = ordenar([...lancamentos.values()].filter((l) => !l.enviado));
   for (let i = 0; i < fila.length; i += 50) {
     const lote = fila.slice(i, i + 50);
     try { await subir(lote); await marcar(lote, 1); } catch (e) {
@@ -345,7 +348,7 @@ async function enviar() {
       for (const l of lote) {
         try { await subir([l]); await marcar([l], 1); } catch (x) {
           if (x.message !== 'nuvem 403') throw x;
-          await marcar([l], 2); situacao.recusados++; situacao.erro = 'não aceito';
+          await marcar([l], 2);
         }
       }
     }
