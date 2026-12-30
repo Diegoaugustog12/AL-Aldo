@@ -354,12 +354,19 @@ test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano
   const tresMeses = new Date(Date.now() - 100 * 86400000).toLocaleDateString('pt-BR');
   await A.p.fill('[name=nome]', 'Bezerrinha'); await A.p.fill('[name=nasc]', tresMeses); await A.p.press('[name=nasc]', 'Tab');
   await A.p.waitForSelector('#previaVacinas >> text=Dar agora');
+  // Filhote não tem leite; o que foi comprado pede data e valor, e os detalhes ficam guardados.
+  assert.equal(await A.p.isVisible('[data-se=leite]'), false);
+  await A.p.fill('[name=brinco]', '12');
+  await A.p.click('form label:has-text("Comprei")'); await A.p.fill('[name=comprado]', '2026'); await A.p.fill('[name=pago]', '1.500');
+  await A.p.click('text=Mais detalhes'); await A.p.fill('[name=raca]', 'Girolando'); await A.p.fill('[name=peso]', '80');
   await A.p.screenshot({ path: '/tmp/cadastro.png', animations: 'disabled', fullPage: true });
   await A.p.click('form button:has-text("Salvar")'); await A.p.waitForSelector('text=Família');
   await inicio(A.p); await noSitio(A.p, 'animais'); await A.p.click('main .lista button:has-text("Bezerrinha")');
   await A.p.waitForSelector('main >> text=Bezerra');
   await A.p.click('.abas >> text=Família'); await A.p.waitForSelector('.parente:has-text("Matriarca"):has-text("Mãe")');
   await A.p.screenshot({ path: '/tmp/arvore.png', animations: 'disabled', fullPage: true });
+  await A.p.click('.abas >> text=Resumo'); await A.p.waitForSelector('main >> text=Girolando');
+  assert.match(await A.p.textContent('main'), /Brinco12.*80 kg.*Comprado · 2026 · R\$\s1\.500,00/s);
   await A.p.click('.abas >> text=Saúde');
   await A.p.click('.vacina-linha:has-text("Brucelose") >> text=Já dei'); await A.p.fill('dialog [name=quando]', String(new Date().getFullYear()));
   await A.p.click('dialog >> button:has-text("Marcar como dada")'); await A.p.waitForSelector('.vacina-linha.feito:has-text("Brucelose")');

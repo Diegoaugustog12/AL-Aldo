@@ -653,3 +653,8 @@ button.parente { cursor: pointer; }
 .parente.vago { border-style: dashed; background: none; color: var(--apoio); }
 .arvore > .este { display: block; margin-top: 14px; padding: 14px; text-align: center; border: 3px solid var(--tinta); border-radius: 12px; background: var(--carta); }
 .arvore p { grid-column: 1 / -1; }
+.secao { margin: 6px 0 -4px; font-size: 20px; }
+.parte:not([hidden]) { display: grid; gap: 14px; }
+details.mais > :not(summary) { margin-bottom: 14px; }
+details.mais .campo { display: block; }
+details.mais > summary { cursor: pointer; min-height: 48px; line-height: 48px; font-weight: 700; }

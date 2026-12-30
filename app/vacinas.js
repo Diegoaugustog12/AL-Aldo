@@ -33,7 +33,7 @@ const GUIA = {
 };
 const AVISO = { bovino: 'Febre aftosa: não vacinar (está proibida).' };
 
-const tipoDe = (especie) => {
+export const tipoDe = (especie) => {
   const n = simples(`${especie} ${app.E.categorias.get(`bicho:${especie}`)?.nome || ''}`);
   return /bovin|bufal/.test(n) ? 'bovino' : /cabra|bode|caprin|ovelha|carneiro|ovin/.test(n) ? 'cabra' : /porco|suin/.test(n) ? 'porco'
     : /cavalo|egua|jumento|burro|mula/.test(n) ? 'cavalo' : /galinha|frango|galo/.test(n) ? 'galinha' : '';

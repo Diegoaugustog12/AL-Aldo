@@ -1,6 +1,7 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose.
 import * as saude from './vacinas.js';
 import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
+import { parte, campoOrigem, campoDetalhes, lerFicha, dadosDoAnimal } from './ficha.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite, vacas } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
@@ -91,7 +92,7 @@ export const TELAS = {
   animais() {
     const lista = animais();
     const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', { '': 'Todos', ...Object.fromEntries(Object.entries(especies()).filter(([k]) => animais().some((a) => a.especie === k)).map(([k, n]) => [chave(k), n])) })}
-      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.grupo || ''}`, chave(a.especie))}>
+      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.brinco || ''} ${a.grupo || ''}`, chave(a.especie))}>
         <span>${esc(a.nome)}<small>${esc(saude.fasesDaVida(a) || nomeEspecie(a.especie))}${saude.idade(a) ? ` · ${saude.idade(a)}` : ''}${saude.paraDar(a).length ? ' · <b class="negativo">vacina a dar</b>' : ''}${a.lote ? ' · vários' : ''}${a.grupo ? ` · ${esc(a.grupo)}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
       : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
     return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
@@ -112,6 +113,7 @@ export const TELAS = {
       ${aba === 'familia' ? saude.secaoFamilia(a) : aba === 'saude' ? `${saude.secaoVacinas(a)}
       ${a.saiu ? '' : `<button class="botao claro" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>`}
       ${hist.length ? `<h2>O que já tomou</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${saude.quandoDei(t)}</small></span></button>`).join('')}</div>` : ''}` : `
+      ${dadosDoAnimal(a)}
       ${daLeite(a) && !saude.filhote(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
@@ -129,23 +131,30 @@ export const TELAS = {
     const cria = (!id && app.cria) || {};
     const a = app.E.animais.get(id) || { especie: 'bovino', lote: false, sexo: 'f', ...cria };
     if (!id) app.cria = null;
-    return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
-      ${id ? '' : grupo('É um só ou vários?', fichas('lote', { um: 'Um só', grupo: 'Vários' }, 'um'))}
-      ${campo('Nome ou brinco', 'nome', `required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
+    return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal" data-lote="${a.lote ? 1 : ''}">
+      <h3 class="secao">Básico</h3>
       ${escolha('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Adicionar']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
-      ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
-      ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
+      ${id ? '' : `${grupo('É um só ou vários?', fichas('lote', { um: 'Um só', grupo: 'Vários' }, 'um'))}
+      <div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
+      ${campo('Nome', 'nome', `maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
+      ${parte(a, 'um', `${campo('Número do brinco', 'brinco', `maxlength="20" value="${esc(a.brinco)}"`)}
+      ${grupo('Sexo', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}`)}
       ${campo('Nascimento (data ou só o ano)', 'nasc', `placeholder="10/03/2025 ou 2025" value="${saude.escreverData(a.nasc, a.nascAno)}"`)}
-      ${saude.campoPais(a)}
-      ${grupo('Leite (se for vaca ou cabra)', fichas('fase', FASES, a.fase || ''))}
+      ${parte(a, 'leite', grupo('Leite', fichas('fase', FASES, a.fase || '')))}
       ${escolha('Grupo (se quiser)', fichas('gbicho', [['', 'Sem grupo'], ...listaLivre('gbicho').map((g) => [g, g]), ['novo', '+ Adicionar']], a.grupo || ''))}
       <div data-so="gbicho" hidden>${campo('Nome do grupo', 'gbichoNovo', 'maxlength="30"')}</div>
-      ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
-      <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
+      <h3 class="secao">Origem e família</h3>
+      ${campoOrigem(a)}
+      ${parte(a, 'um', saude.campoPais(a))}
       ${id ? '' : `<div class="partes"><h3>Saúde e vacinas</h3><div id="previaVacinas">${saude.previaVacinas(a)}</div>
         <label class="opcao"><input type="checkbox" data-abre="outraVac"> Anotar outra vacina</label>
         <div data-so="outraVac" hidden>${campo('Nome da vacina', 'outraVac', 'maxlength="60" placeholder="Ex.: Carrapato"')}${campo('Quando? (data ou só o ano)', 'outraQuando', 'placeholder="10/03/2025 ou 2025"')}</div></div>`}
+      <details class="mais"><summary>Mais detalhes (raça, peso, foto…)</summary>
+      ${campoDetalhes(a)}
+      ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
+      <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
+      </details>
       <button class="botao">Salvar</button></form>` };
   },
 
@@ -484,7 +493,10 @@ export const ACOES = {
 
 export const FORMULARIOS = {
   async animal(f, { id }) {
-    const nome = f.elements.nome.value.trim(); if (!nome) return;
+    const umSo = f.elements.lote ? f.elements.lote.value !== 'grupo' : !app.E.animais.get(id)?.lote;
+    const brinco = umSo ? f.elements.brinco.value.trim() : '';
+    const nome = f.elements.nome.value.trim() || (brinco && `Brinco ${brinco}`); if (!nome) return torrada('Escreva o nome ou o brinco.');
+    if (brinco && animais().some((a) => a.aid !== id && a.brinco === brinco)) return torrada('Esse brinco já está em outro animal.');
     if (animais().some((a) => a.aid !== id && a.nome.toLowerCase() === nome.toLowerCase())) return torrada('Já existe um com esse nome.');
     let especie = f.elements.especie.value;
     if (especie === 'novo') {
@@ -498,11 +510,15 @@ export const FORMULARIOS = {
       d.lote = f.elements.lote.value === 'grupo';
       if (d.lote) { const q = precisaNumero(f, 'qtd', 'inteiro'); if (q == null) return; d.qtd = q / 1000; }
     }
+    // O que está escondido para este bicho não é gravado.
+    if (!umSo) Object.assign(d, { sexo: '', fase: '' }); else if (d.sexo === 'm') d.fase = '';
+    const ficha = lerFicha(f, { lote: !umSo }); if (!ficha) return;
+    Object.assign(d, ficha);
     const foto = f.elements.foto.files[0];
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
     const nasc = f.elements.nasc.value.trim(), quando = nasc ? saude.lerQuando(nasc) : null;
     if (nasc && !quando) return torrada('Nascimento: escreva 10/03/2025 ou só o ano.');
-    Object.assign(d, { nasc: quando?.data || '', nascAno: !!quando?.soAno, mae: f.elements.mae.value, pai: f.elements.pai.value, paiNome: f.elements.paiNome.value.trim() });
+    Object.assign(d, { nasc: quando?.data || '', nascAno: !!quando?.soAno, mae: umSo ? f.elements.mae.value : '', pai: umSo ? f.elements.pai.value : '', paiNome: umSo ? f.elements.paiNome.value.trim() : '' });
     let doses = [];
     if (!id) { doses = saude.vacinasDoCadastro(f, d); if (!doses) return; }
     if (await lancarVarios([{ tipo: 'animal', dados: d }, ...doses], id ? 'Dados mudados' : `${nome} cadastrado`)) app.concluir();
