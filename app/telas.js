@@ -1,4 +1,5 @@
 import { dobra } from './prazo.js';
+import { paraDar } from './vacinas.js';
 import { emAberto, calcular, resumo, diaLocal, quandoFoi, valorItem, lerNumero, reais, quantia, diasAte, FORMAS, MAQUINAS, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
 import { ligarVoz } from './voz.js';
@@ -94,6 +95,8 @@ function atencao() {
   const hojeVence = [...app.E.clientes.values()].filter((c) => !devendo.includes(c) && emAberto(c).some((x) => x.vence === diaLocal()));
   if (hojeVence.length) item('caderno', 'Cobrar hoje', esc(hojeVence.map((c) => c.nome).join(', ')), hojeVence.length === 1 ? 'cliente' : 'fiado', true, hojeVence.length === 1 ? hojeVence[0].cid : '');
   for (const e of encomendas.abertas().filter((x) => diasAte(x.data) <= 1)) item('encomenda', `Entregar: ${esc(encomendas.nomeDe(e))}`, `${prazo(e.data)} · ${esc(encomendas.oQue(e))}`, 'encomendas', true);
+  const semVacina = sitio.animais().filter((a) => paraDar(a).length);
+  if (semVacina.length) item('seringa', 'Vacinas para dar', esc(semVacina.map((a) => a.nome).join(', ')), 'lembretes', false);
   for (const t of sitio.carencias()) item('leite', `${sitio.naoUsar(t)}: ${esc(t.aids.map((i) => app.E.animais.get(i)?.nome).join(', '))}`, `até ${dataBr(t.carencia)}`, 'lembretes', true);
   for (const l of sitio.lembretesAbertos().filter((x) => diasAte(x.data) <= 7).slice(0, 4)) item('seringa', esc(l.texto), prazo(l.data), 'lembretes', diasAte(l.data) <= 0);
   for (const t of tarefas.abertas().filter((x) => x.data ? diasAte(x.data) <= 0 || (x.prioridade === 'alta' && diasAte(x.data) <= 1) : x.prioridade === 'alta').slice(0, 3)) item('tarefa', esc(t.texto), `${t.data ? prazo(t.data) : 'Urgente'}${tarefas.falta(t).length ? ` · falta ${esc(tarefas.falta(t).join(', '))}` : ''}`, 'tarefas', t.prioridade === 'alta' || diasAte(t.data) < 0);

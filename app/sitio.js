@@ -1,4 +1,5 @@
-// Área do sítio: lembretes, animais e vacinas. O app não sugere dose nem calendário.
+// Área do sítio: lembretes, animais e vacinas. O app não sugere dose.
+import * as saude from './vacinas.js';
 import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite, vacas } from './rebanho.js';
@@ -11,7 +12,7 @@ const CHOCO = { galinha: 21, pato: 28, ganso: 30 }; // dias, aproximado
 const nomeEspecie = (e) => app.E.categorias.get(`bicho:${e}`)?.nome || ESPECIES[e] || e || '';
 const chave = (e) => simples(e || '').replace(/\s+/g, '-');
 const especies = () => opcoes('bicho');
-const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && !a.arquivado && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && !a.arquivado && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito && !(l.aids?.length && l.aids.every((x) => app.E.animais.get(x)?.ativo === false))).sort((a, b) => a.data.localeCompare(b.data));
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0 && !t.aids.every((x) => app.E.animais.get(x)?.ativo === false));
@@ -76,8 +77,10 @@ export const TELAS = {
 
   lembretes() {
     const lista = lembretesAbertos(), presos = carencias();
+    const devendo = animais().map((a) => [a, saude.paraDar(a)]).filter(([, l]) => l.length);
     return { titulo: 'Vacinas e avisos', corpo: `
       ${presos.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b><span>${esc(nomes(t.aids))} · ${esc(t.remedio)}</span></div>`).join('')}
+      ${devendo.length ? `<h2 class="titulo-grupo">Vacinas para dar</h2><div class="lista">${devendo.map(([a, l]) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}"><span>${esc(a.nome)}<small>${esc(l.map((x) => x.nome).join(', '))}</small></span></button>`).join('')}</div>` : ''}
       ${lista.length ? lista.map(cartaLembrete).join('') : '<p class="apoio">Nenhum lembrete. Eles aparecem quando você marca para repetir uma vacina.</p>'}
       <button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
       <button class="botao claro" data-a="ir" data-tela="novaTarefa">Novo lembrete</button>
@@ -88,7 +91,7 @@ export const TELAS = {
     const lista = animais();
     const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', { '': 'Todos', ...Object.fromEntries(Object.entries(especies()).filter(([k]) => animais().some((a) => a.especie === k)).map(([k, n]) => [chave(k), n])) })}
       <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.grupo || ''}`, chave(a.especie))}>
-        <span>${esc(a.nome)}<small>${esc(nomeEspecie(a.especie))}${a.lote ? ' · vários' : ''}${a.grupo ? ` · ${esc(a.grupo)}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
+        <span>${esc(a.nome)}<small>${esc(saude.fasesDaVida(a) || nomeEspecie(a.especie))}${saude.idade(a) ? ` · ${saude.idade(a)}` : ''}${saude.paraDar(a).length ? ' · <b class="negativo">vacina a dar</b>' : ''}${a.lote ? ' · vários' : ''}${a.grupo ? ` · ${esc(a.grupo)}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
       : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
     return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
   },
@@ -99,26 +102,29 @@ export const TELAS = {
     const preso = carencias().filter((t) => t.aids.includes(id));
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
-      <div class="carta"><span class="apoio">${esc(nomeEspecie(a.especie))}${a.grupo ? ` · ${esc(a.grupo)}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
+      <div class="carta"><span class="apoio">${saude.fasesDaVida(a) ? `${saude.fasesDaVida(a)} · ` : ''}${saude.idade(a) ? `${saude.idade(a)} · ` : ''}${esc(nomeEspecie(a.especie))}${a.grupo ? ` · ${esc(a.grupo)}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
         <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
-      ${daLeite(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
+      ${daLeite(a) && !saude.filhote(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${preso.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b></div>`).join('')}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
-      ${a.saiu ? '' : `<button class="botao" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
+      ${saude.secaoVacinas(a)}
+      ${a.saiu ? '' : `<button class="botao claro" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
       <button class="botao claro" data-a="avisoAnimal" data-id="${id}">Anotar aviso ou observação</button>`}
       ${lembretesAbertos().filter((l) => l.aids?.includes(id)).map(cartaLembrete).join('')}
-      ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
+      ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] && !saude.filhote(a) ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${!a.saiu && a.sexo !== 'm' && CHOCO[a.especie] ? `<button class="botao claro" data-a="chocar" data-id="${id}">Pôs para chocar</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
         <button class="botao claro" data-a="venderAnimal" data-id="${id}">Vender</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div><button class="botao claro" data-a="virouCarne" data-id="${id}">Virou carne (vai pro estoque)</button>`}
+      ${saude.secaoFamilia(a)}
       <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
       <button class="link perigo" data-a="excluirAnimal" data-id="${id}">Excluir o cadastro</button>
-      ${hist.length ? `<h2>Vacinas e remédios</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${dataBr(t.data)}</small></span></button>`).join('')}</div>` : ''}` };
+      ${hist.length ? `<h2>O que já tomou</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${saude.quandoDei(t)}</small></span></button>`).join('')}</div>` : ''}` };
   },
 
   novoAnimal({ id }) {
-    const a = app.E.animais.get(id) || { especie: app.cria || 'bovino', lote: false, sexo: 'f' };
+    const cria = (!id && app.cria) || {};
+    const a = app.E.animais.get(id) || { especie: 'bovino', lote: false, sexo: 'f', ...cria };
     if (!id) app.cria = null;
     return { titulo: id ? 'Mudar dados' : 'Novo animal', formulario: true, corpo: `<form data-f="animal">
       ${id ? '' : grupo('É um só ou vários?', fichas('lote', { um: 'Um só', grupo: 'Vários' }, 'um'))}
@@ -127,11 +133,16 @@ export const TELAS = {
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
       ${id ? '' : `<div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
       ${grupo('Sexo (se for um só)', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}
+      ${campo('Nascimento (data ou só o ano)', 'nasc', `placeholder="10/03/2025 ou 2025" value="${saude.escreverData(a.nasc, a.nascAno)}"`)}
+      ${saude.campoPais(a)}
       ${grupo('Leite (se for vaca ou cabra)', fichas('fase', FASES, a.fase || ''))}
       ${escolha('Grupo (se quiser)', fichas('gbicho', [['', 'Sem grupo'], ...listaLivre('gbicho').map((g) => [g, g]), ['novo', '+ Adicionar']], a.grupo || ''))}
       <div data-so="gbicho" hidden>${campo('Nome do grupo', 'gbichoNovo', 'maxlength="30"')}</div>
       ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
       <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
+      ${id ? '' : `<div class="partes"><h3>Saúde e vacinas</h3><div id="previaVacinas">${saude.previaVacinas(a)}</div>
+        <label class="opcao"><input type="checkbox" data-abre="outraVac"> Anotar outra vacina</label>
+        <div data-so="outraVac" hidden>${campo('Nome da vacina', 'outraVac', 'maxlength="60" placeholder="Ex.: Carrapato"')}${campo('Quando? (data ou só o ano)', 'outraQuando', 'placeholder="10/03/2025 ou 2025"')}</div></div>`}
       <button class="botao">Salvar</button></form>` };
   },
 
@@ -139,7 +150,7 @@ export const TELAS = {
     const lista = app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id)).sort((a, b) => b.data.localeCompare(a.data));
     return { titulo: 'Vacinas e remédios', corpo: `<button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
       ${lista.length ? `${busca('vacinas', 'Procurar remédio ou animal')}<div class="lista">${lista.map((t) => `<button data-a="ver" data-id="${t.id}" ${achavel('vacinas', `${t.remedio} ${nomes(t.aids)}`)}>
-        <span>${esc(t.remedio)}<small>${dataBr(t.data)} · ${esc(nomes(t.aids))}</small></span></button>`).join('')}</div>${nada('vacinas')}` : '<p class="apoio">Nada anotado ainda.</p>'}` };
+        <span>${esc(t.remedio)}<small>${saude.quandoDei(t)} · ${esc(nomes(t.aids))}</small></span></button>`).join('')}</div>${nada('vacinas')}` : '<p class="apoio">Nada anotado ainda.</p>'}` };
   },
 
   vacina({ id }) {
@@ -204,6 +215,7 @@ function ordenha() {
 }
 
 export const ACOES = {
+  ...saude.ACOES,
   excluirAnimal(b) {
     const a = app.E.animais.get(b.dataset.id);
     confirmar(`Excluir “${a.nome}”?`, 'Use se não trabalham mais com ele. O histórico continua guardado.', 'Excluir', async () => {
@@ -375,7 +387,7 @@ export const ACOES = {
   async pariu(b) {
     const a = app.E.animais.get(b.dataset.id);
     await fimDaPrenhez(a.aid, { ultimoParto: diaLocal(), ...(daLeite(a) ? { fase: 'leite', manha: true, tarde: true } : {}) }, 'Parto anotado');
-    confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => { app.cria = a.especie; app.ir('novoAnimal'); });
+    confirmar('Cadastrar a cria agora?', 'Pode fazer depois em Animais.', 'Sim, cadastrar', () => { app.cria = { especie: a.especie, mae: a.aid, nasc: diaLocal() }; app.ir('novoAnimal'); });
   },
   async naoPegou(b) { await fimDaPrenhez(b.dataset.id, {}, 'Anotado'); },
   // Aviso de hora em hora: "Feito" passa para a próxima dose até o último dia.
@@ -484,7 +496,12 @@ export const FORMULARIOS = {
     }
     const foto = f.elements.foto.files[0];
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
-    if (await lancar('animal', d, id ? 'Dados mudados' : `${nome} cadastrado`)) app.concluir();
+    const nasc = f.elements.nasc.value.trim(), quando = nasc ? saude.lerQuando(nasc) : null;
+    if (nasc && !quando) return torrada('Nascimento: escreva 10/03/2025 ou só o ano.');
+    Object.assign(d, { nasc: quando?.data || '', nascAno: !!quando?.soAno, mae: f.elements.mae.value, pai: f.elements.pai.value, paiNome: f.elements.paiNome.value.trim() });
+    let doses = [];
+    if (!id) { doses = saude.vacinasDoCadastro(f, d); if (!doses) return; }
+    if (await lancarVarios([{ tipo: 'animal', dados: d }, ...doses], id ? 'Dados mudados' : `${nome} cadastrado`)) app.concluir();
   },
   async vacina(f) {
     const aids = [...f.querySelectorAll('[name=aid]:checked')].map((x) => x.value);

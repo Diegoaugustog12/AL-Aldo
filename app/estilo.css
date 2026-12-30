@@ -630,3 +630,14 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .partes .total { border-top: 1px solid var(--linha); margin: 4px 0 0; padding-top: 12px; font-size: 20px; font-weight: 700; }
 /* O relógio do campo de hora ficava por baixo do microfone; tocar no campo já abre o relógio. */
 .com-voz input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+
+/* Saúde: uma linha por vacina, com o botão "Já dei" do lado. */
+.vacina-linha { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--linha); }
+.vacina-linha > div { flex: 1; min-width: 0; }
+.vacina-linha small, .opcao small { display: block; font-weight: 400; color: var(--apoio); font-size: 15px; }
+.vacina-linha.agora .estado { color: var(--urgente); font-weight: 700; }
+.vacina-linha.feito .estado { color: var(--ganho); font-weight: 700; }
+.vacina-linha button { border: 1px solid var(--borda); background: var(--papel); border-radius: 99px; min-height: 44px; padding: 0 16px; font-weight: 700; white-space: nowrap; }
+.campo select { width: 100%; min-height: 56px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--papel); font: inherit; font-weight: 400; }
+#previaVacinas { display: grid; gap: 12px; }
+#previaVacinas .opcao input { flex: none; }

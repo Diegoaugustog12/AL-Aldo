@@ -347,6 +347,24 @@ test('pessoas: apelido só meu, segurar para arquivar e excluir', async () => {
   await A.p.waitForSelector('text=Excluído');
   assert.equal((await db.query('select count(*)::int n from membros where email=$1', ['joao@exemplo.com'])).rows[0].n, 0);
 });
+test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano', async () => {
+  await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo');
+  await A.p.fill('[name=nome]', 'Matriarca'); await A.p.fill('[name=nasc]', '2019'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('.busca');
+  await A.p.click('main .lista button:has-text("Matriarca")'); await A.p.click('text=+ Cadastrar filho dela');
+  const tresMeses = new Date(Date.now() - 100 * 86400000).toLocaleDateString('pt-BR');
+  await A.p.fill('[name=nome]', 'Bezerrinha'); await A.p.fill('[name=nasc]', tresMeses); await A.p.press('[name=nasc]', 'Tab');
+  await A.p.waitForSelector('#previaVacinas >> text=Dar agora');
+  await A.p.screenshot({ path: '/tmp/cadastro.png', animations: 'disabled', fullPage: true });
+  await A.p.click('form button:has-text("Salvar")'); await A.p.waitForSelector('text=Família');
+  await inicio(A.p); await noSitio(A.p, 'animais'); await A.p.click('main .lista button:has-text("Bezerrinha")');
+  await A.p.waitForSelector('main >> text=Bezerra');
+  assert.match(await A.p.textContent('main'), /Matriarca.*Mãe|Mãe/s);
+  await A.p.click('.vacina-linha:has-text("Brucelose") >> text=Já dei'); await A.p.fill('dialog [name=quando]', String(new Date().getFullYear()));
+  await A.p.click('dialog >> button:has-text("Marcar como dada")'); await A.p.waitForSelector('.vacina-linha.feito:has-text("Brucelose")');
+  await A.p.click('text=+ Outra vacina'); await A.p.fill('dialog [name=nome]', 'Carrapato'); await A.p.click('dialog >> button:has-text("Salvar")');
+  await A.p.waitForSelector('main >> text=Carrapato');
+  await A.p.screenshot({ path: '/tmp/saude.png', animations: 'disabled', fullPage: true });
+});
 test('perfil: troca a senha e zera tudo nos dois celulares', async () => {
   await inicio(A.p); await A.p.click('#nav [data-tela=inicio]'); await A.p.click('[aria-label="Meu perfil"]');
   const png = await A.p.screenshot();
