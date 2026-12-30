@@ -174,16 +174,23 @@ export function campoPais(a) {
     <label class="campo">Pai<select name="pai"><option value="">Não sei</option>${opcoes('m', a.pai)}</select></label>
     ${campo('Pai de fora ou sêmen (nome)', 'paiNome', `maxlength="40" value="${esc(a.paiNome)}"`)}`;
 }
+/** Árvore de cima para baixo: avós, pais, o animal e os filhos. Vaga vazia abre o cadastro de quem recebe o parente. */
 export function secaoFamilia(a) {
-  if (a.lote) return '';
-  const linha = (rotulo, aid, texto) => (nomeBicho(aid) ? `<button data-a="ir" data-tela="animal" data-id="${aid}"><span>${esc(nomeBicho(aid))}<small>${rotulo}</small></span></button>`
-    : texto ? `<div class="vacina-linha"><div><b>${esc(texto)}</b><small>${rotulo}</small></div></div>` : '');
-  const mae = app.E.animais.get(a.mae), pai = app.E.animais.get(a.pai), vistos = new Set([a.aid]);
+  const quem = (aid) => app.E.animais.get(aid);
+  const vaga = (rotulo, filho, fora) => {
+    if (fora) return `<div class="parente"><b>${esc(fora)}</b><small>${rotulo}</small></div>`;
+    return filho ? `<button class="parente vago" data-a="ir" data-tela="novoAnimal" data-id="${filho.aid}">+ ${rotulo}</button>` : `<div class="parente vago"><small>${rotulo}</small>?</div>`;
+  };
+  const parente = (rotulo, aid, filho, fora) => (nomeBicho(aid) ? `<button class="parente" data-a="ir" data-tela="animal" data-id="${aid}"><b>${esc(nomeBicho(aid))}</b><small>${rotulo}</small></button>` : vaga(rotulo, filho, fora));
+  const mae = quem(a.mae), pai = quem(a.pai), filhos = filhosDe(a.aid), vistos = new Set([a.aid]);
   let topo = a; // Sobe pela linha das mães até a primeira conhecida.
-  while (app.E.animais.get(topo.mae) && !vistos.has(topo.mae)) { vistos.add(topo.mae); topo = app.E.animais.get(topo.mae); }
-  const itens = [linha('Mãe', a.mae), linha('Pai', a.pai, a.paiNome), linha('Avó (mãe da mãe)', mae?.mae), linha('Avô (pai da mãe)', mae?.pai, mae?.paiNome), linha('Avó (mãe do pai)', pai?.mae), linha('Avô (pai do pai)', pai?.pai, pai?.paiNome),
-    vistos.size > 3 ? linha('Matriarca (a primeira da família)', topo.aid) : '', ...filhosDe(a.aid).map((x) => linha(x.sexo === 'm' ? 'Filho' : x.sexo === 'f' ? 'Filha' : 'Filhote', x.aid))].join('');
-  return `<h2>Família</h2>${itens ? `<div class="lista">${itens}</div>` : '<p class="apoio">Sem parentes anotados.</p>'}
+  while (quem(topo.mae) && !vistos.has(topo.mae)) { vistos.add(topo.mae); topo = quem(topo.mae); }
+  return `<div class="arvore">
+    <h3>Avós</h3><div>${parente('Mãe da mãe', mae?.mae, mae)}${parente('Mãe do pai', pai?.mae, pai)}${parente('Pai da mãe', mae?.pai, mae, mae?.paiNome)}${parente('Pai do pai', pai?.pai, pai, pai?.paiNome)}</div>
+    <h3>Pais</h3><div>${parente('Mãe', a.mae, a)}${parente('Pai', a.pai, a, a.paiNome)}</div>
+    <div class="este"><b>${esc(a.nome)}</b></div>
+    <h3>Filhos (${filhos.length})</h3><div>${filhos.map((x) => parente(x.sexo === 'm' ? 'Filho' : x.sexo === 'f' ? 'Filha' : 'Filhote', x.aid)).join('') || '<p class="apoio">Nenhum anotado.</p>'}</div></div>
+    ${vistos.size > 3 ? `<p class="apoio">Matriarca da família: <b>${esc(topo.nome)}</b></p>` : ''}
     ${a.sexo ? `<button class="botao claro" data-a="novoFilho" data-id="${a.aid}">+ Cadastrar ${a.sexo === 'f' ? 'filho dela' : 'filho dele'}</button>` : ''}`;
 }
 ACOES.novoFilho = (b) => {

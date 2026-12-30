@@ -641,3 +641,15 @@ dialog.menu-cat .botao.claro { background: #e5e5ea; }
 .campo select { width: 100%; min-height: 56px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--papel); font: inherit; font-weight: 400; }
 #previaVacinas { display: grid; gap: 12px; }
 #previaVacinas .opcao input { flex: none; }
+.abas { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 12px 0; border-radius: 14px; background: var(--carta); }
+.abas button { all: unset; cursor: pointer; text-align: center; min-height: 48px; line-height: 48px; border-radius: 11px; }
+.abas button[aria-pressed=true] { background: var(--tinta); color: #fff; font-weight: 700; }
+.abas button:focus-visible, .parente:focus-visible { outline: 3px solid var(--pasto); outline-offset: 2px; }
+.arvore > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.arvore h3 { margin: 14px 0 6px; font-size: 15px; color: var(--apoio); }
+.parente { all: unset; box-sizing: border-box; min-height: 64px; display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; border: 2px solid var(--linha); border-radius: 12px; background: var(--carta); overflow-wrap: anywhere; }
+button.parente { cursor: pointer; }
+.parente small { color: var(--apoio); font-size: 14px; }
+.parente.vago { border-style: dashed; background: none; color: var(--apoio); }
+.arvore > .este { display: block; margin-top: 14px; padding: 14px; text-align: center; border: 3px solid var(--tinta); border-radius: 12px; background: var(--carta); }
+.arvore p { grid-column: 1 / -1; }

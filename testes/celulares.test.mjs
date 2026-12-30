@@ -350,7 +350,7 @@ test('pessoas: apelido só meu, segurar para arquivar e excluir', async () => {
 test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano', async () => {
   await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo');
   await A.p.fill('[name=nome]', 'Matriarca'); await A.p.fill('[name=nasc]', '2019'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('.busca');
-  await A.p.click('main .lista button:has-text("Matriarca")'); await A.p.click('text=+ Cadastrar filho dela');
+  await A.p.click('main .lista button:has-text("Matriarca")'); await A.p.click('.abas >> text=Família'); await A.p.click('text=+ Cadastrar filho dela');
   const tresMeses = new Date(Date.now() - 100 * 86400000).toLocaleDateString('pt-BR');
   await A.p.fill('[name=nome]', 'Bezerrinha'); await A.p.fill('[name=nasc]', tresMeses); await A.p.press('[name=nasc]', 'Tab');
   await A.p.waitForSelector('#previaVacinas >> text=Dar agora');
@@ -358,7 +358,9 @@ test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano
   await A.p.click('form button:has-text("Salvar")'); await A.p.waitForSelector('text=Família');
   await inicio(A.p); await noSitio(A.p, 'animais'); await A.p.click('main .lista button:has-text("Bezerrinha")');
   await A.p.waitForSelector('main >> text=Bezerra');
-  assert.match(await A.p.textContent('main'), /Matriarca.*Mãe|Mãe/s);
+  await A.p.click('.abas >> text=Família'); await A.p.waitForSelector('.parente:has-text("Matriarca"):has-text("Mãe")');
+  await A.p.screenshot({ path: '/tmp/arvore.png', animations: 'disabled', fullPage: true });
+  await A.p.click('.abas >> text=Saúde');
   await A.p.click('.vacina-linha:has-text("Brucelose") >> text=Já dei'); await A.p.fill('dialog [name=quando]', String(new Date().getFullYear()));
   await A.p.click('dialog >> button:has-text("Marcar como dada")'); await A.p.waitForSelector('.vacina-linha.feito:has-text("Brucelose")');
   await A.p.click('text=+ Outra vacina'); await A.p.fill('dialog [name=nome]', 'Carrapato'); await A.p.click('dialog >> button:has-text("Salvar")');

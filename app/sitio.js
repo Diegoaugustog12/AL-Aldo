@@ -13,6 +13,7 @@ const nomeEspecie = (e) => app.E.categorias.get(`bicho:${e}`)?.nome || ESPECIES[
 const chave = (e) => simples(e || '').replace(/\s+/g, '-');
 const especies = () => opcoes('bicho');
 export const animais = () => [...app.E.animais.values()].filter((a) => a.ativo !== false && !a.arquivado && (a.lote || (a.qtd > 0 && !a.saiu))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+let abaAberta = {};
 const nomes = (aids) => aids.map((i) => app.E.animais.get(i)?.nome || 'animal').join(', ');
 export const lembretesAbertos = () => [...app.E.lembretes.values()].filter((l) => !l.feito && !(l.aids?.length && l.aids.every((x) => app.E.animais.get(x)?.ativo === false))).sort((a, b) => a.data.localeCompare(b.data));
 export const carencias = () => app.E.tratamentos.filter((t) => !app.E.anulados.has(t.id) && t.carencia && diasAte(t.carencia) >= 0 && !t.aids.every((x) => app.E.animais.get(x)?.ativo === false));
@@ -98,28 +99,30 @@ export const TELAS = {
 
   animal({ id }) {
     const a = app.E.animais.get(id);
+    const abas = [['resumo', 'Resumo'], ['saude', 'Saúde'], ...(a.lote ? [] : [['familia', 'Família']])];
+    const aba = abaAberta.id === id ? abaAberta.aba : 'resumo';
     const hist = app.E.tratamentos.filter((t) => t.aids.includes(id) && !app.E.anulados.has(t.id)).reverse();
     const preso = carencias().filter((t) => t.aids.includes(id));
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
       <div class="carta"><span class="apoio">${saude.fasesDaVida(a) ? `${saude.fasesDaVida(a)} · ` : ''}${saude.idade(a) ? `${saude.idade(a)} · ` : ''}${esc(nomeEspecie(a.especie))}${a.grupo ? ` · ${esc(a.grupo)}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
         <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
-      ${daLeite(a) && !saude.filhote(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${preso.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b></div>`).join('')}
+      <div class="abas">${abas.map(([k, n]) => `<button data-a="abaAnimal" data-id="${id}" data-aba="${k}" aria-pressed="${k === aba}">${n}</button>`).join('')}</div>
+      ${aba === 'familia' ? saude.secaoFamilia(a) : aba === 'saude' ? `${saude.secaoVacinas(a)}
+      ${a.saiu ? '' : `<button class="botao claro" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>`}
+      ${hist.length ? `<h2>O que já tomou</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${saude.quandoDei(t)}</small></span></button>`).join('')}</div>` : ''}` : `
+      ${daLeite(a) && !saude.filhote(a) ? `<div class="carta"><div class="linha"><b>${FASES[a.fase || '']}</b>${a.prenhe?.secar && a.fase !== 'seca' ? `<span>Secar até ${dataBr(a.prenhe.secar)}</span>` : ''}</div><div class="chaves">${controles(a)}</div></div>` : ''}
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
-      ${saude.secaoVacinas(a)}
-      ${a.saiu ? '' : `<button class="botao claro" data-a="ir" data-tela="vacina" data-id="${id}">Dei vacina ou remédio</button>
-      <button class="botao claro" data-a="avisoAnimal" data-id="${id}">Anotar aviso ou observação</button>`}
+      ${a.saiu ? '' : `<button class="botao claro" data-a="avisoAnimal" data-id="${id}">Anotar aviso ou observação</button>`}
       ${lembretesAbertos().filter((l) => l.aids?.includes(id)).map(cartaLembrete).join('')}
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] && !saude.filhote(a) ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${!a.saiu && a.sexo !== 'm' && CHOCO[a.especie] ? `<button class="botao claro" data-a="chocar" data-id="${id}">Pôs para chocar</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
         <button class="botao claro" data-a="venderAnimal" data-id="${id}">Vender</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="morreu">Morreu</button></div><button class="botao claro" data-a="virouCarne" data-id="${id}">Virou carne (vai pro estoque)</button>`}
-      ${saude.secaoFamilia(a)}
       <button class="botao claro" data-a="ir" data-tela="novoAnimal" data-id="${id}">Mudar dados</button>
-      <button class="link perigo" data-a="excluirAnimal" data-id="${id}">Excluir o cadastro</button>
-      ${hist.length ? `<h2>O que já tomou</h2><div class="lista">${hist.map((t) => `<button data-a="ver" data-id="${t.id}"><span>${esc(t.remedio)}<small>${saude.quandoDei(t)}</small></span></button>`).join('')}</div>` : ''}` };
+      <button class="link perigo" data-a="excluirAnimal" data-id="${id}">Excluir o cadastro</button>`}` };
   },
 
   novoAnimal({ id }) {
@@ -216,6 +219,7 @@ function ordenha() {
 
 export const ACOES = {
   ...saude.ACOES,
+  abaAnimal(b) { abaAberta = { id: b.dataset.id, aba: b.dataset.aba }; app.desenhar(); },
   excluirAnimal(b) {
     const a = app.E.animais.get(b.dataset.id);
     confirmar(`Excluir “${a.nome}”?`, 'Use se não trabalham mais com ele. O histórico continua guardado.', 'Excluir', async () => {
