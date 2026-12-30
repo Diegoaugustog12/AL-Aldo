@@ -193,12 +193,30 @@ export function secaoFamilia(a) {
   const mae = quem(a.mae), pai = quem(a.pai), filhos = filhosDe(a.aid), vistos = new Set([a.aid]);
   let topo = a; // Sobe pela linha das mães até a primeira conhecida.
   while (quem(topo.mae) && !vistos.has(topo.mae)) { vistos.add(topo.mae); topo = quem(topo.mae); }
+  // Linhagem: sobe sempre pela mãe (ou pelo pai) e desce por todos os filhos.
+  const subir = (lado, nomes) => {
+    const l = [], passou = new Set([a.aid]);
+    for (let x = quem(a[lado]); x && !passou.has(x.aid); x = quem(x[lado])) { passou.add(x.aid); l.push([nomes[l.length] || `${l.length + 1}ª geração`, [x]]); }
+    return l;
+  };
+  const descer = () => {
+    const l = [], passou = new Set([a.aid]);
+    for (let nivel = filhos; nivel.length; nivel = nivel.flatMap((x) => filhosDe(x.aid))) {
+      nivel = nivel.filter((x) => !passou.has(x.aid) && passou.add(x.aid));
+      if (nivel.length) l.push([['Filhos', 'Netos', 'Bisnetos', 'Tataranetos'][l.length] || `${l.length + 1}ª geração`, nivel]);
+    }
+    return l;
+  };
+  const linhagem = (titulo, l) => (l.length ? `<h2>${titulo}</h2><div class="lista">${l.flatMap(([grau, bichos]) => bichos.map((x) => `<button data-a="ir" data-tela="animal" data-id="${x.aid}"><span>${esc(x.nome)}<small>${grau}</small></span></button>`)).join('')}</div>` : '');
   return `<div class="arvore">
     <h3>Avós</h3><div>${parente('Mãe da mãe', mae?.mae, mae)}${parente('Mãe do pai', pai?.mae, pai)}${parente('Pai da mãe', mae?.pai, mae, mae?.paiNome)}${parente('Pai do pai', pai?.pai, pai, pai?.paiNome)}</div>
     <h3>Pais</h3><div>${parente('Mãe', a.mae, a)}${parente('Pai', a.pai, a, a.paiNome)}</div>
     <div class="este"><b>${esc(a.nome)}</b></div>
     <h3>Filhos (${filhos.length})</h3><div>${filhos.map((x) => parente(x.sexo === 'm' ? 'Filho' : x.sexo === 'f' ? 'Filha' : 'Filhote', x.aid)).join('') || '<p class="apoio">Nenhum anotado.</p>'}</div></div>
     ${vistos.size > 3 ? `<p class="apoio">Matriarca da família: <b>${esc(topo.nome)}</b></p>` : ''}
+    ${linhagem('Linha das mães', subir('mae', ['Mãe', 'Avó', 'Bisavó', 'Tataravó']))}
+    ${linhagem('Linha dos pais', subir('pai', ['Pai', 'Avô', 'Bisavô', 'Tataravô']))}
+    ${linhagem('Descendentes', descer())}
     ${a.sexo ? `<button class="botao claro" data-a="novoFilho" data-id="${a.aid}">+ Cadastrar ${a.sexo === 'f' ? 'filho dela' : 'filho dele'}</button>` : ''}`;
 }
 ACOES.novoFilho = (b) => {

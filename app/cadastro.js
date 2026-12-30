@@ -43,7 +43,7 @@ export async function criarCategoria(tipo, nome) {
 }
 
 // ---------- Listas livres: categorias que são só um nome ----------
-const BASE_LIVRE = { parceiro: [], comprador: [], motivo: ['Casa', 'Lanche', 'Empréstimo', 'Doação'], gbicho: ['Leite de manhã', 'Leite de manhã e tarde', 'Leite à tarde', 'Na seca', 'Parindo'],
+const BASE_LIVRE = { parceiro: [], comprador: [], motivo: ['Casa', 'Lanche', 'Empréstimo', 'Doação'], gbicho: ['Pasto 1', 'Pasto 2', 'Curral 1', 'Curral 2'],
   avtipo: ['Vacinar', 'Dar remédio', 'Não tirar leite', 'Mudar de pasto', 'Observação'] };
 export function lista(tipo) {
   const todos = new Map(BASE_LIVRE[tipo].map((m) => [`${tipo}:${simples(m)}`, m]));
@@ -81,7 +81,10 @@ export function segurarOpcao(rotulo) {
     if (tipo) { if (await lancar('categoria', { grupo: tipo, chave: value, nome, apagada: false }, 'Nome mudado')) mudarTela(nome); return; }
     if (name === 'fid') { if (await lancar('loja', { fid: value, nome }, 'Nome mudado')) mudarTela(nome); return; }
     if (!await lancar('config', { [`${name}:${simples(value)}`]: false, [`${name}:${simples(nome)}`]: nome }, 'Nome mudado')) return;
-    if (name === 'gbicho') for (const a of [...app.E.animais.values()].filter((x) => x.grupo === value)) await lancar('animal', { aid: a.aid, nome: a.nome, grupo: nome });
+    if (name === 'gbicho') for (const a of app.E.animais.values()) {
+      const g = a.grupos || (a.grupo ? [a.grupo] : []);
+      if (g.includes(value)) await lancar('animal', { aid: a.aid, nome: a.nome, grupos: g.map((x) => (x === value ? nome : x)), grupo: '' });
+    }
     campoDela.value = nome; mudarTela(nome);
   });
   d.querySelector('[data-excluir]').addEventListener('click', async () => {
@@ -90,6 +93,10 @@ export function segurarOpcao(rotulo) {
     const ok = await (tipo ? lancar('categoria', { grupo: tipo, chave: value, nome: texto, apagada: true }, 'Excluído')
       : name === 'fid' ? lancar('loja', { fid: value, ativo: false }, 'Fornecedor excluído')
         : lancar('config', { [`${name === 'grupo' ? 'funcao' : name}:${simples(value)}`]: false }, 'Excluído'));
+    if (ok && name === 'gbicho') for (const a of app.E.animais.values()) {
+      const g = a.grupos || (a.grupo ? [a.grupo] : []);
+      if (g.includes(value)) await lancar('animal', { aid: a.aid, nome: a.nome, grupos: g.filter((x) => x !== value), grupo: '' });
+    }
     if (ok) rotulo.remove();
   });
   return true;

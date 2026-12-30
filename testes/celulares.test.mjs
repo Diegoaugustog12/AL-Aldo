@@ -99,7 +99,7 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     assert.equal(await L.p.locator('text=toque para pagar').count(), 0);
   });
   await t.test('sítio: animal, vacina com lembrete, preços e pedido chegam no outro celular', async () => {
-    await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo');
+    await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal');
     await A.p.fill('[name=nome]', 'Mimosa'); await A.p.click('text=Salvar'); await A.p.waitForSelector('.busca');
     await noSitio(A.p, 'lembretes'); await A.p.click('text=Dei vacina ou remédio'); await A.p.fill('[name=remedio]', 'Vermífugo'); await A.p.getByRole('checkbox', { name: 'Mimosa' }).check();
     await A.p.getByRole('radio', { name: '15 dias' }).check(); await A.p.click('button:has-text("Salvar")');
@@ -199,8 +199,8 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
 
   await t.test('animal: grupo e aviso de 8 em 8 horas', async () => {
-    await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo'); await A.p.fill('[name=nome]', 'Estrela');
-    await A.p.click('summary:has-text("Grupo")'); await A.p.click('main label:has-text("Leite à tarde")'); await A.p.click('text=Salvar'); await A.p.waitForSelector('text=Estrela');
+    await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal'); await A.p.fill('[name=nome]', 'Estrela');
+    await A.p.click('summary:has-text("Grupo")'); await A.p.click('main label:has-text("Curral 1")'); await A.p.click('text=Salvar'); await A.p.waitForSelector('text=Estrela');
     await A.p.click('main .lista button:has-text("Estrela")'); await A.p.click('text=Anotar aviso ou observação');
     await A.p.click('dialog summary'); await A.p.click('dialog label:has-text("Dar remédio")'); await A.p.fill('dialog [name=nota]', 'Antibiótico');
     await A.p.click('dialog label:has-text("8 em 8 h")'); await A.p.click('dialog >> button:has-text("Salvar")');
@@ -348,7 +348,7 @@ test('pessoas: apelido só meu, segurar para arquivar e excluir', async () => {
   assert.equal((await db.query('select count(*)::int n from membros where email=$1', ['joao@exemplo.com'])).rows[0].n, 0);
 });
 test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano', async () => {
-  await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal ou grupo');
+  await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal');
   await A.p.fill('[name=nome]', 'Matriarca'); await A.p.fill('[name=nasc]', '2019'); await A.p.click('button:has-text("Salvar")'); await A.p.waitForSelector('.busca');
   await A.p.click('main .lista button:has-text("Matriarca")'); await A.p.click('.abas >> text=Família'); await A.p.click('text=+ Cadastrar filho dela');
   const tresMeses = new Date(Date.now() - 100 * 86400000).toLocaleDateString('pt-BR');
@@ -371,6 +371,14 @@ test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano
   await A.p.screenshot({ path: '/tmp/arvore.png', animations: 'disabled', fullPage: true });
   await A.p.click('.abas >> text=Resumo'); await A.p.waitForSelector('main >> text=Girolando');
   assert.match(await A.p.textContent('main'), /Brinco12.*80 kg.*Comprado · 2026 · R\$\s1\.500,00/s);
+  // Grupos: a mesma vaca pode estar no curral; o do leite marca a ordenha.
+  await noSitio(A.p, 'animais'); await A.p.click('text=Grupos (leite, pasto, curral)');
+  await A.p.click('.lista button:has-text("Curral 1")'); await A.p.click('form label:has-text("Bezerrinha")'); await A.p.click('text=Salvar grupo');
+  await A.p.waitForSelector('.lista button:has-text("Curral 1"):has-text("Bezerrinha")');
+  await A.p.click('.lista button:has-text("Leite só de manhã")'); await A.p.click('form label:has-text("Matriarca")'); await A.p.click('text=Salvar grupo');
+  await A.p.waitForSelector('.lista button:has-text("Leite só de manhã"):has-text("Matriarca")');
+  await A.p.screenshot({ path: '/tmp/grupos.png', animations: 'disabled', fullPage: true });
+  await noSitio(A.p, 'animais'); await A.p.click('main .lista button:has-text("Bezerrinha")');
   await A.p.click('.abas >> text=Saúde');
   // Biblioteca: escreve um pedaço, escolhe, lê o resumo e pede lembrete semanal por 3 meses.
   await A.p.click('text=+ Adicionar vacina ou remédio'); await A.p.fill('#folha [name=nome]', 'iver');

@@ -27,6 +27,7 @@ import { MARCA } from './marca.js';
 import * as promo from './promo.js';
 import * as cadastro from './cadastro.js';
 import * as rebanho from './rebanho.js';
+import * as grupos from './grupos.js';
 const { precoDe, emPromo, etiquetaPreco } = promo;
 
 const PERFIS = { aldo: { nome: 'Aldo' }, livia: { nome: 'Lívia' } };
@@ -463,7 +464,7 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS, insumo.TELAS);
-const AREA_DA_TELA = { ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
@@ -472,7 +473,7 @@ const TELAS_DE = {
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
   encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
-  animais: ['areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
+  animais: ['grupos', 'grupo', 'areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
 const ACAO_DE = { produzir: ['producao', 'animais'], novaProducao: ['producao', 'animais'], ofertaZap: ['estoque'], chegou: ['estoque'], venderAnimal: ['vender'], novaCategoria: ['estoque', 'producao', 'animais'] };
 function podeTela(tela) {
@@ -1041,7 +1042,9 @@ Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
-Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS);
+Object.assign(ACOES, grupos.ACOES);
+Object.assign(FORMULARIOS, grupos.FORMULARIOS);
 Object.assign(ACOES, pessoas.ACOES);
 // Perfil e ajustes são uma página só, aberta pela foto no canto.
 const ajustes = TELAS.ajustes;

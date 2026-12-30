@@ -4,6 +4,7 @@ import { tipoDe } from './vacinas.js';
 import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
 import { parte, campoOrigem, campoDetalhes, lerFicha, dadosDoAnimal } from './ficha.js';
 import { campoRemedio } from './biblioteca.js';
+import { gruposDe, nomesDeGrupo } from './grupos.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite, vacas } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
@@ -94,10 +95,10 @@ export const TELAS = {
   animais() {
     const lista = animais();
     const corpo = lista.length ? `${busca('animais', 'Procurar animal')}${filtros('animais', { '': 'Todos', ...Object.fromEntries(Object.entries(especies()).filter(([k]) => animais().some((a) => a.especie === k)).map(([k, n]) => [chave(k), n])) })}
-      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.brinco || ''} ${a.grupo || ''}`, chave(a.especie))}>
-        <span>${esc(a.nome)}<small>${esc(saude.fasesDaVida(a) || nomeEspecie(a.especie))}${saude.idade(a) ? ` · ${saude.idade(a)}` : ''}${saude.paraDar(a).length ? ' · <b class="negativo">vacina a dar</b>' : ''}${a.lote ? ' · vários' : ''}${a.grupo ? ` · ${esc(a.grupo)}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
-      : '<p class="apoio">Cadastre um por um (vaca, cavalo, porca) ou em grupo (galinhas, patos, leitões).</p>';
-    return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal ou grupo</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
+      <div class="lista">${lista.map((a) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}" data-segurar="animal:${a.aid}" ${achavel('animais', `${a.nome} ${a.brinco || ''} ${gruposDe(a).join(' ')}`, chave(a.especie))}>
+        <span>${esc(a.nome)}<small>${esc(saude.fasesDaVida(a) || nomeEspecie(a.especie))}${saude.idade(a) ? ` · ${saude.idade(a)}` : ''}${saude.paraDar(a).length ? ' · <b class="negativo">vacina a dar</b>' : ''}${a.lote ? ' · vários' : ''}${gruposDe(a).length ? ` · ${esc(gruposDe(a).join(', '))}` : ''}</small></span><span class="valor">${a.lote ? a.qtd : ''}</span></button>`).join('')}</div>${nada('animais')}`
+      : '<p class="apoio">Cadastre um por um. Aves podem ir juntas.</p>';
+    return { titulo: 'Animais', corpo: `<button class="botao" data-a="ir" data-tela="novoAnimal">Cadastrar animal</button><button class="botao claro" data-a="ir" data-tela="grupos">Grupos (leite, pasto, curral)</button>${corpo}${arquivados('animal', [...app.E.animais.values()].filter((a) => a.arquivado && a.ativo !== false))}` };
   },
 
   animal({ id }) {
@@ -108,7 +109,7 @@ export const TELAS = {
     const preso = carencias().filter((t) => t.aids.includes(id));
     return { titulo: esc(a.nome), corpo: `
       ${fotoOk(a.foto) ? `<img class="retrato" src="${a.foto}" alt="">` : ''}
-      <div class="carta"><span class="apoio">${saude.fasesDaVida(a) ? `${saude.fasesDaVida(a)} · ` : ''}${saude.idade(a) ? `${saude.idade(a)} · ` : ''}${esc(nomeEspecie(a.especie))}${a.grupo ? ` · ${esc(a.grupo)}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
+      <div class="carta"><span class="apoio">${saude.fasesDaVida(a) ? `${saude.fasesDaVida(a)} · ` : ''}${saude.idade(a) ? `${saude.idade(a)} · ` : ''}${esc(nomeEspecie(a.especie))}${gruposDe(a).length ? ` · ${esc(gruposDe(a).join(', '))}` : ''}${a.sexo && !a.lote ? ` · ${a.sexo === 'f' ? 'fêmea' : 'macho'}` : ''}</span>
         <span class="grande">${a.lote ? `${a.qtd} ${a.qtd === 1 ? 'cabeça' : 'cabeças'}` : a.saiu ? ({ morreu: 'Morreu', abateu: 'Virou carne' }[a.saiu] || 'Vendido') : 'No sítio'}</span>${a.obs ? `<p>${esc(a.obs)}</p>` : ''}</div>
       ${preso.map((t) => `<div class="carta urgente"><b>${naoUsar(t)} até ${dataBr(t.carencia)}</b></div>`).join('')}
       <div class="abas">${abas.map(([k, n]) => `<button data-a="abaAnimal" data-id="${id}" data-aba="${k}" aria-pressed="${k === aba}">${n}</button>`).join('')}</div>
@@ -137,15 +138,14 @@ export const TELAS = {
       <h3 class="secao">Básico</h3>
       ${escolha('Bicho', fichas('especie', [...tiposPara(a), ['novo', '+ Adicionar']], tiposPara(a).some(([k]) => k === a.especie) ? a.especie : tiposPara(a)[0]?.[0] || 'novo'))}
       <div data-so="especie" hidden>${campo('Que bicho é?', 'bicho', 'maxlength="30" placeholder="Ex.: Cabra, Coelho, Peru"')}</div>
-      ${id ? '' : `${grupo('É um só ou vários?', fichas('lote', { um: 'Um só', grupo: 'Vários' }, 'um'))}
-      <div data-so="grupo" hidden>${campo('Quantos são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`}
+      ${id ? '' : parte(a, 'ave', `${grupo('Anotar', fichas('lote', { um: 'Uma ave', grupo: 'Várias juntas' }, 'um'))}
+      <div data-so="grupo" hidden>${campo('Quantas são', 'qtd', 'inputmode="numeric" placeholder="0"')}</div>`)}
       ${campo('Nome', 'nome', `maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Mimosa, Galinhas do terreiro"`)}
       ${parte(a, 'um', `${campo('Número do brinco', 'brinco', `maxlength="20" value="${esc(a.brinco)}"`)}
       ${grupo('Sexo', fichas('sexo', { f: 'Fêmea', m: 'Macho', '': 'Não marcar' }, a.sexo || ''))}`)}
       ${campo('Nascimento (data ou só o ano)', 'nasc', `placeholder="10/03/2025 ou 2025" value="${saude.escreverData(a.nasc, a.nascAno)}"`)}
       ${parte(a, 'leite', grupo('Leite', fichas('fase', FASES, a.fase || '')))}
-      ${escolha('Grupo (se quiser)', fichas('gbicho', [['', 'Sem grupo'], ...listaLivre('gbicho').map((g) => [g, g]), ['novo', '+ Adicionar']], a.grupo || ''))}
-      <div data-so="gbicho" hidden>${campo('Nome do grupo', 'gbichoNovo', 'maxlength="30"')}</div>
+      ${escolha('Grupos (se quiser)', `<div class="fichas">${nomesDeGrupo().map((g) => `<label><input type="checkbox" name="gbicho" value="${esc(g)}" ${gruposDe(a).includes(g) ? 'checked' : ''}><span>${esc(g)}</span></label>`).join('')}</div>${campo('Criar outro grupo', 'gbichoNovo', 'maxlength="30" placeholder="Ex.: Pasto 3"')}`)}
       <h3 class="secao">Origem e família</h3>
       ${campoOrigem(a)}
       ${parte(a, 'um', saude.campoPais(a))}
@@ -496,7 +496,7 @@ export const ACOES = {
 
 export const FORMULARIOS = {
   async animal(f, { id }) {
-    const umSo = f.elements.lote ? f.elements.lote.value !== 'grupo' : !app.E.animais.get(id)?.lote;
+    const umSo = f.elements.lote ? f.elements.lote[0].closest('[data-se]').hidden || f.elements.lote.value !== 'grupo' : !app.E.animais.get(id)?.lote;
     const brinco = umSo ? f.elements.brinco.value.trim() : '';
     const nome = f.elements.nome.value.trim() || (brinco && `Brinco ${brinco}`); if (!nome) return torrada('Escreva o nome ou o brinco.');
     if (brinco && animais().some((a) => a.aid !== id && a.brinco === brinco)) return torrada('Esse brinco já está em outro animal.');
@@ -506,11 +506,12 @@ export const FORMULARIOS = {
       const bicho = f.elements.bicho.value.trim(); if (!bicho) return torrada('Escreva que bicho é.');
       especie = await criarCategoria('bicho', bicho); if (!especie) return;
     }
-    let nomeGrupo = f.elements.gbicho.value;
-    if (nomeGrupo === 'novo') { nomeGrupo = f.elements.gbichoNovo.value.trim(); if (!nomeGrupo) return torrada('Escreva o nome do grupo.'); await criarNaLista('gbicho', nomeGrupo); }
-    const d = { aid: id || banco.novoId(), nome, especie, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim(), fase: f.elements.fase.value, grupo: nomeGrupo };
+    const novo = f.elements.gbichoNovo.value.trim();
+    if (novo) await criarNaLista('gbicho', novo);
+    const meus = [...new Set([...[...f.querySelectorAll('[name=gbicho]:checked')].map((x) => x.value), ...(novo ? [novo] : [])])];
+    const d = { aid: id || banco.novoId(), nome, especie, sexo: f.elements.sexo.value, obs: f.elements.obs.value.trim(), fase: f.elements.fase.value, grupos: meus, grupo: '' };
     if (!id) {
-      d.lote = f.elements.lote.value === 'grupo';
+      d.lote = !umSo;
       if (d.lote) { const q = precisaNumero(f, 'qtd', 'inteiro'); if (q == null) return; d.qtd = q / 1000; }
     }
     // O que está escondido para este bicho não é gravado.

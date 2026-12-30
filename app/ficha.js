@@ -1,11 +1,12 @@
 // Cadastro do animal: o que aparece para cada bicho, e os campos de origem e detalhes.
 import { lerNumero, reais } from './nucleo.js';
 import * as saude from './vacinas.js';
-import { esc, campo, fichas, grupo, num, emTexto, dataBr, torrada } from './comum.js';
+import { app, simples, esc, campo, fichas, grupo, num, emTexto, dataBr, torrada } from './comum.js';
 
 /** Que partes do cadastro servem para este animal. */
 const serve = (a) => ({
   um: !a.lote,
+  ave: /galinha|frango|galo|pato|ganso|marreco|peru|codorna/.test(simples(`${a.especie} ${app.E.categorias.get(`bicho:${a.especie}`)?.nome || ''}`)),
   leite: !a.lote && a.sexo !== 'm' && ['bovino', 'cabra'].includes(saude.tipoDe(a.especie)) && !saude.filhote(a),
   comprou: a.veio === 'comprou',
 });
@@ -44,6 +45,6 @@ document.addEventListener('change', (ev) => {
   if (f?.dataset.f !== 'animal' || !['especie', 'sexo', 'nasc', 'lote', 'veio'].includes(ev.target.name)) return;
   const q = saude.lerQuando(f.elements.nasc.value);
   const s = serve({ especie: f.elements.especie.value === 'novo' ? f.elements.bicho.value : f.elements.especie.value, sexo: f.elements.sexo.value, nasc: q?.data, nascAno: q?.soAno,
-    lote: f.elements.lote ? f.elements.lote.value === 'grupo' : f.dataset.lote === '1', veio: f.elements.veio.value });
+    lote: f.elements.lote ? f.elements.lote.value === 'grupo' && /galinha|frango|galo|pato|ganso|marreco|peru|codorna/.test(simples(f.elements.especie.value)) : f.dataset.lote === '1', veio: f.elements.veio.value });
   for (const el of f.querySelectorAll('[data-se]')) el.hidden = !s[el.dataset.se];
 });
