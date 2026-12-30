@@ -1,26 +1,36 @@
 // Saúde dos animais: quais vacinas cada um precisa (guia geral) e a família (mãe, pai, filhos).
-// Fontes: PNCEBT/Mapa (brucelose), Embrapa e Senar. O veterinário é quem confirma.
-import { app, $, esc, simples, dataBr, campo, folha, fechar, torrada, lancar } from './comum.js';
+// Fontes: PNCEBT/Mapa (brucelose), Embrapa e Senar. Resumos em biblioteca.js. O veterinário é quem confirma.
+import { app, $, esc, simples, dataBr, campo, torrada } from './comum.js';
 import { diaLocal, somarDias } from './nucleo.js';
 import * as banco from './banco.js';
+import { campoRemedio, resumoDe } from './biblioteca.js';
+import { folhaDose } from './dose.js';
 
 // de/ate em dias de vida; reforco = dias depois da 1ª dose; cada = repetir a cada tantos dias.
 const v = (k, nome, de, extra = {}) => ({ k, nome, de, ...extra });
+const umbigo = v('umbigo', 'Cura do umbigo (iodo)', 0, { ate: 7 });
+const verme = (de, cada) => v('verme', 'Vermífugo', de, { cada, nota: 'O veterinário diz o produto e o intervalo.' });
 const GUIA = {
   bovino: [
+    umbigo, verme(90, 180),
     v('brucelose', 'Brucelose', 90, { ate: 240, sexo: 'f', nota: 'Obrigatória. Só fêmea, uma vez, dos 3 aos 8 meses, com veterinário.' }),
     v('clostridiose', 'Clostridiose (manqueira, botulismo, tétano)', 120, { reforco: 30, cada: 365 }),
     v('raiva', 'Raiva', 90, { reforco: 30, cada: 365, nota: 'Obrigatória onde há foco. Pergunte na defesa agropecuária.' }),
     v('lepto', 'Leptospirose', 120, { reforco: 30, cada: 180, nota: 'Se o veterinário indicar.' }),
     v('ibr', 'IBR e BVD (aborto)', 365, { sexo: 'f', reforco: 30, cada: 365, nota: 'Antes de cobrir, se o veterinário indicar.' })],
   cabra: [
+    umbigo,
     v('clostridiose', 'Clostridiose', 60, { reforco: 30, cada: 365 }),
     v('raiva', 'Raiva', 90, { cada: 365, nota: 'Onde há foco.' })],
   porco: [
+    umbigo, v('ferro', 'Ferro para leitão', 3, { ate: 15 }), verme(60, 180),
+    v('coli', 'Colibacilose (porca prenhe)', 180, { sexo: 'f', nota: 'No fim de cada prenhez.' }),
     v('mico', 'Micoplasma (pneumonia)', 21, { reforco: 21, ate: 150 }),
     v('circo', 'Circovírus', 21, { ate: 150 }),
     v('pple', 'Parvovirose, leptospirose e erisipela', 180, { reforco: 21, cada: 180, nota: 'Só para porca de cria e cachaço.' })],
   cavalo: [
+    umbigo, verme(60, 120),
+    v('herpes', 'Herpes (aborto da égua)', 1095, { sexo: 'f', nota: 'Só se estiver prenhe: 5º, 7º e 9º mês.' }),
     v('tetano', 'Tétano', 120, { reforco: 30, cada: 365 }),
     v('encefalo', 'Encefalomielite', 120, { reforco: 30, cada: 365 }),
     v('raiva', 'Raiva', 90, { reforco: 30, cada: 365, nota: 'Onde há foco.' }),
@@ -29,7 +39,8 @@ const GUIA = {
     v('marek', 'Marek', 0, { ate: 2, nota: 'No 1º dia. O pintinho comprado costuma vir vacinado.' }),
     v('newcastle', 'Newcastle', 7, { reforco: 21, cada: 90 }),
     v('bouba', 'Bouba', 10),
-    v('gumboro', 'Gumboro', 14, { reforco: 14, ate: 60 })],
+    v('gumboro', 'Gumboro', 14, { reforco: 14, ate: 60 }),
+    v('coriza', 'Coriza', 35, { nota: 'Onde há o problema.' }), verme(60, 120)],
 };
 const AVISO = { bovino: 'Febre aftosa: não vacinar (está proibida).' };
 
@@ -97,9 +108,9 @@ export function secaoVacinas(a) {
   const ordem = { agora: 0, passou: 1, depois: 2, saber: 2, feito: 3 };
   const l = vacinasDe(a).sort((p, q) => ordem[p.s] - ordem[q.s]), tipo = tipoDe(a.especie);
   return `<h2>Saúde e vacinas</h2>
-    ${l.length ? `<div class="lista">${l.map((x) => `<div class="vacina-linha ${x.s}"><div><b>${esc(x.nome)}</b><small class="estado">${esc(x.texto)}</small>${x.nota ? `<small>${esc(x.nota)}</small>` : ''}</div>
+    ${a.saiu ? '' : `<button class="botao" data-a="outraVacina" data-id="${a.aid}">+ Adicionar vacina ou remédio</button>`}
+    ${l.length ? `<div class="lista">${l.map((x) => `<div class="vacina-linha ${x.s}"><div><b>${esc(x.nome)}</b><small class="estado">${esc(x.texto)}</small>${x.nota ? `<small>${esc(x.nota)}</small>` : ''}${resumoDe(x.nome)}</div>
       ${a.saiu ? '' : `<button data-a="deiVacina" data-id="${a.aid}" data-k="${x.k}">${x.s === 'feito' ? 'De novo' : 'Já dei'}</button>`}</div>`).join('')}</div>` : '<p class="apoio">Sem vacina de rotina para este bicho.</p>'}
-    ${a.saiu ? '' : `<button class="botao claro" data-a="outraVacina" data-id="${a.aid}">+ Outra vacina</button>`}
     <p class="apoio">${AVISO[tipo] ? `${AVISO[tipo]} ` : ''}Guia geral: confirme com o veterinário.</p>`;
 }
 
@@ -114,6 +125,8 @@ export function previaVacinas(a, marcadas = new Map()) {
   }).join('')}`;
 }
 
+export const outraNoCadastro = (especie) => `<div class="outra">${campoRemedio('outraVac', tipoDe(especie))}${campo('Quando? (data ou só o ano)', 'outraQuando', 'placeholder="10/03/2025 ou 2025"')}</div>`;
+
 /** Lê as vacinas marcadas no cadastro. Devolve null (e avisa) se alguma data estiver errada. */
 export function vacinasDoCadastro(f, a) {
   const feitas = [];
@@ -127,8 +140,8 @@ export function vacinasDoCadastro(f, a) {
     const x = guiaDe(a).find((y) => y.k === c.value);
     if (x && !juntar(x.nome, f.elements[`q_${x.k}`].value, { vac: x.k })) return null;
   }
-  const outra = f.elements.outraVac?.value.trim();
-  if (outra && !juntar(outra, f.elements.outraQuando.value)) return null;
+  const nomes = f.querySelectorAll('[name=outraVac]'), datas = f.querySelectorAll('[name=outraQuando]');
+  for (const [i, campoNome] of [...nomes].entries()) if (campoNome.value.trim() && !juntar(campoNome.value.trim(), datas[i].value)) return null;
   return feitas;
 }
 
@@ -141,21 +154,16 @@ document.addEventListener('change', (ev) => {
   alvo.innerHTML = previaVacinas({ especie: f.elements.especie.value, sexo: f.elements.sexo.value, nasc: q?.data, nascAno: q?.soAno, lote: f.elements.lote?.value === 'grupo' }, marcadas);
 });
 
-const gravarDose = (aid, nome, texto, extra = {}) => {
-  const q = texto.trim() ? lerQuando(texto) : { data: diaLocal(), semData: true };
-  if (!q) return torrada('Escreva a data (10/03/2025) ou só o ano.');
-  fechar(); return lancar('tratamento', { tid: banco.novoId(), remedio: nome, aids: [aid], carencia: '', ...q, ...extra }, `${nome}: anotada`);
-};
-const campoQuando = () => campo('Quando? (data ou só o ano)', 'quando', `value="${escreverData(diaLocal())}"`, 'Se não lembra, apague e salve.');
 export const ACOES = {
   deiVacina(b) {
-    const a = app.E.animais.get(b.dataset.id), x = guiaDe(a).find((y) => y.k === b.dataset.k);
-    folha(`<h2>${esc(a.nome)}: ${esc(x.nome)}</h2>${campoQuando()}<button class="botao">Marcar como dada</button>`, (f) => gravarDose(a.aid, x.nome, f.elements.quando.value, { vac: x.k }));
-  },
-  outraVacina(b) {
     const a = app.E.animais.get(b.dataset.id);
-    folha(`<h2>${esc(a.nome)}: outra vacina</h2>${campo('Nome da vacina', 'nome', 'required maxlength="60" placeholder="Ex.: Carrapato"')}${campoQuando()}<button class="botao">Salvar</button>`,
-      (f) => { const nome = f.elements.nome.value.trim(); if (nome) return gravarDose(a.aid, nome, f.elements.quando.value); });
+    folhaDose(a, guiaDe(a).find((y) => y.k === b.dataset.k));
+  },
+  outraVacina(b) { folhaDose(app.E.animais.get(b.dataset.id)); },
+  maisVacina(b) {
+    const f = b.form;
+    b.insertAdjacentHTML('beforebegin', outraNoCadastro(f.elements.especie.value));
+    b.previousElementSibling.querySelector('input').focus();
   },
 };
 

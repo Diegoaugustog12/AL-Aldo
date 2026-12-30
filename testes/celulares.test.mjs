@@ -358,6 +358,10 @@ test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano
   assert.equal(await A.p.isVisible('[data-se=leite]'), false);
   await A.p.fill('[name=brinco]', '12');
   await A.p.click('form label:has-text("Comprei")'); await A.p.fill('[name=comprado]', '2026'); await A.p.fill('[name=pago]', '1.500');
+  await A.p.click('text=+ Adicionar vacina ou remédio'); await A.p.click('text=+ Adicionar vacina ou remédio');
+  assert.equal(await A.p.locator('[name=outraVac]').count(), 2);
+  await A.p.locator('[name=outraVac]').first().fill('Remédio da vovó'); await A.p.locator('[name=outraVac]').nth(1).fill('mata');
+  await A.p.click('.sugestoes >> text=Mata-bicheira');
   await A.p.click('text=Mais detalhes'); await A.p.fill('[name=raca]', 'Girolando'); await A.p.fill('[name=peso]', '80');
   await A.p.screenshot({ path: '/tmp/cadastro.png', animations: 'disabled', fullPage: true });
   await A.p.click('form button:has-text("Salvar")'); await A.p.waitForSelector('text=Família');
@@ -368,9 +372,16 @@ test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano
   await A.p.click('.abas >> text=Resumo'); await A.p.waitForSelector('main >> text=Girolando');
   assert.match(await A.p.textContent('main'), /Brinco12.*80 kg.*Comprado · 2026 · R\$\s1\.500,00/s);
   await A.p.click('.abas >> text=Saúde');
+  // Biblioteca: escreve um pedaço, escolhe, lê o resumo e pede lembrete semanal por 3 meses.
+  await A.p.click('text=+ Adicionar vacina ou remédio'); await A.p.fill('#folha [name=nome]', 'iver');
+  await A.p.click('#folha .sugestoes >> text=Ivermectina'); await A.p.click('#folha >> text=Saber mais');
+  await A.p.fill('#folha [data-duvida]', 'pode em prenhe');
+  assert.match(await A.p.getAttribute('#folha .bula a', 'href'), /Ivermectina%20pode/);
+  await A.p.click('#folha >> text=Repetir e me lembrar'); await A.p.screenshot({ path: '/tmp/dose.png', animations: 'disabled' });
+  await A.p.click('#folha button:has-text("Salvar")'); await A.p.waitForSelector('text=Anotado. Próxima');
   await A.p.click('.vacina-linha:has-text("Brucelose") >> text=Já dei'); await A.p.fill('dialog [name=quando]', String(new Date().getFullYear()));
   await A.p.click('dialog >> button:has-text("Marcar como dada")'); await A.p.waitForSelector('.vacina-linha.feito:has-text("Brucelose")');
-  await A.p.click('text=+ Outra vacina'); await A.p.fill('dialog [name=nome]', 'Carrapato'); await A.p.click('dialog >> button:has-text("Salvar")');
+  await A.p.click('text=+ Adicionar vacina ou remédio'); await A.p.fill('dialog [name=nome]', 'Carrapato'); await A.p.click('dialog >> button:has-text("Salvar")');
   await A.p.waitForSelector('main >> text=Carrapato');
   await A.p.screenshot({ path: '/tmp/saude.png', animations: 'disabled', fullPage: true });
 });

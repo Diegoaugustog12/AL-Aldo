@@ -1,7 +1,9 @@
 // Área do sítio: lembretes, animais e vacinas. O app não sugere dose.
 import * as saude from './vacinas.js';
+import { tipoDe } from './vacinas.js';
 import { opcoes, criarCategoria, lista as listaLivre, criarNaLista } from './cadastro.js';
 import { parte, campoOrigem, campoDetalhes, lerFicha, dadosDoAnimal } from './ficha.js';
+import { campoRemedio } from './biblioteca.js';
 import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite, vacas } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
@@ -148,8 +150,7 @@ export const TELAS = {
       ${campoOrigem(a)}
       ${parte(a, 'um', saude.campoPais(a))}
       ${id ? '' : `<div class="partes"><h3>Saúde e vacinas</h3><div id="previaVacinas">${saude.previaVacinas(a)}</div>
-        <label class="opcao"><input type="checkbox" data-abre="outraVac"> Anotar outra vacina</label>
-        <div data-so="outraVac" hidden>${campo('Nome da vacina', 'outraVac', 'maxlength="60" placeholder="Ex.: Carrapato"')}${campo('Quando? (data ou só o ano)', 'outraQuando', 'placeholder="10/03/2025 ou 2025"')}</div></div>`}
+        <button type="button" class="botao claro" data-a="maisVacina">+ Adicionar vacina ou remédio</button></div>`}
       <details class="mais"><summary>Mais detalhes (raça, peso, foto…)</summary>
       ${campoDetalhes(a)}
       ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
@@ -169,7 +170,7 @@ export const TELAS = {
     const lista = animais();
     if (!lista.length) return { titulo: 'Vacina ou remédio', corpo: vazio('pata', 'Cadastre o animal ou o grupo primeiro.', 'Cadastrar', 'novoAnimal') };
     return { titulo: 'Vacina ou remédio', formulario: true, corpo: `<form data-f="vacina">
-      ${campo('O que aplicou', 'remedio', 'required maxlength="60" placeholder="Nome do frasco"')}
+      ${campoRemedio('remedio', tipoDe(lista.find((a) => a.aid === id)?.especie || ''), '', 'required')}
       <fieldset><legend>Em quem (pode marcar vários)</legend>${busca('emquem', 'Procurar animal')}<div class="fichas">${lista.map((a) =>
         `<label ${achavel('emquem', a.nome)}><input type="checkbox" name="aid" value="${a.aid}" ${a.aid === id ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div></fieldset>
       <button type="button" class="link" data-a="ir" data-tela="novoAnimal">+ Novo animal</button>
@@ -182,6 +183,8 @@ export const TELAS = {
       <button class="botao">Salvar</button></form>` };
   },
 };
+
+app.calendario = (l) => calendario(l);
 
 // Evento para o calendário do celular, que toca mesmo com o app fechado.
 export async function calendario(l) {
