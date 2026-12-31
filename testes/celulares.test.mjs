@@ -223,6 +223,19 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.screenshot({ path: '/tmp/rep.png' });
   });
 
+  await t.test('mensagem do cliente vira encomenda; entrega parte paga e parte fiada', async () => {
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Encomendas")'); await A.p.click('text=Responder mensagem do cliente');
+    const nomes = await A.p.$$eval('.pedido-linha .campo', (l) => l.slice(0, 2).map((x) => x.textContent.split(' · ')[0].trim()));
+    await A.p.fill('[name=msg]', `Oi! Quero um ${nomes[0]} e um ${nomes[1]}. O ${nomes[1]} vou pagar daqui a 15 dias.`);
+    await A.p.fill('[name=nome]', 'Maria da Coab');
+    assert.match(await A.p.inputValue('[name=resposta]'), /Oi, Maria![^]*Pagar na entrega[^]*Pagar em 15 dias/);
+    await A.p.screenshot({ path: '/tmp/mensagem.png', fullPage: true });
+    await A.p.click('text=Confirmar e responder'); await A.p.waitForSelector('text=Abrir no WhatsApp'); await A.p.keyboard.press('Escape');
+    const carta = A.p.locator('main .carta:has-text("Maria da Coab")');
+    await carta.locator('text=Entreguei').click(); await A.p.screenshot({ path: '/tmp/entrega.png' });
+    await A.p.click('dialog >> button.botao:text-is("Entreguei")'); await carta.waitFor({ state: 'detached' });
+  });
+
   await t.test('queijo com leite de parceiro e vender separado por categoria', async () => {
     await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Fiz queijo")');
     await A.p.click('dialog label:has-text("De parceiro")');

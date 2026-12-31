@@ -14,6 +14,7 @@ import * as prazoFiado from './prazo.js';
 import * as segurar from './segurar.js';
 import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
+import * as mensagem from './mensagem.js';
 import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
@@ -464,14 +465,14 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS, insumo.TELAS);
-const AREA_DA_TELA = { grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { mensagem: 'loja', grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
-  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda'],
+  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda', 'mensagem'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['grupos', 'grupo', 'areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
@@ -1042,7 +1043,8 @@ Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
-Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS, mensagem.TELAS);
+Object.assign(FORMULARIOS, mensagem.FORMULARIOS);
 Object.assign(ACOES, grupos.ACOES);
 Object.assign(FORMULARIOS, grupos.FORMULARIOS);
 Object.assign(ACOES, pessoas.ACOES);
@@ -1128,7 +1130,7 @@ function chegouDeFora() {
   const volta = new URLSearchParams(location.hash.slice(1)), texto = new URLSearchParams(location.search).get('texto');
   if (volta.get('type') !== 'recovery' && !texto) return;
   history.replaceState(history.state, '', location.pathname);
-  if (texto) { if (podeTela('novaEncomenda') && banco.ativo()) { ir('novaEncomenda'); encomendas.preencher(texto); } return; }
+  if (texto) { if (podeTela('mensagem') && banco.ativo()) mensagem.receber(texto); return; }
   folha(`<h2>Senha nova</h2>${equipe.senha('senha', 'Senha nova (6 ou mais)', 'minlength="6" autocomplete="new-password"')}${equipe.senha('repete', 'Escreva a senha de novo', 'minlength="6" autocomplete="new-password"')}<button class="botao">Salvar</button>`, async (f) => {
     const nova = equipe.verificarSenhas(f); if (!nova) return;
     try { await banco.senhaPeloLink(volta.get('access_token'), nova); fechar(); torrada('Senha trocada. Entre com ela.'); } catch (e) { torrada(e.message); }

@@ -31,7 +31,7 @@ export const TELAS = {
   encomendas() {
     const lista = abertas(), separar = new Map();
     for (const e of lista) for (const i of e.itens) separar.set(i.pid, (separar.get(i.pid) || 0) + i.qtd);
-    return { titulo: 'Encomendas', corpo: `<button class="botao" data-a="ir" data-tela="novaEncomenda">Nova encomenda</button>
+    return { titulo: 'Encomendas', corpo: `<button class="botao" data-a="ir" data-tela="mensagem">Responder mensagem do cliente</button><button class="botao claro" data-a="ir" data-tela="novaEncomenda">Nova encomenda</button>
       ${separar.size ? `<div class="carta"><h2>Para separar</h2>${[...separar].map(([pid, q]) => { const p = produto(pid); return `<div class="linha"><span>${esc(p?.nome || 'produto')}</span><b class="${p && q > p.estoque ? 'negativo' : ''}">${quantia(q, p?.un || '')} · tem ${quantia(p?.estoque || 0, p?.un || '')}</b></div>`; }).join('')}</div>` : ''}
       ${lista.length ? lista.map(carta).join('') : '<p class="apoio">Nenhuma encomenda esperando.</p>'}` };
   },
@@ -109,13 +109,21 @@ export const ACOES = {
   },
   entregar(b) {
     const e = app.E.encomendas.get(b.dataset.id), falta = e.total - e.sinal;
+    const depois = e.depois ? e.itens.filter((i) => e.depois.itens.includes(i.pid)).reduce((s, i) => s + valorItem(i.preco, i.qtd), 0) : 0;
+    const agora = Math.max(0, falta - depois);
     folha(`<h2>${esc(nomeDe(e))}: entregou?</h2><p>${esc(oQue(e))}</p>${falta ? `<span class="grande">Falta ${reais(falta)}</span>
-      ${grupo('Como pagou o resto', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', ...Object.fromEntries(Object.entries(MAQUINAS).map(([k, t]) => [`cartao:${k}`, `Cartão ${t}`])), fiado: 'Fiado' }, 'pix'))}
-      <div data-so="vence" hidden>${campo('Paga quando?', 'vence', `type="date" value="${somarDias(diaLocal(), 7)}" min="${diaLocal()}"`)}</div>` : '<p>Já está tudo pago.</p>'}
+      ${campo('Recebeu agora (R$)', 'recebeu', `${num} value="${emTexto(agora, 100, 2)}"`, 'O que faltar vira fiado')}
+      ${grupo('Como recebeu', fichas('forma', { dinheiro: 'Dinheiro', pix: 'Pix', ...Object.fromEntries(Object.entries(MAQUINAS).map(([k, t]) => [`cartao:${k}`, `Cartão ${t}`])), fiado: 'Fiado' }, agora ? 'pix' : 'fiado'))}
+      ${campo('O fiado paga quando?', 'vence', `type="date" value="${somarDias(diaLocal(), e.depois?.dias || 7)}" min="${diaLocal()}"`)}` : '<p>Já está tudo pago.</p>'}
       <button class="botao">Entreguei</button>`, async (f) => {
-      const [forma, maquina] = (f.elements.forma?.value || 'pix').split(':');
-      const d = { eid: e.eid, cid: e.cid, itens: e.itens, total: e.total, sinal: e.sinal, obs: e.obs, forma, ...(maquina && { maquina }), ...(forma === 'fiado' && f.elements.vence.value && { vence: f.elements.vence.value }) };
-      fechar(); await lancar('venda', d, 'Entregue e anotado');
+      let [forma, maquina] = (f.elements.forma?.value || 'pix').split(':'), recebeu = falta;
+      if (falta && forma !== 'fiado') { recebeu = precisaNumero(f, 'recebeu', 'dinheiro', 0); if (recebeu == null) return; if (recebeu > falta) return torrada('Recebeu mais do que faltava. Confira.'); }
+      const fiado = falta > 0 && (forma === 'fiado' || recebeu < falta);
+      const d = { eid: e.eid, cid: e.cid, itens: e.itens, total: e.total, sinal: e.sinal, obs: e.obs, forma: fiado ? 'fiado' : forma, ...(maquina && !fiado && { maquina }), ...(fiado && f.elements.vence.value && { vence: f.elements.vence.value }) };
+      const varios = [{ tipo: 'venda', dados: d }];
+      // Pagou uma parte: entra tudo no fiado e a parte já paga é recebida na hora.
+      if (fiado && forma !== 'fiado' && recebeu) varios.push({ tipo: 'recebimento', dados: { cid: e.cid, valor: recebeu, forma, ...(maquina && { maquina }) } });
+      fechar(); await lancarVarios(varios, 'Entregue e anotado');
     });
   },
   cancelarEncomenda(b) {

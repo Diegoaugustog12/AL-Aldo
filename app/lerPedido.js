@@ -28,3 +28,34 @@ export function lerPedido(texto, produtos) {
   }
   return itens;
 }
+
+// "o doce eu pago daqui a 15 dias": qual produto fica para depois, e em quantos dias.
+const PRAZOS = [[/(?:daqui|dentro)(?: a| de)? (\d+) dias?|\bem (\d+) dias?|com (\d+) dias?/, (m) => Number(m[1] || m[2] || m[3])], [/(?:daqui(?: a)? )?(?:uma )?semana que vem|daqui(?: a)? uma semana/, () => 7], [/quinze dias/, () => 15], [/mes que vem|daqui(?: a)? um mes/, () => 30]];
+const doNome = (p) => palavras(p.nome).filter((w) => w !== 'de');
+/** Produtos citados no texto, com ou sem quantidade. O nome mais comprido vale primeiro. */
+export function citados(texto, produtos) {
+  let resto = ` ${palavras(texto).filter((w) => w !== 'de').join(' ')} `;
+  const achados = [], nomes = produtos.map((p) => ({ p, n: doNome(p).join(' ') })).filter((x) => x.n).sort((a, b) => b.n.length - a.n.length);
+  for (const { p, n } of nomes) if (resto.includes(` ${n} `)) { achados.push(p); resto = resto.replace(` ${n} `, ' . '); }
+  // "o doce" para "Doce de leite": só quando um único produto começa assim.
+  for (const w of resto.trim().split(' ')) { const x = nomes.filter((i) => i.n.split(' ')[0] === w && !achados.includes(i.p)); if (x.length === 1) achados.push(x[0].p); }
+  return achados;
+}
+export function lerPrazo(texto, produtos) {
+  const pids = new Set(); let dias = 0;
+  for (const trecho of limpa(texto).split(/[.;!?\n,]| e (?=[oa] )|\bmas\b/)) {
+    for (const [re, quantos] of PRAZOS) {
+      const m = trecho.match(re); if (!m || !/pag|fiado|acert|depois/.test(limpa(texto))) continue;
+      dias = quantos(m); for (const p of citados(trecho, produtos)) pids.add(p.pid);
+      break;
+    }
+  }
+  return { dias, pids };
+}
+export function assunto(texto, temItens) {
+  const t = limpa(texto);
+  if (/devendo|\bdevo\b|minha conta|quanto (eu )?(to|estou|tou) /.test(t)) return 'divida';
+  if (/quer|manda|trazer|traz\b|entrega|encomend|separa|me ve\b|gostaria|preciso/.test(t) && temItens) return 'pedido';
+  if (/quanto (e|esta|ta|custa|sai|fica)\b|preco|valor/.test(t)) return 'preco';
+  return temItens ? 'pedido' : 'outro';
+}
