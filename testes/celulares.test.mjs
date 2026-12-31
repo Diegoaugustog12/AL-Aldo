@@ -234,6 +234,13 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     const carta = A.p.locator('main .carta:has-text("Maria da Coab")');
     await carta.locator('text=Entreguei').click(); await A.p.screenshot({ path: '/tmp/entrega.png' });
     await A.p.click('dialog >> button.botao:text-is("Entreguei")'); await carta.waitFor({ state: 'detached' });
+    // Entregas por bairro, aviso de produto novo e o resumo do Início.
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Encomendas")'); await A.p.click('text=Responder mensagem do cliente');
+    await A.p.fill('[name=msg]', 'quero um queijo pra hoje'); await A.p.fill('[name=nome]', 'Joana'); await A.p.click('form[data-f=mensagem] button.botao');
+    await A.p.waitForTimeout(600); await A.p.keyboard.press('Escape');
+    await inicio(A.p); await A.p.screenshot({ path: '/tmp/inicio-dia.png', fullPage: true });
+    await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Avisar quem compra")'); await A.p.locator('main .lista button').first().click(); await A.p.waitForSelector('main h1, header h1:has-text("Avisar:")');
+    await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Entregas de hoje")'); await A.p.waitForSelector('header h1:has-text("Entregas de hoje")');
   });
 
   await t.test('queijo com leite de parceiro e vender separado por categoria', async () => {

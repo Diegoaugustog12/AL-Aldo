@@ -23,6 +23,7 @@ function carta(e) {
     <span>${esc(oQue(e))}</span><span class="apoio">${dataBr(e.data)} · ${reais(e.total)}${e.sinal ? ` · falta ${reais(e.total - e.sinal)}` : ''}</span>
     <button class="botao" data-a="entregar" data-id="${e.eid}">Entreguei</button>
     <div class="duas"><button class="botao claro" data-a="avisarPedido" data-id="${e.eid}" data-qual="confirmar">Confirmar no WhatsApp</button><button class="botao claro" data-a="avisarPedido" data-id="${e.eid}" data-qual="pronto">Avisar: está pronto</button></div>
+    <button class="botao claro" data-a="fixo" data-id="${e.eid}" aria-pressed="${!!e.fixo}">${e.fixo ? 'Repete toda semana ✓' : 'Repetir toda semana'}</button>
     <button class="link" data-a="ir" data-tela="novaEncomenda" data-id="${e.eid}">Mudar pedido</button>
     <button class="link" data-a="cancelarEncomenda" data-id="${e.eid}">Cancelar encomenda</button></div>`;
 }
@@ -123,8 +124,14 @@ export const ACOES = {
       const varios = [{ tipo: 'venda', dados: d }];
       // Pagou uma parte: entra tudo no fiado e a parte já paga é recebida na hora.
       if (fiado && forma !== 'fiado' && recebeu) varios.push({ tipo: 'recebimento', dados: { cid: e.cid, valor: recebeu, forma, ...(maquina && { maquina }) } });
-      fechar(); await lancarVarios(varios, 'Entregue e anotado');
+      // Cliente fixo: entregou, já fica anotado o da semana que vem.
+      if (e.fixo) varios.push({ tipo: 'encomenda', dados: { eid: banco.novoId(), cid: e.cid, itens: e.itens, obs: e.obs, total: e.total, sinal: 0, data: somarDias(e.data < diaLocal() ? diaLocal() : e.data, 7), forma: e.forma, fixo: true, ...(e.depois && { depois: e.depois }) } });
+      fechar(); await lancarVarios(varios, e.fixo ? 'Entregue. Próxima daqui a 7 dias' : 'Entregue e anotado');
     });
+  },
+  async fixo(b) {
+    const e = app.E.encomendas.get(b.dataset.id);
+    await lancar('encomenda', { eid: e.eid, muda: { fixo: !e.fixo } }, e.fixo ? 'Não repete mais' : 'Vai repetir toda semana');
   },
   cancelarEncomenda(b) {
     const e = app.E.encomendas.get(b.dataset.id);

@@ -15,6 +15,7 @@ import * as segurar from './segurar.js';
 import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
 import * as mensagem from './mensagem.js';
+import * as hojeDia from './dia.js';
 import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
@@ -162,6 +163,7 @@ const TELAS = {
     return { titulo: `Olá, ${esc(autor())}`, corpo: `
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
+      ${hojeDia.resumoDoDia()}
       ${avisos.urgente}
       <button class="botao claro" data-a="ir" data-tela="tarefas">Tarefas (${tarefas.abertas().length})</button>
       ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
@@ -185,7 +187,7 @@ const TELAS = {
     return { titulo: 'Loja', corpo: saldos()
       + producao
       + blocos('Pedidos e ofertas', [
-        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"']])
+        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"'], ['encomenda', 'Entregas de hoje', 'data-a="ir" data-tela="entregas"'], ['clientes', 'Avisar quem compra', 'data-a="ir" data-tela="avisar"']])
       + blocos('Clientes', [['clientes', 'Clientes e fiado', 'data-a="ir" data-tela="fiado"', `${app.E.clientes.size || ''}`]])
       + quemDeve
       + blocos('Produtos', [
@@ -391,6 +393,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
   ajustes() {
     const s = banco.situacao, n = banco.pendentes();
     return { titulo: 'Ajustes', corpo: `<h2 class="titulo-grupo">Ajustes</h2>
+      ${banco.pode('dinheiro') ? `<button class="botao claro" data-a="leitePorVaca" aria-pressed="${!!app.E.config.leitePorVaca}">Leite por vaca: ${app.E.config.leitePorVaca ? 'ligado' : 'desligado'}</button>` : ''}
       ${banco.demo ? '' : `<div class="carta"><h2>${!banco.temNuvem ? 'Modo teste' : n ? `${n} esperando para enviar` : 'Tudo salvo na nuvem'}</h2>
         <p>${s.soMemoria ? 'Aqui na prévia nada fica guardado: ao fechar, some tudo.' : !banco.temNuvem ? 'Tudo fica só neste aparelho. A nuvem ainda não foi ligada.' : n ? 'Está guardado neste celular. Vai sozinho quando tiver internet com o app aberto.' : 'O outro celular já pode receber.'}</p>
         ${s.erro && s.erro !== 'internet' ? `<p class="negativo">A nuvem recusou o envio (${esc(s.erro)}). Nada foi perdido.</p>` : ''}</div>`}
@@ -465,14 +468,14 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS, insumo.TELAS);
-const AREA_DA_TELA = { mensagem: 'loja', grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { entregas: 'loja', avisar: 'loja', mensagem: 'loja', grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
-  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda', 'mensagem'],
+  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda', 'mensagem', 'entregas', 'avisar'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['grupos', 'grupo', 'areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
@@ -1040,10 +1043,12 @@ segurar.ligar(ACOES);
 Object.assign(ACOES, segurar.ACOES);
 Object.assign(TELAS, promo.TELAS, cadastro.TELAS);
 Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
+  async leitePorVaca() { await lancar('config', { leitePorVaca: !app.E.config.leitePorVaca }, 'Ajuste salvo'); },
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
-Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS, mensagem.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS, mensagem.TELAS, hojeDia.TELAS);
+Object.assign(ACOES, hojeDia.ACOES);
 Object.assign(FORMULARIOS, mensagem.FORMULARIOS);
 Object.assign(ACOES, grupos.ACOES);
 Object.assign(FORMULARIOS, grupos.FORMULARIOS);

@@ -121,7 +121,7 @@ export const TELAS = {
       ${a.prenhe ? `<div class="carta aviso"><b>Prenhe. Parto perto de ${dataBr(a.prenhe.previsto)}</b><span class="apoio">${prazo(a.prenhe.previsto)} · data aproximada</span>
         <div class="duas"><button class="botao" data-a="pariu" data-id="${id}">Pariu</button><button class="botao claro" data-a="naoPegou" data-id="${id}">Não pegou</button></div></div>` : ''}
       ${a.saiu ? '' : `<button class="botao claro" data-a="avisoAnimal" data-id="${id}">Anotar aviso ou observação</button>`}
-      ${lembretesAbertos().filter((l) => l.aids?.includes(id)).map(cartaLembrete).join('')}
+      ${lembretesAbertos().filter((l) => l.aids?.includes(id)).map(cartaLembrete).join('')}${app.E.config.leitePorVaca ? leiteDaVaca(id) : ''}
       ${!a.lote && !a.saiu && !a.prenhe && a.sexo === 'f' && GESTACAO[a.especie] && !saude.filhote(a) ? `<button class="botao claro" data-a="cobriu" data-id="${id}">Cobriu ou inseminou</button>` : ''}
       ${!a.saiu && a.sexo !== 'm' && CHOCO[a.especie] ? `<button class="botao claro" data-a="chocar" data-id="${id}">Pôs para chocar</button>` : ''}
       ${a.saiu ? '' : `<div class="duas">${a.lote ? `<button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="nasceu">Nasceu</button><button class="botao claro" data-a="movAnimal" data-id="${id}" data-motivo="comprou">Comprei</button>` : ''}
@@ -216,6 +216,14 @@ const outroMomento = () => `<label class="opcao"><input type="checkbox" data-abr
   <div data-so="quando" hidden>${campo('Dia e hora', 'quando', `type="datetime-local" value="${agora()}" data-de="${agora()}" max="${diaLocal()}T23:59"`)}</div>`;
 
 // Ordenha: manhã ou tarde, a hora e de quais vacas (as dos grupos de "Vacas de leite").
+// Média do dia e aviso quando a última medida cai mais de 20% em relação às anteriores.
+function leiteDaVaca(aid) {
+  const l = app.E.producoes.filter((x) => x.porVaca?.[aid]).sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 6).map((x) => x.porVaca[aid]);
+  if (!l.length) return '';
+  const antes = l.slice(1), media = antes.reduce((s, n) => s + n, 0) / (antes.length || 1);
+  return `<div class="carta"><div class="linha"><span>Última ordenha</span><b>${quantia(l[0], 'L')}</b></div>${antes.length ? `<div class="linha"><span>Média antes</span><b>${quantia(Math.round(media), 'L')}</b></div>${l[0] < media * 0.8 ? '<p class="negativo">A produção caiu. Vale olhar esta vaca.</p>' : ''}` : ''}</div>`;
+}
+
 function ordenha() {
   const turno = new Date().getHours() < 12 ? 'manha' : 'tarde', hora = agora().slice(11), todas = vacas();
   const bloco = (fase) => {
@@ -223,7 +231,9 @@ function ordenha() {
     const vai = (a, t) => (a.fase === 'leite' && a[t] !== false ? 1 : 0);
     return g.length ? `<small class="apoio">${FASES[fase]}</small><div class="fichas">${g.map((a) => `<label><input type="checkbox" name="vaca" value="${a.aid}" data-manha="${vai(a, 'manha')}" data-tarde="${vai(a, 'tarde')}" ${vai(a, turno) ? 'checked' : ''}><span>${esc(a.nome)}</span></label>`).join('')}</div>` : '';
   };
-  return `${grupo('Ordenha', fichas('turno', { manha: 'Manhã', tarde: 'Tarde' }, turno))}
+  // Construído e desligado: liga em Ajustes quando der para medir cada vaca.
+  const porVaca = app.E.config.leitePorVaca ? `<details class="escolha"><summary><span>Litros de cada vaca</span><b></b></summary>${todas.filter((a) => a.fase === 'leite').map((a) => campo(esc(a.nome), `lv_${a.aid}`, 'inputmode="decimal" placeholder="0"')).join('')}</details>` : '';
+  return `${porVaca}${grupo('Ordenha', fichas('turno', { manha: 'Manhã', tarde: 'Tarde' }, turno))}
     ${campo('Horário', 'hora', `type="time" value="${hora}" data-de="${hora}"`)}
     <div class="partes"><h3>Vacas desta ordenha</h3>${['leite', 'secando', ''].map(bloco).join('') || '<p class="apoio">Nenhuma vaca cadastrada.</p>'}
       <button type="button" class="link" data-a="ir" data-tela="${todas.length ? 'ordenha' : 'novoAnimal'}">${todas.length ? 'Mudar os grupos' : 'Cadastrar vaca'}</button></div>`;
@@ -326,6 +336,8 @@ export const ACOES = {
         if (outro || (hora.value && hora.value !== hora.dataset.de)) Object.assign(d, { dia: outro || diaLocal(), hora: hora.value || hora.dataset.de });
         d.turno = f.elements.turno.value;
         d.vacas = [...f.querySelectorAll('[name=vaca]:checked')].map((x) => x.value);
+        const cada = [...f.querySelectorAll('[name^=lv_]')].map((x) => [x.name.slice(3), app.ler(x.value, 'peso')]).filter(([, n]) => n > 0);
+        if (cada.length) d.porVaca = Object.fromEntries(cada);
       }
       if (!colheita) { fechar(); return void await lancar('producao', d, `Anotado: ${quantia(q, p.un)} de ${p.nome}`); }
       const parte = (nome) => {
