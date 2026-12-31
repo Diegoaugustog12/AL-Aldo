@@ -38,9 +38,9 @@ const GUIA = {
   galinha: [
     v('marek', 'Marek', 0, { ate: 2, nota: 'No 1º dia. O pintinho comprado costuma vir vacinado.' }),
     v('newcastle', 'Newcastle', 7, { reforco: 21, cada: 90 }),
-    v('bouba', 'Bouba', 10),
+    v('bouba', 'Bouba', 10, { ate: 120 }),
     v('gumboro', 'Gumboro', 14, { reforco: 14, ate: 60 }),
-    v('coriza', 'Coriza', 35, { nota: 'Onde há o problema.' }), verme(60, 120)],
+    v('coriza', 'Coriza', 35, { ate: 180, nota: 'Onde há o problema.' }), verme(60, 120)],
 };
 const AVISO = { bovino: 'Febre aftosa: não vacinar (está proibida).' };
 
@@ -95,12 +95,15 @@ function situacao(a, x, doses) {
   const prox = somarDias(ultima.data, passo), nome = reforco ? 'Reforço' : 'Repetir';
   return prox <= diaLocal() ? { s: 'agora', texto: `${nome} agora · ${dei}` } : { s: 'feito', texto: `${dei} · ${nome.toLowerCase()} em ${dataBr(prox)}` };
 }
+// Fora da idade some da lista. Brucelose é obrigatória: a novilha sem anotação ainda é avisada até 2 anos.
+const cabeNaIdade = (a, x) => x.ate == null || dias(a) == null || dias(a) <= (x.k === 'brucelose' ? 730 : x.ate);
 function guiaDe(a) {
   return (GUIA[tipoDe(a.especie)] || []).filter((x) => !x.sexo || a.lote || !a.sexo || a.sexo === x.sexo);
 }
+const tomou = (x, t) => t.vac === x.k || simples(t.remedio) === simples(x.nome);
 export function vacinasDe(a) {
   const dadas = app.E.tratamentos.filter((t) => t.aids.includes(a.aid) && !app.E.anulados.has(t.id)).sort((p, q) => p.data.localeCompare(q.data));
-  return guiaDe(a).map((x) => ({ ...x, ...situacao(a, x, dadas.filter((t) => t.vac === x.k || simples(t.remedio) === simples(x.nome))) }));
+  return guiaDe(a).filter((x) => cabeNaIdade(a, x) || dadas.some((t) => tomou(x, t))).map((x) => ({ ...x, ...situacao(a, x, dadas.filter((t) => tomou(x, t))) }));
 }
 export const paraDar = (a) => (a.saiu || a.ativo === false ? [] : vacinasDe(a).filter((x) => x.s === 'agora'));
 
@@ -116,10 +119,15 @@ export function secaoVacinas(a) {
 
 /** No cadastro novo: o que este bicho precisa, para marcar o que já tomou. */
 export function previaVacinas(a, marcadas = new Map()) {
-  const l = guiaDe(a);
-  if (!l.length) return '<p class="apoio">Sem vacina de rotina para este bicho.</p>';
-  return `<p class="apoio">Marque as que já tomou.</p>${l.map((x) => {
+  const d = dias(a), todas = guiaDe(a), l = todas.filter((x) => cabeNaIdade(a, x));
+  const quantos = d == null ? '' : d < 60 ? `${d} dias` : d < 730 ? `${Math.floor(d / 30.4)} meses` : `${Math.floor(d / 365.25)} anos`;
+  const cabeca = d == null ? (todas.length ? '<p class="apoio">Coloque o nascimento: aparecem só as vacinas da idade.</p>' : '')
+    : `<p><b>Idade: ${a.nascAno ? 'cerca de ' : ''}${quantos}</b></p>${todas.length > l.length ? `<p class="apoio">Não precisa mais, pela idade: ${todas.filter((x) => !l.includes(x)).map((x) => esc(x.nome)).join(', ')}.</p>` : ''}`;
+  if (!l.length) return `${cabeca}<p class="apoio">Sem vacina de rotina para este bicho.</p>`;
+  return `${cabeca}<p class="apoio">Marque as que já tomou.</p>${l.map((x) => {
     const s = situacao(a, x, []);
+    // Bicho crescido: as de repetição provavelmente já foram dadas alguma vez.
+    if (s.s === 'agora' && x.cada && d > x.de + 365) s.texto = `Repete ${x.cada >= 365 ? 'todo ano' : `a cada ${Math.round(x.cada / 30.4)} meses`}`;
     return `<label class="opcao"><input type="checkbox" name="ja" value="${x.k}" ${marcadas.has(x.k) ? 'checked' : ''} data-abre="ja_${x.k}"><span>${esc(x.nome)}<small>${esc(s.texto)}</small></span></label>
       <div data-so="ja_${x.k}" ${marcadas.has(x.k) ? '' : 'hidden'}>${campo('Quando? (data ou só o ano)', `q_${x.k}`, `placeholder="10/03/2025 ou 2025" value="${esc(marcadas.get(x.k) || '')}"`)}</div>`;
   }).join('')}`;
@@ -146,13 +154,16 @@ export function vacinasDoCadastro(f, a) {
 }
 
 // Trocar o bicho, o sexo ou o nascimento refaz a lista sem perder o que foi marcado.
-document.addEventListener('change', (ev) => {
+const refazerPrevia = (ev) => {
   const f = ev.target.form, alvo = f?.dataset.f === 'animal' && $('#previaVacinas', f);
   if (!alvo || !['especie', 'sexo', 'nasc', 'lote'].includes(ev.target.name)) return;
   const marcadas = new Map([...f.querySelectorAll('[name=ja]:checked')].map((c) => [c.value, f.elements[`q_${c.value}`].value]));
   const q = lerQuando(f.elements.nasc.value);
   alvo.innerHTML = previaVacinas({ especie: f.elements.especie.value, sexo: f.elements.sexo.value, nasc: q?.data, nascAno: q?.soAno, lote: f.elements.lote?.value === 'grupo' }, marcadas);
-});
+};
+document.addEventListener('change', refazerPrevia);
+// A idade aparece assim que a data fica completa, sem precisar sair do campo.
+document.addEventListener('input', (ev) => { if (ev.target.name === 'nasc' && lerQuando(ev.target.value)) refazerPrevia(ev); });
 
 export const ACOES = {
   deiVacina(b) {
