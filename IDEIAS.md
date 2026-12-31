@@ -24,3 +24,8 @@ APROVADO 30/12 21:57: aplicar TODAS (1 a 12) e também:
 ## Situação (30/12)
 - Feitos: 1 a 6, 9 (colando a mensagem), 11, 12, 13, 14, 16, 17, 18 (desligado em Ajustes), botão assistente básico (8 em parte), link de pedido (7A).
 - Falta: WhatsApp automático (7B, parceiro com API oficial), Muse (8 e 10, precisa da chave), comprovante Pix (15, precisa da IA).
+
+## Guardado para depois (31/12, usuário ainda vai mandar mais)
+- Campos de valor: formatar enquanto digita (5000 vira 5.000,00 ou 50,00: confirmar regra).
+- Campos de data: formatar enquanto digita (barras automáticas).
+- Campos de valor e data: abrir teclado numérico.
