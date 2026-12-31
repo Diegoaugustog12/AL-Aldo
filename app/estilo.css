@@ -685,3 +685,11 @@ form textarea { width: 100%; font: inherit; padding: 12px; border: 2px solid var
 nav button.assistente { position: absolute; right: 14px; bottom: calc(100% + 12px); width: 56px; height: 56px; min-height: 0; border-radius: 50%; background: var(--tinta); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.25); place-items: center; }
 .assistente svg { width: 26px; height: 26px; }
 .resposta { white-space: pre-line; background: var(--fundo); border-radius: 14px; padding: 12px 14px; }
+/* Tela esqueleto enquanto abre */
+.esqueleto { display: grid; gap: 12px; }
+.esqueleto i { display: block; height: 72px; border-radius: 16px; background: #fff; animation: pulsar 1.1s ease-in-out infinite alternate; }
+.esqueleto i:first-child { height: 130px; }
+@keyframes pulsar { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .esqueleto i { animation: none; } }
+.erro-campo { color: #b3121b; font-weight: 600; }
+input[aria-invalid=true] { border-color: #b3121b; }

@@ -18,6 +18,7 @@ import * as mensagem from './mensagem.js';
 import * as hojeDia from './dia.js';
 import * as assistente from './assistente.js';
 import * as linkPedido from './link.js';
+import { ligarCampos, ocupar } from './polimento.js';
 import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
@@ -1082,7 +1083,8 @@ document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (ocupado) return;
   ocupado = true;
-  try { await FORMULARIOS[ev.target.dataset.f]?.(ev.target, aqui()); } finally { ocupado = false; }
+  const soltar = ocupar(ev.target, ev.submitter);
+  try { await FORMULARIOS[ev.target.dataset.f]?.(ev.target, aqui()); } finally { ocupado = false; soltar(); }
 });
 document.addEventListener('change', async (ev) => {
   const c = ev.target;
@@ -1148,6 +1150,7 @@ function chegouDeFora() {
 
 ligarVoz(torrada);
 try {
+  ligarCampos();
   await banco.abrir(aoMudar);
   app.E = calcular([...banco.lancamentos.values()].filter((l) => l.enviado !== 2));
   if ((app.previa || banco.demo) && !banco.lancamentos.size) await banco.importar(globalThis.EXEMPLO());
