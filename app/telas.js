@@ -7,7 +7,7 @@ import './exemplo.js';
 import * as perfil from './perfil.js';
 import * as pessoas from './pessoas.js';
 import { app, $, $$, esc, simples, hora, dia, dataBr, prazo, icone, fichas, grupo, campo, num, emTexto, vazio, busca, filtros, filtrar, achavel, nada,
-  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, categoria, estoqueBaixo, estoqueCritico, zap, quem, escolha, resumirEscolhas } from './comum.js';
+  folha, enviarFolha, fechar, confirmar, torrada, calarTorrada, autor, lancar, lancarVarios, precisaNumero, compartilhar, reduzirFoto, fotoOk, campoFoto, fotoEscolhida, categoria, estoqueBaixo, estoqueCritico, zap, quem, escolha, resumirEscolhas } from './comum.js';
 import * as sitio from './sitio.js';
 import * as compras from './compras.js';
 import * as prazoFiado from './prazo.js';
@@ -57,7 +57,7 @@ const ATALHOS = {
   queijo: ['queijo', 'Fiz queijo', 'data-a="produzir" data-id="queijo"'], vacina: ['seringa', 'Dei remédio', toqueIr('vacina')],
   fiado: ['caderno', 'Recebi fiado', toqueIr('fiado')], gastei: ['mais', 'Gastei', toqueIr('despesa')], extrato: ['lucro', 'Extrato', toqueIr('extrato')],
   fecho: ['historico', 'Fechamento', toqueIr('fechamento')], contas: ['relogio', 'A pagar', toqueIr('contas')], compras: ['compras', 'Comprar', toqueIr('lista')], animais: ['sitio', 'Animais', toqueIr('animais')],
-  tarefas: ['tarefa', 'Lembretes', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['encomenda', 'Encomendas', toqueIr('encomendas')], historico: ['historico', 'Histórico', toqueIr('historico')],
+  tarefas: ['tarefa', 'Tarefas', toqueIr('tarefas')], estoque: ['caixa', 'Estoque', toqueIr('estoque')], encomendas: ['encomenda', 'Encomendas', toqueIr('encomendas')], historico: ['historico', 'Histórico', toqueIr('historico')],
 };
 const PADRAO = { aldo: ['leite', 'ovos', 'queijo', 'tarefas', 'vacina', 'gastei'], livia: ['queijo', 'fiado', 'gastei', 'extrato', 'encomendas', 'tarefas'] };
 const fixados = {};
@@ -162,7 +162,7 @@ const TELAS = {
       ${cartaInstalar()}${app.E.parecidos.slice(0, 1).map(cartaParecido).join('')}
       <button class="resumo" data-a="ir" data-tela="extrato"><span>Vendido hoje</span><strong>${reais(hoje.vendeu)}</strong><small>${hoje.numVendas} ${hoje.numVendas === 1 ? 'venda' : 'vendas'}</small></button>
       ${avisos.urgente}
-      <button class="botao claro" data-a="ir" data-tela="tarefas">Lembretes (${tarefas.abertas().length})</button>
+      <button class="botao claro" data-a="ir" data-tela="tarefas">Tarefas (${tarefas.abertas().length})</button>
       ${banco.temNuvem ? '<button class="botao claro" data-a="ir" data-tela="equipe">Cadastro de funcionários</button>' : ''}
       <div class="titulo-grupo"><h2>Atalhos</h2><button class="link" data-a="mudarAtalhos">Mudar</button></div>
       <div class="atalhos">${meusAtalhos().map((k) => { const [ic, nome, toque] = ATALHOS[k]; return `<button ${toque}>${icone(ic)}<span>${nome}</span></button>`; }).join('')}</div>
@@ -202,7 +202,7 @@ const TELAS = {
     const avisos = sitio.lembretesAbertos().length;
     const mes = resumo(app.E, ...intervalo('mes')), [de] = intervalo('mes');
     const feito = (cat) => app.E.producoes.filter((x) => Date.parse(x.quando) >= de && categoria(app.E.produtos.get(x.pid) || {}) === cat).reduce((t, x) => t + x.qtd, 0);
-return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Lembretes' }) + rapidos('Anotar colheita',
+return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) + rapidos('Anotar colheita',
       // O sítio tira e colhe; quem prepara para vender é a loja.
       [['leite', 'Tirei leite'], ['ovo', 'Colhi ovos'], ['horta', 'Colhi na horta']].filter(([c]) => cadastro.temCategoria(c)).map(([c, nome]) => [c, nome, `data-a="produzir" data-id="${c}"`])
         .concat(produtosAtivos().filter((p) => p.colhe).map((p) => ['horta', `Colhi ${esc(p.nome)}`, `data-a="produzir" data-id="${p.pid}"`]),
@@ -279,7 +279,7 @@ return { titulo: 'Sítio', corpo: sitio.abas('areaSitio', { areaSitio: 'Sítio',
       ${campo('Nome', 'nome', `required maxlength="40" value="${esc(p.nome)}" placeholder="Ex.: Queijo minas"`)}
       ${escolha('Categoria', fichas('cat', [...Object.entries(CATEGORIAS()), ['nova', '+ Adicionar']], CATEGORIAS()[categoria(p)] ? categoria(p) : 'outro'))}
       <div data-so="cat" hidden>${campo('Nome da categoria', 'catNova', 'maxlength="30" placeholder="Ex.: Mel, Hortaliças"')}</div>
-      <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
+      ${campoFoto()}
       ${grupo('De onde vem', fichas('origem', { sitio: 'Do nosso sítio', fora: 'Comprado de fora' }, p.origem))}
       <div data-so="origem" ${p.origem === 'fora' ? '' : 'hidden'}>${escolha('Fornecedor', fichas('fid', [...compras.lojas().map((l) => [l.fid, l.nome]), ['novo', '+ Adicionar']], p.fid || ''))}
         <div data-so="fid" hidden>${campo('Nome do fornecedor', 'fnome', 'maxlength="40"')}${campo('WhatsApp com DDD (se tiver)', 'ftel', 'type="tel" maxlength="20"')}</div></div>
@@ -500,7 +500,7 @@ function desenharNav() {
   const b = (area, tela, ic, nome, extra = '') => `<button data-a="aba" data-tela="${tela}" class="${extra} ${area === atual ? 'ativo' : ''}" ${area === atual ? 'aria-current="page"' : ''}>${icone(ic)}<span>${nome}</span></button>`;
   const itens = [['inicio', 'inicio', 'casa', 'Início'], ['loja', 'areaLoja', 'loja', 'Loja'], ['vender', 'vender', 'vender', 'Vender', 'principal'],
     ['sitio', 'areaSitio', 'sitio', 'Sítio'], ['historico', 'historico', 'historico', 'Histórico']].filter(([, tela]) => podeTela(tela));
-  if (!podeTela('areaSitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Lembretes']);
+  if (!podeTela('areaSitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Tarefas']);
   $('#nav').style.gridTemplateColumns = `repeat(${itens.length}, 1fr)`;
   $('#nav').innerHTML = itens.map((i) => b(...i)).join('');
 }
@@ -959,7 +959,7 @@ const FORMULARIOS = {
     }
     let estoque = 0;
     if (!id && f.elements.estoque.value.trim()) { estoque = precisaNumero(f, 'estoque', 'peso', 0); if (estoque == null) return; }
-    const foto = f.elements.foto.files[0];
+    const foto = fotoEscolhida(f);
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
     if (d.cat === 'nova' && !(d.cat = await cadastro.criarCategoria('produto', catNova))) return;
     if (fid === 'novo') {
@@ -1097,6 +1097,7 @@ document.addEventListener('change', async (ev) => {
   if (c.name === 'comprador' && $('[data-so=compradorNovo]')) $('[data-so=compradorNovo]').hidden = c.value !== 'novo';
   if (c.name === 'parceiro' && $('[data-so=parceiroNovo]')) $('[data-so=parceiroNovo]').hidden = c.value !== 'novo';
   if (c.name === 'rep' && c.form) mostrarRepetir(c);
+  if (c.name === 'foto' || c.name === 'fotoCamera') for (const x of c.closest('.duas').querySelectorAll('input')) x.parentElement.classList.toggle('tem', x === c && c.files.length > 0);
   if (c.name === 'repetir' && $('[data-so=outra]')) $('[data-so=outra]').hidden = c.value !== 'outra';
   if (c.name === 'origem' && $('[data-so=compra]')) $('[data-so=compra]').hidden = c.value !== 'compra';
   if (c.dataset.a === 'foto' && c.files[0]) await perfil.escolherFoto(c.files[0]);

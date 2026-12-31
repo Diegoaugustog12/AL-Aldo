@@ -665,3 +665,12 @@ details.mais > summary { cursor: pointer; min-height: 48px; line-height: 48px; f
 .bula summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 700; }
 .bula a.botao { display: block; text-align: center; text-decoration: none; }
 .outra { display: grid; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--linha); }
+
+.nova-funcao > button { width: 100%; }
+.nova-funcao > div { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.nova-funcao > div[hidden] { display: none; }
+.nova-funcao > div input { flex-basis: 100%; }
+.nova-funcao > div button { flex: 1; }
+.duas.foto label { position: relative; text-align: center; }
+.duas.foto input { position: absolute; inset: 0; opacity: 0; }
+.duas.foto label.tem { outline: 3px solid var(--tinta); }

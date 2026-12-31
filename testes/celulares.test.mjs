@@ -210,11 +210,11 @@ test('do cadastro à venda, com e sem internet', async (t) => {
   });
 
   await t.test('tarefa que se repete com dois horários', async () => {
-    await inicio(A.p); await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Novo lembrete');
+    await inicio(A.p); await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Nova tarefa');
     await A.p.fill('[name=texto]', 'Aplicar remédio');
-    await A.p.click('summary:has-text("Para qual")'); await A.p.click('main label:has-text("Todos")');
+    await A.p.click('summary:has-text("Para quem")'); await A.p.screenshot({ path: '/tmp/novatarefa.png', fullPage: true });
     await A.p.fill('[name=hora]', '15:00'); await A.p.click('text=+ Outro horário'); await A.p.locator('[name=hora]').nth(1).fill('18:00');
-    await A.p.click('main label:has-text("A cada X dias")'); await A.p.fill('[name=repDias]', '3'); await A.p.click('text=Salvar');
+    await A.p.click('main label:has-text("A cada X dias")'); await A.p.fill('[name=repDias]', '3'); await A.p.click('button.botao:text-is("Salvar"):visible');
     await A.p.waitForSelector('#porCalendario'); await A.p.keyboard.press('Escape'); await A.p.waitForSelector('#porCalendario', { state: 'hidden' });
     const t = A.p.locator('main .tarefa:has-text("Aplicar remédio")');
     await t.waitFor(); assert.match(await t.innerText(), /15:00[^]*a cada 3 dias \(15:00 e 18:00\)/);
@@ -289,7 +289,7 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await A.p.click('text=Cadastro de funcionários'); await A.p.click('text=Cadastrar funcionário');
   await A.p.fill('[name=nome]', 'João'); await A.p.fill('[name=email]', 'joao@exemplo.com');
   await A.p.click('summary:has-text("Funções")'); await A.p.click('.fichas label:has-text("Obras")');
-  await A.p.fill('.nova-funcao input', 'Horta'); await A.p.click('text=+ Adicionar'); await A.p.waitForSelector('summary:has-text("Obras, Horta")');
+  await A.p.click('.nova-funcao >> text=+ Adicionar'); await A.p.fill('.nova-funcao input', 'Horta'); await A.p.click('.nova-funcao >> text=Salvar'); await A.p.waitForSelector('summary:has-text("Obras, Horta")');
   await A.p.click('summary:has-text("Pode abrir")'); await A.p.click('.fichas label:has-text("Animais")'); await A.p.click('text=Cadastrar e mandar o link');
   const link = (await A.p.textContent('dialog .copiar')).trim();
   assert.match(link, /\/equipe\/\?convite=/);
@@ -311,17 +311,18 @@ test('administrador cadastra o funcionário, ele cria a senha pelo link e recebe
   await J.click('#nav [data-tela=inicio]');
   await puxar(A.p); await A.p.waitForSelector('text=joao@exemplo.com · Obras, Horta, Animais');
 
-  await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Novo lembrete'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
-  await A.p.click('form >> text=Salvar'); await A.p.waitForSelector('text=Escolha para quem');
-  await A.p.click('summary:has-text("Para qual função")'); await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> text=Salvar');
+  await noSitio(A.p, 'tarefas'); await A.p.click('main >> text=Nova tarefa'); await A.p.fill('[name=texto]', 'Limpar o chiqueiro');
+  await A.p.click('summary:has-text("Para qual função")'); await A.p.locator('form label:has-text("Todos")').first().click();
+  await A.p.click('form >> button.botao:text-is("Salvar")'); await A.p.waitForSelector('text=Escolha para quem');
+  await A.p.click('.fichas label:has-text("Obras (1)")'); await A.p.click('form >> button.botao:text-is("Salvar")');
   await A.p.waitForSelector('text=para Obras');
-  await A.p.click('main >> text=Novo lembrete'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('summary:has-text("Ou para quem")'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> text=Salvar');
+  await A.p.click('main >> text=Nova tarefa'); await A.p.fill('[name=texto]', 'Só da Lívia'); await A.p.click('summary:has-text("Para quem")'); await A.p.click('.fichas label:has-text("Lívia")'); await A.p.click('form >> button.botao:text-is("Salvar")');
   await A.p.waitForSelector('text=para Lívia'); await sinal(A.p, 'Salvo');
 
   await puxar(J); await J.waitForSelector('text=Limpar o chiqueiro');
   assert.equal(await J.locator('text=Só da Lívia').count(), 0);
   await J.click('[aria-label="Feito: Limpar o chiqueiro"]'); await sinal(J, 'Salvo');
-  await J.click('text=Todas as tarefas'); await J.click('main >> text=Novo lembrete'); await J.fill('[name=texto]', 'Arrumar o refletor'); await J.click('form >> text=Salvar');
+  await J.click('text=Todas as tarefas'); await J.click('main >> text=Nova tarefa'); await J.fill('[name=texto]', 'Arrumar o refletor'); await J.click('form >> button.botao:text-is("Salvar")');
   await J.waitForSelector('text=Arrumar o refletor'); await sinal(J, 'Salvo');
   await puxar(A.p); await A.p.waitForSelector('text=para João · por João'); await A.p.click('text=Feitas (1)'); await A.p.waitForSelector('text=feita por João');
   assert.deepEqual(erros, []);

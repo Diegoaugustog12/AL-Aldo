@@ -1,6 +1,6 @@
 // Tarefa que se repete: a cada N dias, em dias da semana ou todo mês, com um ou mais horários.
 import { diaLocal, somarDias } from './nucleo.js';
-import { esc, campo, grupo, fichas, torrada } from './comum.js';
+import { esc, campo, grupo, fichas, torrada, dataBr } from './comum.js';
 import { marcas, marcadas } from './equipe.js';
 
 const SEMANA = [['1', 'Seg'], ['2', 'Ter'], ['3', 'Qua'], ['4', 'Qui'], ['5', 'Sex'], ['6', 'Sáb'], ['0', 'Dom']];
@@ -12,10 +12,14 @@ export function camposRepetir(t) {
   return `<div class="horarios">${horas.map(campoHora).join('')}</div><button type="button" class="botao claro" data-a="outroHorario">+ Outro horário</button>
     ${grupo('Repetir', fichas('rep', { '': 'Não', dia: 'Todo dia', dias: 'A cada X dias', semana: 'Na semana', mes: 'Todo mês' }, r ? (r.tipo === 'dias' && r.n === 1 ? 'dia' : r.tipo) : ''))}
     <div data-rep="dias" ${r?.tipo === 'dias' && r.n > 1 ? '' : 'hidden'}>${campo('A cada quantos dias', 'repDias', `inputmode="numeric" value="${r?.n > 1 ? r.n : 3}"`)}</div>
+    <div data-rep="periodo" ${r ? '' : 'hidden'}>${grupo('Durante quanto tempo', fichas('periodo', { '': 'Sempre', 7: '1 semana', 30: '1 mês', 90: '3 meses', ate: 'Até um dia' }, r?.ate ? 'ate' : ''))}
+      <div data-ate ${r?.ate ? '' : 'hidden'}>${campo('Até que dia', 'repAte', `type="date" min="${diaLocal()}" value="${r?.ate || ''}"`)}</div></div>
     <div data-rep="semana" ${r?.tipo === 'semana' ? '' : 'hidden'}>${grupo('Em quais dias', marcas('semana', SEMANA, r?.dias?.map(String)))}</div>`;
 }
 export const outroHorario = (b) => b.form.querySelector('.horarios').insertAdjacentHTML('beforeend', campoHora());
-export const mostrarRepetir = (c) => c.form.querySelectorAll('[data-rep]').forEach((d) => { d.hidden = d.dataset.rep !== c.value; });
+export const mostrarRepetir = (c) => c.form.querySelectorAll('[data-rep]').forEach((d) => { d.hidden = d.dataset.rep === 'periodo' ? !c.value : d.dataset.rep !== c.value; });
+// O "Até um dia" só pede a data quando escolhido.
+globalThis.document?.addEventListener('change', (ev) => { if (ev.target.name === 'periodo') ev.target.form.querySelector('[data-ate]').hidden = ev.target.value !== 'ate'; });
 
 const depois = (rep, data) => {
   if (rep.tipo === 'dias') return somarDias(data, rep.n);
@@ -43,6 +47,11 @@ export function lerRepetir(f) {
     while (!dias.includes(diaDaSemana(data))) data = somarDias(data, 1);
   }
   if (tipo === 'mes') rep = { tipo: 'mes', dia: Number(data.slice(8)) };
+  const periodo = rep && f.elements.periodo.value;
+  if (periodo === 'ate') {
+    if (!f.elements.repAte.value || f.elements.repAte.value < data) return void torrada('Escolha até que dia repetir.') ?? null;
+    rep.ate = f.elements.repAte.value;
+  } else if (periodo) rep.ate = somarDias(data, Number(periodo) - 1);
   return { rep, horas, hora: horas[0] || '', data };
 }
 
@@ -60,9 +69,9 @@ export function resumo(t) {
   if (!r) return '';
   const nome = r.tipo === 'semana' ? `toda ${SEMANA.filter(([k]) => r.dias.includes(Number(k))).map(([, n]) => n.toLowerCase()).join(', ')}`
     : r.tipo === 'mes' ? `todo dia ${r.dia} do mês` : r.n === 1 ? 'todo dia' : `a cada ${r.n} dias`;
-  return `${nome}${horas}`;
+  return `${nome}${horas}${r.ate ? ` até ${dataBr(r.ate)}` : ''}`;
 }
 
 export const regraAgenda = (r) => r && (r.tipo === 'dias' ? `FREQ=DAILY;INTERVAL=${r.n}`
   : r.tipo === 'semana' ? `FREQ=WEEKLY;BYDAY=${r.dias.map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')}`
-    : `FREQ=MONTHLY;BYMONTHDAY=${r.dia > 28 ? -1 : r.dia}`);
+    : `FREQ=MONTHLY;BYMONTHDAY=${r.dia > 28 ? -1 : r.dia}`) + (r.ate ? `;UNTIL=${r.ate.replaceAll('-', '')}T235959` : '');

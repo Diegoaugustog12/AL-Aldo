@@ -9,7 +9,7 @@ export const SETORES = ['Loja', 'Sítio', 'Casa'];
 export const GRUPOS = [...SETORES, 'Obras', 'Curral', 'Queijaria'];
 const criadas = () => Object.entries(app.E.config).filter(([k]) => k.startsWith('funcao:')).map(([, v]) => v).filter(Boolean);
 export const grupos = () => [...new Set([...GRUPOS, ...criadas(), ...[...banco.equipe, ...banco.convites].flatMap((m) => m.grupos || [])])].filter((g) => app.E.config[`funcao:${simples(g)}`] !== false);
-export const novaFuncao = `<div class="nova-funcao"><input maxlength="20" placeholder="Nova função" aria-label="Nova função"><button type="button" data-a="criarFuncao">+ Adicionar</button></div>`;
+export const novaFuncao = `<div class="nova-funcao"><button type="button" data-a="abrirFuncao">+ Adicionar</button><div hidden><input maxlength="20" placeholder="Nova função" aria-label="Nova função"><button type="button" data-a="criarFuncao">Salvar</button><button type="button" data-a="fecharFuncao">Cancelar</button></div></div>`;
 export const meusGrupos = () => banco.situacao.sessao?.grupos || [];
 export const marcas = (nome, opcoes, marcadas = []) => `<div class="fichas">${opcoes.map(([v, t]) => `<label><input type="checkbox" name="${nome}" value="${esc(v)}" ${marcadas.includes(v) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 export const marcadas = (f, nome) => [...f.querySelectorAll(`[name=${nome}]:checked`)].map((c) => c.value);
@@ -89,17 +89,19 @@ export const ACOES = {
       try { await banco.recuperar(f.elements.email.value.trim().toLowerCase(), location.href.split(/[?#]/)[0]); fechar(); torrada('Se o e-mail existir, o link chega em instantes.'); } catch (e) { torrada(e.message); }
     });
   },
+  abrirFuncao(b) { b.hidden = true; b.nextElementSibling.hidden = false; b.nextElementSibling.querySelector('input').focus(); },
+  fecharFuncao(b) { const c = b.parentElement; c.hidden = true; c.previousElementSibling.hidden = false; c.querySelector('input').value = ''; },
   async criarFuncao(b) {
-    const caixa = b.parentElement, nome = caixa.querySelector('input').value.trim();
+    const caixa = b.closest('.nova-funcao'), nome = caixa.querySelector('input').value.trim();
     if (!nome) return torrada('Escreva o nome da função.');
-    const fichasDela = caixa.previousElementSibling, igual = [...fichasDela.querySelectorAll('input')].find((c) => simples(c.value) === simples(nome));
+    const fichasDela = [...caixa.parentElement.querySelectorAll('.fichas')].pop(), igual = [...fichasDela.querySelectorAll('input')].find((c) => simples(c.value) === simples(nome));
     if (igual) igual.checked = true;
     else {
       fichasDela.insertAdjacentHTML('beforeend', `<label><input type="checkbox" name="grupo" value="${esc(nome)}" checked><span>${esc(nome)}</span></label>`);
       filtrar(fichasDela.parentElement);
       if (banco.admin()) await lancar('config', { [`funcao:${simples(nome)}`]: nome }, 'Função criada');
     }
-    caixa.querySelector('input').value = '';
+    this.fecharFuncao(b);
     caixa.dispatchEvent(new Event('change', { bubbles: true }));
   },
   marcarTudo(b) { for (const c of b.closest('.fichas').querySelectorAll('[name=area]')) c.checked = b.checked; },

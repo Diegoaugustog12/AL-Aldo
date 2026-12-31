@@ -9,7 +9,7 @@ import { arquivados } from './segurar.js';
 import { FASES, controles, daLeite, vacas } from './rebanho.js';
 import { diaLocal, somarDias, diasAte, quantia, GESTACAO, UNIDADES } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, categoria, simples, escolha } from './comum.js';
+import { app, $, esc, dataBr, prazo, icone, fichas, grupo, campo, num, vazio, busca, filtros, achavel, nada, folha, fechar, torrada, confirmar, lancar, lancarVarios, precisaNumero, dinheiro, compartilhar, reduzirFoto, fotoOk, campoFoto, fotoEscolhida, categoria, simples, escolha } from './comum.js';
 
 export const ESPECIES = { bovino: 'Vaca e boi', porco: 'Porco', galinha: 'Galinha', pato: 'Pato', ganso: 'Ganso', cavalo: 'Cavalo', outro: 'Outro' };
 const CHOCO = { galinha: 21, pato: 28, ganso: 30 }; // dias, aproximado
@@ -88,7 +88,7 @@ export const TELAS = {
       ${devendo.length ? `<h2 class="titulo-grupo">Vacinas para dar</h2><div class="lista">${devendo.map(([a, l]) => `<button data-a="ir" data-tela="animal" data-id="${a.aid}"><span>${esc(a.nome)}<small>${esc(l.map((x) => x.nome).join(', '))}</small></span></button>`).join('')}</div>` : ''}
       ${lista.length ? lista.map(cartaLembrete).join('') : '<p class="apoio">Nenhum lembrete. Eles aparecem quando você marca para repetir uma vacina.</p>'}
       <button class="botao" data-a="ir" data-tela="vacina">Dei vacina ou remédio</button>
-      <button class="botao claro" data-a="ir" data-tela="novaTarefa">Novo lembrete</button>
+      <button class="botao claro" data-a="ir" data-tela="novaTarefa">Nova tarefa</button>
       <button class="botao claro" data-a="ir" data-tela="vacinas">Histórico de vacinas</button>` };
   },
 
@@ -154,7 +154,7 @@ export const TELAS = {
       <details class="mais"><summary>Mais detalhes (raça, peso, foto…)</summary>
       ${campoDetalhes(a)}
       ${campo('Anotação', 'obs', `maxlength="120" value="${esc(a.obs)}"`)}
-      <label class="campo">Foto (se quiser)<input type="file" name="foto" accept="image/*"></label>
+      ${campoFoto()}
       </details>
       <button class="botao">Salvar</button></form>` };
   },
@@ -518,7 +518,7 @@ export const FORMULARIOS = {
     if (!umSo) Object.assign(d, { sexo: '', fase: '' }); else if (d.sexo === 'm') d.fase = '';
     const ficha = lerFicha(f, { lote: !umSo }); if (!ficha) return;
     Object.assign(d, ficha);
-    const foto = f.elements.foto.files[0];
+    const foto = fotoEscolhida(f);
     if (foto) { try { d.foto = await reduzirFoto(foto); } catch { return torrada('Não consegui abrir essa foto. Tente outra.'); } }
     const nasc = f.elements.nasc.value.trim(), quando = nasc ? saude.lerQuando(nasc) : null;
     if (nasc && !quando) return torrada('Nascimento: escreva 10/03/2025 ou só o ano.');

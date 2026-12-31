@@ -24,7 +24,7 @@ export const grupo = (titulo, html) => `<fieldset><legend>${titulo}</legend>${ht
 export const escolha = (titulo, html) => `<details class="escolha"><summary><span>${titulo}</span><b></b></summary>${html}</details>`;
 export function resumirEscolhas(raiz = document) {
   for (const d of raiz.querySelectorAll('details.escolha')) {
-    const marcadas = [...d.querySelectorAll('input:checked:not([data-a])')].map((c) => c.nextElementSibling?.textContent).filter(Boolean);
+    const marcadas = [...new Set([...d.querySelectorAll('input:checked:not([data-a])')].map((c) => c.nextElementSibling?.textContent).filter(Boolean))];
     const texto = marcadas.join(', ') || 'Escolher';
     const b = d.querySelector('summary b');
     if (b.textContent !== texto) b.textContent = texto;
@@ -33,6 +33,9 @@ export function resumirEscolhas(raiz = document) {
 // Nome como EU chamo a pessoa (autor vem gravado com o nome de cadastro).
 export const quem = (nome) => banco.equipe.find((m) => m.nome_real === nome)?.nome || nome;
 export const campo = (rotulo, nome, extra = '', dica = '') => `<label class="campo">${rotulo}${dica ? `<small>${dica}</small>` : ''}<input name="${nome}" autocomplete="off" ${extra}></label>`;
+// Câmera e galeria separadas: no celular, um campo só esconde a câmera.
+export const campoFoto = (rotulo = 'Foto (se quiser)') => `<div class="campo">${rotulo}<div class="duas foto"><label class="botao claro">Tirar foto<input type="file" name="fotoCamera" accept="image/*" capture="environment"></label><label class="botao claro">Escolher foto<input type="file" name="foto" accept="image/*"></label></div></div>`;
+export const fotoEscolhida = (f) => f.elements.fotoCamera?.files[0] || f.elements.foto.files[0];
 export const num = 'inputmode="decimal" placeholder="0,00"';
 export const emTexto = (n, div, casas) => n == null ? '' : (n / div).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: 3, useGrouping: false });
 export const vazio = (ic, texto, botao, tela) => `<div class="vazio">${icone(ic)}<p>${texto}</p>${botao ? `<button class="botao" data-a="ir" data-tela="${tela}">${botao}</button>` : ''}</div>`;

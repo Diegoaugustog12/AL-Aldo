@@ -1,7 +1,7 @@
 // Tarefas do sítio: agenda por dia, prioridade e o que precisa ter em mãos.
 import { diaLocal, somarDias, diasAte } from './nucleo.js';
 import * as banco from './banco.js';
-import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, quem } from './comum.js';
+import { app, esc, simples, dia, filtros, achavel, nada, dataBr, prazo, fichas, grupo, campo, folha, fechar, confirmar, lancar, lancarVarios, torrada, icone, escolha, resumirEscolhas, quem } from './comum.js';
 import { entender } from './fala.js';
 import { formatar, ouvir } from './voz.js';
 import { abas, calendario, perguntarCalendario, cartaLembrete, lembretesAbertos } from './sitio.js';
@@ -27,13 +27,17 @@ const podeMudar = (t) => banco.admin() || t.de === banco.meuId();
 function paraQuem(t) {
   const n = (g) => colegas().filter((m) => m.grupos?.includes(g)).length;
   if (!banco.admin()) return grupo('Para quem', marcas('grupo', meusGrupos().map((g) => [g, g]), t?.grupos)) + '<p class="apoio">Sem marcar, fica só para você. O administrador vê.</p>';
-  return escolha('Para qual função', marcas('grupo', grupos().map((g) => [g, `${g} (${n(g)})`]), t?.grupos) + novaFuncao)
-    + escolha('Ou para quem', marcas('pessoa', colegas().map((m) => [m.user_id, m.nome]), t?.pessoas))
-    + marcas('todos', [['sim', 'Todos']], t?.todos ? ['sim'] : []);
+  const todos = marcas('todos', [['sim', 'Todos']], !t || t.todos ? ['sim'] : []);
+  const ordem = ['Sítio', 'Casa', 'Loja'], funcoes = [...ordem, ...grupos().filter((g) => !ordem.includes(g))].filter((g) => grupos().includes(g));
+  const pessoas = (l) => marcas('pessoa', l.map((m) => [m.user_id, m.nome]), t?.pessoas);
+  const porLocal = [...ordem.map((s) => [s, colegas().filter((m) => m.grupos?.includes(s))]), ['Outros', colegas().filter((m) => !ordem.some((s) => m.grupos?.includes(s)))]]
+    .filter(([, l]) => l.length).map(([s, l]) => `<small class="apoio">${s}</small>${pessoas(l)}`).join('');
+  return escolha('Para qual função', todos + marcas('grupo', funcoes.map((g) => [g, `${g} (${n(g)})`]), t?.grupos) + novaFuncao)
+    + escolha('Para quem', todos + porLocal);
 }
 // Devolve o destino marcado, ou null se o administrador não escolheu ninguém.
 function lerDestino(f) {
-  const d = { todos: marcadas(f, 'todos').length > 0, grupos: marcadas(f, 'grupo'), pessoas: marcadas(f, 'pessoa') };
+  const d = { todos: marcadas(f, 'todos').length > 0, grupos: [...new Set(marcadas(f, 'grupo'))], pessoas: [...new Set(marcadas(f, 'pessoa'))] };
   if (d.todos) return { todos: true, grupos: [], pessoas: [] };
   if (!banco.admin()) return { ...d, pessoas: d.grupos.length ? [] : [banco.meuId()] };
   return d.grupos.length || d.pessoas.length ? d : null;
@@ -76,18 +80,18 @@ const Ouvido = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognitio
 export const TELAS = {
   tarefas() {
     const lista = abertas();
-    return { titulo: 'Lembretes', corpo: `${(banco.pode('producao') || banco.pode('animais')) ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Lembretes' }) : ''}${cartaAvisos()}
-      <button class="botao" data-a="ir" data-tela="novaTarefa">Novo lembrete</button>${filtroDestino(lista)}${banco.pode('animais') || banco.pode('dinheiro') ? doSitio() : ''}
+    return { titulo: 'Tarefas', corpo: `${(banco.pode('producao') || banco.pode('animais')) ? abas('tarefas', { areaSitio: 'Sítio', tarefas: 'Tarefas' }) : ''}${cartaAvisos()}
+      <button class="botao" data-a="ir" data-tela="novaTarefa">Nova tarefa</button>${filtroDestino(lista)}${banco.pode('animais') || banco.pode('dinheiro') ? doSitio() : ''}
       ${['alta', 'media', 'baixa'].map((p) => { const l = lista.filter((t) => t.prioridade === p); return l.length ? `<h2 class="titulo-grupo prio ${p}">${PRIORIDADES[p]}</h2><div class="lista">${l.map(linha).join('')}</div>` : ''; }).join('')
-        || '<p class="apoio">Nenhum lembrete esperando.</p>'}${nada('tarefas')}${feitas()}${arquivados('tarefa', [...app.E.tarefas.values()].filter((t) => t.arquivado && !t.apagada && podeMudar(t)))}` };
+        || '<p class="apoio">Nenhuma tarefa esperando.</p>'}${nada('tarefas')}${feitas()}${arquivados('tarefa', [...app.E.tarefas.values()].filter((t) => t.arquivado && !t.apagada && podeMudar(t)))}` };
   },
   novaTarefa() {
-    return { titulo: 'Novo lembrete', formulario: true, corpo: `<form data-f="tarefa">
-      <div class="com-mic">${campo('O que fazer', 'texto', `required maxlength="60" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
+    return { titulo: 'Nova tarefa', formulario: true, corpo: `<form data-f="tarefa">
+      <div class="com-mic">${campo('Qual é a tarefa?', 'texto', `required maxlength="60" placeholder="Ex.: limpar o chiqueiro"`)}${Ouvido ? `<button type="button" class="mic" data-a="falarTarefa" aria-label="Falar a tarefa" aria-pressed="false">${icone('microfone')}</button>` : ''}</div>
       ${comEquipe() ? paraQuem() : ''}
       ${grupo('Importância', fichas('prioridade', PRIORIDADES, 'media'))}
       ${campo('Dia (se quiser)', 'data', `type="date" min="${diaLocal()}"`)}${camposRepetir()}${campoAntes()}
-      <div class="com-mic">${campo('O que preciso', 'novoItem', 'maxlength="40" placeholder="Ex.: martelo" enterkeyhint="done"')}<button type="button" class="mic" data-a="porItem" aria-label="Pôr na lista">${icone('mais')}</button></div>
+      <div class="com-mic">${campo('Checklist', 'novoItem', 'maxlength="40" placeholder="Ex.: martelo" enterkeyhint="done"')}<button type="button" class="mic" data-a="porItem" aria-label="Pôr na lista">${icone('mais')}</button></div>
       <div class="precisos"></div>
       <button class="botao">Salvar</button></form>` };
   },
@@ -128,6 +132,7 @@ export const ACOES = {
   },
   async tarefaFeita(b) {
     const t = tarefa(b.dataset.id);
+    if (t.rep?.ate && proxima(t).data > t.rep.ate) return void await lancar('tarefa', { tid: t.tid, feito: true }, 'Feita. O período terminou.');
     if (!t.rep) return void await lancar('tarefa', { tid: t.tid, feito: true }, 'Tarefa feita');
     const p = proxima(t);
     await lancar('tarefa', { tid: t.tid, fez: true, ...p }, `Feita. Próxima: ${dataBr(p.data)} ${p.hora}`);
@@ -162,7 +167,16 @@ export const ACOES = {
   },
 };
 
-// Enter no "O que preciso" põe na lista em vez de salvar a tarefa.
+// Quem tem duas funções aparece duas vezes: as marcas andam juntas. "Todos" não se mistura com nomes.
+globalThis.document?.addEventListener('change', (ev) => {
+  const c = ev.target, f = c.form;
+  if (!f?.querySelector('[name=todos]') || !['todos', 'grupo', 'pessoa'].includes(c.name)) return;
+  for (const x of f.querySelectorAll(`[name=${c.name}]`)) if (x.value === c.value) x.checked = c.checked;
+  if (c.checked) for (const x of f.querySelectorAll(c.name === 'todos' ? '[name=grupo], [name=pessoa]' : '[name=todos]')) x.checked = false;
+  resumirEscolhas(f);
+});
+
+// Enter no "Checklist" põe na lista em vez de salvar a tarefa.
 globalThis.document?.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.name !== 'novoItem') return;
   e.preventDefault(); juntar(e.target.form, e.target.value); e.target.value = '';
