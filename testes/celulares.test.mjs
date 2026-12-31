@@ -376,7 +376,8 @@ test('pessoas: apelido só meu, segurar para arquivar e excluir', async () => {
 });
 test('saúde e família: bezerra com mãe, vacina pela idade e marcada com o ano', async () => {
   await noSitio(A.p, 'animais'); await A.p.click('text=Cadastrar animal');
-  await A.p.fill('[name=nome]', 'Matriarca'); await A.p.fill('[name=nasc]', '2019'); 
+  await A.p.fill('[name=nome]', 'Matriarca'); assert.equal(await A.p.locator('#previaVacinas [name=ja]').count(), 0);
+  await A.p.fill('[name=nasc]', '2019'); 
   // Adulta: mostra a idade e esconde o que era só de filhote.
   await A.p.waitForSelector('#previaVacinas >> text=Idade: cerca de 7 anos'); assert.equal(await A.p.locator('#previaVacinas label:has-text("Brucelose")').count(), 0);
   await A.p.screenshot({ path: '/tmp/adulta.png', fullPage: true });

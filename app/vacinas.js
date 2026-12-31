@@ -120,9 +120,10 @@ export function secaoVacinas(a) {
 /** No cadastro novo: o que este bicho precisa, para marcar o que já tomou. */
 export function previaVacinas(a, marcadas = new Map()) {
   const d = dias(a), todas = guiaDe(a), l = todas.filter((x) => cabeNaIdade(a, x));
+  // Sem nascimento não dá para saber o que o bicho precisa: não mostra lista nenhuma.
+  if (d == null && todas.length) return '<p class="apoio">Coloque o nascimento para ver as vacinas. Só o ano já serve.</p>';
   const quantos = d == null ? '' : d < 60 ? `${d} dias` : d < 730 ? `${Math.floor(d / 30.4)} meses` : `${Math.floor(d / 365.25)} anos`;
-  const cabeca = d == null ? (todas.length ? '<p class="apoio">Coloque o nascimento: aparecem só as vacinas da idade.</p>' : '')
-    : `<p><b>Idade: ${a.nascAno ? 'cerca de ' : ''}${quantos}</b></p>${todas.length > l.length ? `<p class="apoio">Não precisa mais, pela idade: ${todas.filter((x) => !l.includes(x)).map((x) => esc(x.nome)).join(', ')}.</p>` : ''}`;
+  const cabeca = d == null ? '' : `<p><b>Idade: ${a.nascAno ? 'cerca de ' : ''}${quantos}</b></p>${todas.length > l.length ? `<p class="apoio">Não precisa mais, pela idade: ${todas.filter((x) => !l.includes(x)).map((x) => esc(x.nome)).join(', ')}.</p>` : ''}`;
   if (!l.length) return `${cabeca}<p class="apoio">Sem vacina de rotina para este bicho.</p>`;
   return `${cabeca}<p class="apoio">Marque as que já tomou.</p>${l.map((x) => {
     const s = situacao(a, x, []);
