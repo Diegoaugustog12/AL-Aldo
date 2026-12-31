@@ -239,6 +239,12 @@ test('do cadastro à venda, com e sem internet', async (t) => {
     await A.p.fill('[name=msg]', 'quero um queijo pra hoje'); await A.p.fill('[name=nome]', 'Joana'); await A.p.click('form[data-f=mensagem] button.botao');
     await A.p.waitForTimeout(600); await A.p.keyboard.press('Escape');
     await inicio(A.p); await A.p.screenshot({ path: '/tmp/inicio-dia.png', fullPage: true });
+    // Assistente do canto e link de pedido.
+    await A.p.click('#nav .assistente'); await A.p.fill('[name=pergunta]', 'quanto vendi hoje?'); await A.p.click('#folha button.botao:text-is("Perguntar")'); await A.p.waitForSelector('.resposta:has-text("Hoje: R$")'); await A.p.screenshot({ path: '/tmp/assistente.png' });
+    await A.p.fill('[name=pergunta]', 'lembrar de comprar sal amanhã'); await A.p.click('#folha button.botao:text-is("Perguntar")'); await A.p.click('#folha button.botao:text-is("Anotar")');
+    await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Link de pedido")'); await A.p.fill('[name=zap]', '24 99999-0000'); await A.p.click('button:text-is("Salvar número")');
+    await A.p.waitForTimeout(800); await A.p.screenshot({ path: '/tmp/link.png' }); const link = await A.p.getAttribute('[data-a=copiarLink]', 'data-link'), cli = await A.p.context().newPage();
+    await cli.goto(link); await cli.locator('.item input').first().fill('2'); await cli.screenshot({ path: '/tmp/pedir.png' }); await cli.close();
     await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Avisar quem compra")'); await A.p.locator('main .lista button').first().click(); await A.p.waitForSelector('main h1, header h1:has-text("Avisar:")');
     await inicio(A.p); await A.p.click('#nav [data-tela=areaLoja]'); await A.p.click('main button:has-text("Entregas de hoje")'); await A.p.waitForSelector('header h1:has-text("Entregas de hoje")');
   });

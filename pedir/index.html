@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fazer pedido · AL Produtos Caipira</title>
+<link rel="icon" href="../icones/al-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.4 system-ui,sans-serif;background:#f2f2f7;color:#111;padding:20px 16px 40px}
+main{max-width:520px;margin:0 auto}h1{font-size:28px;margin:8px 0 16px}
+.item,label.campo{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 16px;margin-bottom:8px}
+label.campo{display:block}small{display:block;color:#666}
+input{font:inherit;border:1px solid #ddd;border-radius:10px;padding:10px;width:100%}.item input{width:84px;text-align:center}
+button{width:100%;font:600 18px system-ui;background:#111;color:#fff;border:0;border-radius:14px;padding:16px;margin-top:8px}
+</style>
+</head>
+<body>
+<main><h1>AL Produtos Caipira</h1><form id="f"></form></main>
+<script type="module">
+const f = document.getElementById('f');
+const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const el = (tag, props, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+const campo = (rotulo, name, required) => el('label', { className: 'campo' }, rotulo, el('input', { name, required, maxLength: 60 }));
+let dados;
+try { dados = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1)), (c) => c.charCodeAt(0)))); } catch { dados = null; }
+if (!dados?.p?.length) f.append(el('p', {}, 'Peça o link novo pelo WhatsApp.'));
+else {
+  dados.p.forEach(([nome, preco, un], i) => f.append(el('label', { className: 'item' },
+    el('span', {}, nome, el('small', {}, `${reais(preco)} / ${un}`)), el('input', { name: `q${i}`, inputMode: 'decimal', placeholder: '0' }))));
+  f.append(campo('Seu nome', 'nome', true), campo('Bairro ou endereço', 'onde'), campo('Para quando?', 'quando'), el('button', {}, 'Enviar pelo WhatsApp'));
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const itens = dados.p.map(([nome, , un], i) => { const q = f.elements[`q${i}`].value.trim(); return Number(q.replace(',', '.')) > 0 ? `${q} ${un} ${nome}` : ''; }).filter(Boolean);
+    if (!itens.length) return alert('Escolha pelo menos um produto.');
+    const v = (n) => f.elements[n].value.trim();
+    const texto = `Oi, quero pedir:\n${itens.join('\n')}\nNome: ${v('nome')}${v('onde') ? `\nEndereço: ${v('onde')}` : ''}${v('quando') ? `\nPara: ${v('quando')}` : ''}`;
+    location.href = `https://wa.me/55${dados.z.replace(/^55(?=\d{10,11}$)/, '')}?text=${encodeURIComponent(texto)}`;
+  };
+}
+</script>
+</body>
+</html>

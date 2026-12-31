@@ -47,6 +47,9 @@ function entender(f) {
   f.dataset.tipo = tipo; delete f.dataset.minha;
   const conhecido = [...app.E.clientes.values()].find((c) => ` ${simples(texto)} `.includes(` ${simples(c.nome)} `));
   if (conhecido && !f.elements.nome.value) f.elements.nome.value = conhecido.nome;
+  // Pedido vindo do link já traz o nome.
+  const assinado = texto.match(/^Nome: *(.{1,40})$/m)?.[1].trim();
+  if (assinado && !f.elements.nome.value) f.elements.nome.value = assinado;
   for (const p of aVenda()) {
     f.elements[`m_${p.pid}`].value = itens.has(p.pid) ? emTexto(itens.get(p.pid), 1000, 0) : '';
     f.elements[`d_${p.pid}`].checked = prazo.dias > 0 && itens.has(p.pid) && (!prazo.pids.size || prazo.pids.has(p.pid));

@@ -16,6 +16,8 @@ import * as valer from './valer.js';
 import * as encomendas from './encomendas.js';
 import * as mensagem from './mensagem.js';
 import * as hojeDia from './dia.js';
+import * as assistente from './assistente.js';
+import * as linkPedido from './link.js';
 import * as tarefas from './tarefas.js';
 import { mostrarRepetir } from './repetir.js';
 import * as custo from './custo.js';
@@ -187,7 +189,7 @@ const TELAS = {
     return { titulo: 'Loja', corpo: saldos()
       + producao
       + blocos('Pedidos e ofertas', [
-        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"'], ['encomenda', 'Entregas de hoje', 'data-a="ir" data-tela="entregas"'], ['clientes', 'Avisar quem compra', 'data-a="ir" data-tela="avisar"']])
+        ['encomenda', 'Encomendas', 'data-a="ir" data-tela="encomendas"', pedidos ? `${pedidos}` : ''], ['oferta', 'Promoção', 'data-a="ir" data-tela="promocoes"', promos ? `${promos}` : ''], ['loja', 'Oferta do dia', 'data-a="ofertaZap"'], ['encomenda', 'Entregas de hoje', 'data-a="ir" data-tela="entregas"'], ['clientes', 'Avisar quem compra', 'data-a="ir" data-tela="avisar"'], ['mais', 'Link de pedido', 'data-a="ir" data-tela="linkPedido"']])
       + blocos('Clientes', [['clientes', 'Clientes e fiado', 'data-a="ir" data-tela="fiado"', `${app.E.clientes.size || ''}`]])
       + quemDeve
       + blocos('Produtos', [
@@ -468,14 +470,14 @@ function descrever(l) {
 
 // ---------- Desenho ----------
 Object.assign(TELAS, sitio.TELAS, compras.TELAS, analise.TELAS, prazoFiado.TELAS, valer.TELAS, encomendas.TELAS, tarefas.TELAS, perfil.TELAS, custo.TELAS, insumo.TELAS);
-const AREA_DA_TELA = { entregas: 'loja', avisar: 'loja', mensagem: 'loja', grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
+const AREA_DA_TELA = { linkPedido: 'loja', entregas: 'loja', avisar: 'loja', mensagem: 'loja', grupos: 'sitio', grupo: 'sitio', ordenha: 'sitio', cadastroSitio: 'sitio', tarefas: 'sitio', novaTarefa: 'sitio', encomendas: 'loja', novaEncomenda: 'loja', inicio: 'inicio', margens: 'loja', clientes: 'loja', valer: 'loja', valerProduto: 'loja', valerCaminho: 'loja', calc: 'loja', areaLoja: 'loja', cadastro: 'loja', custo: 'sitio', insumos: 'sitio', receita: 'loja', tiposProduto: 'loja', historicoCategoria: 'loja', tiposBicho: 'sitio', taxas: 'loja', bonus: 'loja', promocoes: 'loja', areaSitio: 'sitio', historico: 'historico', producao: 'loja', estoque: 'loja', fiado: 'loja', dinheiro: 'loja', verProduto: 'loja', produto: 'loja', entrada: 'loja', cliente: 'loja', fechamento: 'loja', despesa: 'loja', retirada: 'loja', extrato: 'loja', contas: 'loja',
   vender: 'vender', lembretes: 'sitio', animais: 'sitio', animal: 'sitio', novoAnimal: 'sitio', vacinas: 'sitio', vacina: 'sitio', lista: 'sitio', precos: 'sitio', preco: 'sitio', fornecedores: 'loja', novaLoja: 'loja' };
 // Funcionário só abre o que foi liberado. Tarefas é de todos.
 const LIVRES = ['inicio', 'tarefas', 'novaTarefa', 'perfil', 'pessoa'];
 const TELAS_DE = {
   vender: ['vender', 'cliente', 'fiado'],
   estoque: ['areaLoja', 'estoque', 'verProduto', 'produto', 'entrada', 'cadastro', 'tiposProduto', 'historicoCategoria', 'fornecedores', 'novaLoja', 'promocoes'],
-  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda', 'mensagem', 'entregas', 'avisar'],
+  encomendas: ['areaLoja', 'encomendas', 'novaEncomenda', 'mensagem', 'entregas', 'avisar', 'linkPedido'],
   producao: ['areaLoja', 'areaSitio', 'producao', 'ordenha'],
   animais: ['grupos', 'grupo', 'areaSitio', 'animais', 'animal', 'novoAnimal', 'vacinas', 'vacina', 'lembretes', 'ordenha', 'cadastroSitio', 'tiposBicho', 'lista', 'precos', 'preco', 'fornecedores', 'novaLoja'],
 };
@@ -506,7 +508,7 @@ function desenharNav() {
     ['sitio', 'areaSitio', 'sitio', 'Sítio'], ['historico', 'historico', 'historico', 'Histórico']].filter(([, tela]) => podeTela(tela));
   if (!podeTela('areaSitio')) itens.splice(1, 0, ['sitio', 'tarefas', 'tarefa', 'Tarefas']);
   $('#nav').style.gridTemplateColumns = `repeat(${itens.length}, 1fr)`;
-  $('#nav').innerHTML = itens.map((i) => b(...i)).join('');
+  $('#nav').innerHTML = itens.map((i) => b(...i)).join('') + `<button class="assistente" data-a="assistente" aria-label="Assistente">${icone('microfone')}</button>`;
 }
 
 function desenhar(rolarTopo) {
@@ -1047,7 +1049,9 @@ Object.assign(ACOES, cadastro.ACOES, rebanho.ACOES, perfil.ACOES, {
   senhaMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarSenha(m.user_id, m.nome); },
   emailMembro(b) { const m = banco.equipe.find((x) => x.user_id === b.dataset.id); perfil.trocarEmail(m.user_id, m.email, m.nome); },
 });
-Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS, mensagem.TELAS, hojeDia.TELAS);
+Object.assign(TELAS, rebanho.TELAS, equipe.TELAS, pessoas.TELAS, grupos.TELAS, mensagem.TELAS, hojeDia.TELAS, linkPedido.TELAS);
+Object.assign(ACOES, linkPedido.ACOES, { assistente: () => assistente.abrir() });
+Object.assign(FORMULARIOS, linkPedido.FORMULARIOS);
 Object.assign(ACOES, hojeDia.ACOES);
 Object.assign(FORMULARIOS, mensagem.FORMULARIOS);
 Object.assign(ACOES, grupos.ACOES);

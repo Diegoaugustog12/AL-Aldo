@@ -20,3 +20,7 @@ APROVADO 30/12 21:57: aplicar TODAS (1 a 12) e também:
 16. Saiu queijo novo: avisa quem costuma comprar.
 17. Resumo da manhã: entregas, cobranças, vacinas do dia.
 18. Leite por vaca: construir completo, mas DESLIGADO (liga depois).
+
+## Situação (30/12)
+- Feitos: 1 a 6, 9 (colando a mensagem), 11, 12, 13, 14, 16, 17, 18 (desligado em Ajustes), botão assistente básico (8 em parte), link de pedido (7A).
+- Falta: WhatsApp automático (7B, parceiro com API oficial), Muse (8 e 10, precisa da chave), comprovante Pix (15, precisa da IA).

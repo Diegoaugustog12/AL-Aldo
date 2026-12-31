@@ -682,3 +682,6 @@ form textarea { width: 100%; font: inherit; padding: 12px; border: 2px solid var
 .resumo-dia { display: flex; flex-wrap: wrap; gap: 8px; }
 .resumo-dia .botao { width: auto; flex: 1 1 45%; margin: 0; min-height: 52px; padding: 0 14px; background: #fff; border-radius: 14px; font-weight: 600; }
 .lista > a { text-decoration: none; color: inherit; }
+nav button.assistente { position: absolute; right: 14px; bottom: calc(100% + 12px); width: 56px; height: 56px; min-height: 0; border-radius: 50%; background: var(--tinta); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.25); place-items: center; }
+.assistente svg { width: 26px; height: 26px; }
+.resposta { white-space: pre-line; background: var(--fundo); border-radius: 14px; padding: 12px 14px; }
